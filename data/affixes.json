@@ -13,6 +13,7 @@
     "areaPct": { "label": "範圍擴大", "format": "pct", "powerWeight": 120, "filterable": true },
     "magicFind": { "label": "尋寶率 (MF)", "format": "pct", "powerWeight": 75, "filterable": true },
     "attackSpeedPct": { "label": "引導/攻速", "format": "pct", "powerWeight": 110, "filterable": true },
+    "goldGainPct": { "label": "金幣獲得", "format": "pct", "powerWeight": 45, "filterable": false },
     "norseSkillLevel": { "label": "北歐技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "norse" },
     "easternSkillLevel": { "label": "東方技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "eastern" },
     "greekSkillLevel": { "label": "希臘技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "greek" },

@@ -1,8 +1,10 @@
 /**
- * 主程式進入點：串接 dataLoader / state / combat / loot / filter / forge / bot / storage / ui。
+ * 主程式進入點（v1.0）：串接 assets / audio / dataLoader / state / combat / loot / filter / forge / bot / storage / ui。
  * 使用原生 requestAnimationFrame 迴圈，不覆寫 RAF 或 performance 時間戳。
  */
 
+import { createAssetManager } from "./assets.js";
+import { createAudioEngine } from "./audio.js";
 import { createBotController } from "./bot.js";
 import { CombatEngine, tryDrinkPotion } from "./combat.js";
 import { loadGameData } from "./dataLoader.js";
@@ -28,7 +30,7 @@ function showBootError(message) {
   el.hidden = false;
   el.classList.add("active");
   el.innerHTML = `
-    <div class="modal-card glass-panel danger-border">
+    <div class="modal-card bevel-panel danger-border">
       <h2>資料載入失敗</h2>
       <p>${message}</p>
       <p class="muted-sm">本遊戲為資料驅動架構（需 fetch ./data/*.json），請以 HTTP 靜態伺服器開啟（例如：<code>python3 -m http.server 8080</code>）。</p>
@@ -45,14 +47,26 @@ async function bootstrap() {
     return;
   }
 
-  const canvas = document.getElementById("game-canvas");
+  const assets = createAssetManager();
   const persistent = loadGame(data);
+  const audio = createAudioEngine(persistent.audio || data.vessels.audioDefaults);
   const appState = createAppState(persistent, data);
+  appState.selectedGearItemId = null;
+
+  // 非阻塞預載所有美術資源（大多數數百 KB 內秒完成）
+  const preloadPromise = assets.preloadAll(data);
+
+  const canvas = document.getElementById("game-canvas");
   const forge = createForgeController();
   const bot = createBotController();
-  const combat = new CombatEngine(canvas, data);
+  const combat = new CombatEngine(canvas, data, assets, audio);
 
   let ui;
+
+  // 首次點擊或按鍵解鎖 Web Audio
+  const unlockOnce = () => audio.unlock();
+  window.addEventListener("pointerdown", unlockOnce, { passive: true });
+  window.addEventListener("keydown", unlockOnce, { passive: true });
 
   function persist() {
     saveGame(appState.persistent);
@@ -69,9 +83,11 @@ async function bootstrap() {
     const run = appState.run;
     if (!run) return;
     if (drop.type === "gold") {
-      grantCurrency(appState.persistent, "gold", drop.amount);
-      run.goldEarned += drop.amount;
-      run.currenciesEarned.gold = (run.currenciesEarned.gold || 0) + drop.amount;
+      const bonusMult = 1 + (run.heroStats?.goldGainPct || 0);
+      const amt = Math.max(1, Math.round(drop.amount * bonusMult));
+      grantCurrency(appState.persistent, "gold", amt);
+      run.goldEarned += amt;
+      run.currenciesEarned.gold = (run.currenciesEarned.gold || 0) + amt;
     } else if (drop.type === "currency") {
       grantCurrency(appState.persistent, drop.currencyId, drop.amount);
       run.currenciesEarned[drop.currencyId] = (run.currenciesEarned[drop.currencyId] || 0) + drop.amount;
@@ -79,14 +95,16 @@ async function bootstrap() {
       recordLootEvent(`+${drop.amount} ${cName}`);
     } else if (drop.type === "potion") {
       run.potion.charges = Math.min(run.potion.maxCharges, run.potion.charges + (drop.charges || 1));
+      audio.playPotion();
       recordLootEvent("藥水補充 +1");
     } else if (drop.type === "equipment" && drop.item) {
       const outcome = applyLootToInventory(appState.persistent, drop.item, data);
+      audio.playLootDrop(drop.item.rarity);
       if (outcome.action === "kept") {
         run.itemsKept += 1;
         if (drop.item.rarity === "mythic") {
           run.mythicsFound += 1;
-          ui.showToast(`神話降臨：${drop.item.name}！`, "mythic");
+          ui.showMythicBanner(drop.item);
         }
         recordLootEvent(`保留：${drop.item.name}`, drop.item.rarity);
       } else {
@@ -101,6 +119,7 @@ async function bootstrap() {
   }
 
   function startRun(stageId = appState.persistent.selectedStageId) {
+    audio.unlock();
     const chosenId = data.maps.stages.has(stageId) ? stageId : data.maps.stageOrder[0].id;
     appState.persistent.selectedStageId = chosenId;
     appState.persistent.stats.runsStarted = (appState.persistent.stats.runsStarted || 0) + 1;
@@ -124,7 +143,6 @@ async function bootstrap() {
     }
     appState.persistent.stats.runsCleared = (appState.persistent.stats.runsCleared || 0) + 1;
 
-    // 結算通關額外寶箱
     const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: run.heroStats.magicFind }, data);
     for (const drop of clearDrops) {
       handleLootPickup(drop);
@@ -156,11 +174,9 @@ async function bootstrap() {
     const run = appState.run;
     if (!run) return;
     const nextId = getNextStageId(run.stageId, data);
-    if (nextId) {
-      startRun(nextId);
-    } else if (appState.persistent.bot.repeatCurrentStage) {
-      startRun(run.stageId);
-    } else {
+    if (nextId) startRun(nextId);
+    else if (appState.persistent.bot.repeatCurrentStage) startRun(run.stageId);
+    else {
       transitionState(appState, GAME_STATES.TOWN);
       ui.renderAll(true);
     }
@@ -192,19 +208,33 @@ async function bootstrap() {
       ui.renderAll(true);
     },
     onDrinkPotion: () => {
-      if (tryDrinkPotion(appState)) {
-        ui.renderAll(false);
-      }
+      if (tryDrinkPotion(appState, audio)) ui.renderAll(false);
     },
     onSelectLevelUp: (idx) => selectLevelUp(idx),
     onNextStage: () => autoNextStage(),
     onRestartStage: () => startRun(appState.run?.stageId || appState.persistent.selectedStageId),
     onToggleBot: () => {
+      audio.unlock();
       appState.persistent.bot.enabled = !appState.persistent.bot.enabled;
       bot.resetTimers();
       persist();
       ui.updateFabVisual();
       ui.showToast(appState.persistent.bot.enabled ? "原生掛機已開啟（手動輸入優先）" : "原生掛機已關閉", "info");
+    },
+    onToggleMute: () => {
+      audio.unlock();
+      const next = !audio.isMuted();
+      audio.setMuted(next);
+      appState.persistent.audio.muted = next;
+      persist();
+      ui.renderAll(false);
+      ui.showToast(next ? "音效已靜音" : "音效已開啟", "info");
+    },
+    onSetVolume: (vol) => {
+      audio.unlock();
+      audio.setVolume(vol);
+      appState.persistent.audio.volume = vol;
+      persist();
     },
     onSave: () => persist(),
     onStatsChanged: () => recalculateStats(),
@@ -212,6 +242,8 @@ async function bootstrap() {
       const res = importSaveJson(rawText, data);
       if (res.ok) {
         appState.persistent = res.persistent;
+        audio.setMuted(appState.persistent.audio.muted);
+        audio.setVolume(appState.persistent.audio.volume);
         forge.cancelPending();
         bot.resetTimers();
         persist();
@@ -223,6 +255,8 @@ async function bootstrap() {
       clearSave();
       appState.persistent = createInitialPersistentState(data);
       appState.run = null;
+      audio.setMuted(appState.persistent.audio.muted);
+      audio.setVolume(appState.persistent.audio.volume);
       forge.cancelPending();
       bot.resetTimers();
       persist();
@@ -231,21 +265,33 @@ async function bootstrap() {
   };
 
   combat.setPotionCallback(() => {
-    if (appState.state === GAME_STATES.PLAYING) {
-      handlers.onDrinkPotion();
-    }
+    if (appState.state === GAME_STATES.PLAYING) handlers.onDrinkPotion();
   });
 
-  ui = createUIController(appState, forge, bot, handlers);
+  ui = createUIController(appState, forge, bot, audio, handlers);
+  await Promise.race([preloadPromise, new Promise((r) => setTimeout(r, 2500))]);
   ui.renderAll(true);
 
   const bootLoading = document.getElementById("boot-loading");
   if (bootLoading) bootLoading.remove();
 
-  // 暴露唯讀除錯檢視介面（不覆寫任何瀏覽器原生計時器）
+  // 唯讀除錯檢視介面
   window.__MVS_DEBUG__ = {
     getState: () => appState.state,
-    getRunSummary: () => (appState.run ? { stageId: appState.run.stageId, elapsed: appState.run.elapsed, kills: appState.run.kills, hp: appState.run.player.hp, skills: appState.run.skills.length } : null),
+    getAssets: () => assets.getSummary(),
+    getRunSummary: () =>
+      appState.run
+        ? {
+            stageId: appState.run.stageId,
+            elapsed: appState.run.elapsed,
+            kills: appState.run.kills,
+            elitesKilled: appState.run.elitesKilled,
+            goblinsKilled: appState.run.goblinsKilled,
+            shrinesUsed: appState.run.shrinesUsed,
+            hp: appState.run.player.hp,
+            skills: appState.run.skills.length,
+          }
+        : null,
   };
 
   let lastTs = performance.now();
@@ -255,7 +301,7 @@ async function bootstrap() {
     const safeDt = Math.min(data.vessels.combatRules.maxFrameDt, Math.max(0, rawDt));
 
     const botMove = bot.update(appState, safeDt, {
-      drinkPotion: () => tryDrinkPotion(appState),
+      drinkPotion: () => tryDrinkPotion(appState, audio),
       selectLevelUp: (idx) => selectLevelUp(idx),
       autoNextStage: () => autoNextStage(),
       restartCurrentStage: () => startRun(appState.run?.stageId || appState.persistent.selectedStageId),
@@ -271,6 +317,7 @@ async function bootstrap() {
       onLootPickup: (drop) => handleLootPickup(drop),
       onBossSpawn: (boss) => ui.showToast(`首領降臨：${boss.name}！`, "warn"),
       onBossDefeated: (boss) => ui.showToast(`擊敗首領：${boss.name}！`, "mythic"),
+      onEventNotice: (msg, tone) => ui.showToast(msg, tone || "info"),
     });
 
     combat.render(appState);

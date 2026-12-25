@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1020">
+  <meta name="theme-color" content="#070a12">
   <title>凡人降神倖存者 | Mythic Vessel Survivors</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1322'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23eab308' stroke-width='4'/%3E%3Cpath d='M32 10 L38 26 L54 32 L38 38 L32 54 L26 38 L10 32 L26 26 Z' fill='%2338bdf8'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
@@ -13,9 +13,9 @@
     <canvas id="game-canvas" aria-label="凡人降神倖存者戰鬥畫布"></canvas>
 
     <div id="boot-loading" class="overlay active">
-      <div class="modal-card glass-panel">
-        <div class="eyebrow">LOADING DATA</div>
-        <h2>載入神系資料表中…</h2>
+      <div class="modal-card bevel-panel">
+        <div class="eyebrow">LOADING MYTHIC DATA</div>
+        <h2>載入神系資料與美術資源中…</h2>
       </div>
     </div>
 
@@ -24,6 +24,8 @@
     <section id="title-overlay" class="overlay" aria-label="標題畫面"></section>
 
     <section id="hud-overlay" class="hud-layer" aria-label="戰鬥資訊"></section>
+
+    <div id="mythic-banner" class="mythic-banner" aria-live="assertive" hidden></div>
 
     <section id="levelup-overlay" class="overlay" aria-label="升級選技"></section>
 
@@ -35,14 +37,15 @@
 
     <aside id="management-drawer" class="drawer" aria-label="裝備與系統管理">
       <header class="drawer-header">
-        <strong>降神管理</strong>
+        <strong>降神管理殿堂</strong>
         <button class="btn btn-sm btn-ghost" data-action="close-drawer">✕ 關閉</button>
       </header>
       <nav class="tab-row" aria-label="管理分頁">
-        <button class="tab-btn active" data-action="switch-tab" data-tab="skills">神力槽/技能</button>
+        <button class="tab-btn active" data-action="switch-tab" data-tab="skills">神力</button>
         <button class="tab-btn" data-action="switch-tab" data-tab="gear">裝備</button>
         <button class="tab-btn" data-action="switch-tab" data-tab="filter">過濾</button>
         <button class="tab-btn" data-action="switch-tab" data-tab="forge">重鑄</button>
+        <button class="tab-btn" data-action="switch-tab" data-tab="altar">祭壇</button>
       </nav>
       <div id="drawer-body" class="drawer-body"></div>
     </aside>

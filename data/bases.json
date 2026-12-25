@@ -6,6 +6,7 @@
       "name": "導神符刃",
       "slot": "weapon",
       "icon": "⚔",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
       "minIlvl": 1,
       "implicit": {
         "stat": "damagePct",
@@ -19,6 +20,7 @@
       "name": "鎮靈符印",
       "slot": "offhand",
       "icon": "◈",
+      "sprite": "./assets/icons/icon_aegis_talisman.png",
       "minIlvl": 1,
       "implicit": {
         "stat": "cooldownReduction",
@@ -32,6 +34,7 @@
       "name": "承神冕冠",
       "slot": "helm",
       "icon": "♛",
+      "sprite": "./assets/icons/icon_crown_circlet.png",
       "minIlvl": 1,
       "implicit": {
         "stat": "maxHp",
@@ -45,6 +48,7 @@
       "name": "星紋法衣",
       "slot": "armor",
       "icon": "⛨",
+      "sprite": "./assets/icons/icon_shroud_vestment.png",
       "minIlvl": 1,
       "implicit": {
         "stat": "armor",
@@ -58,6 +62,7 @@
       "name": "馭風戰靴",
       "slot": "boots",
       "icon": "➶",
+      "sprite": "./assets/icons/icon_stride_greaves.png",
       "minIlvl": 1,
       "implicit": {
         "stat": "moveSpeed",
@@ -71,6 +76,7 @@
       "name": "導體指環",
       "slot": "ring",
       "icon": "◎",
+      "sprite": "./assets/icons/icon_conduit_signet.png",
       "minIlvl": 1,
       "implicit": {
         "stat": "critChance",

@@ -4,6 +4,7 @@
     "id": "mortal_conduit",
     "name": "凡人導體",
     "title": "降神容器",
+    "sprite": "./assets/sprites/hero_conduit.png",
     "race": null,
     "raceNote": "主角固定為無種族設定之人類導體，僅能透過神力槽與裝備承載各神系力量。",
     "maxSkillSlots": 6,
@@ -29,7 +30,8 @@
       "cooldownReduction": 0,
       "areaPct": 0,
       "magicFind": 0,
-      "attackSpeedPct": 0
+      "attackSpeedPct": 0,
+      "goldGainPct": 0
     },
     "perLevelStats": {
       "maxHp": 16,
@@ -67,6 +69,27 @@
     "refillOnStageStart": true,
     "dropHealPct": 0.12
   },
+  "audioDefaults": {
+    "muted": false,
+    "volume": 0.45
+  },
+  "camera": {
+    "mobileWidthBreakpoint": 640,
+    "mobileMinZoom": 0.74,
+    "desktopZoom": 1.0,
+    "maxShake": 14,
+    "shakeDecay": 28
+  },
+  "altarUpgrades": [
+    { "id": "altar_vitality", "name": "不滅血脈", "icon": "♥", "stat": "maxHp", "perRank": 20, "maxRank": 10, "baseCost": 60, "costGrowth": 1.42, "description": "強化導體肉身，永久提升最大生命。" },
+    { "id": "altar_might", "name": "神力共震", "icon": "⚔", "stat": "damagePct", "perRank": 0.06, "maxRank": 10, "baseCost": 75, "costGrowth": 1.45, "description": "提升所有神系技能的基礎傷害。" },
+    { "id": "altar_iron", "name": "玄鐵護體", "icon": "⛨", "stat": "armor", "perRank": 4, "maxRank": 10, "baseCost": 65, "costGrowth": 1.42, "description": "強化護甲減傷，提升高階關卡續戰。" },
+    { "id": "altar_precision", "name": "天眼凝視", "icon": "✦", "stat": "critChance", "perRank": 0.02, "maxRank": 8, "baseCost": 90, "costGrowth": 1.48, "description": "永久提高暴擊率，觸發更多金字暴擊。" },
+    { "id": "altar_haste", "name": "疾流導引", "icon": "⌛", "stat": "cooldownReduction", "perRank": 0.025, "maxRank": 8, "baseCost": 100, "costGrowth": 1.5, "description": "永久縮減爆發與引導技能冷卻。" },
+    { "id": "altar_fortune", "name": "諸神眷顧", "icon": "◈", "stat": "magicFind", "perRank": 0.15, "maxRank": 10, "baseCost": 85, "costGrowth": 1.45, "description": "提高稀有與神話裝備掉落機率（MF）。" },
+    { "id": "altar_swift", "name": "馭風步法", "icon": "➶", "stat": "moveSpeed", "perRank": 8, "maxRank": 8, "baseCost": 70, "costGrowth": 1.42, "description": "提升移動速度，便於風箏與追擊哥布林。" },
+    { "id": "altar_greed", "name": "聚財符印", "icon": "◎", "stat": "goldGainPct", "perRank": 0.12, "maxRank": 8, "baseCost": 80, "costGrowth": 1.45, "description": "提高所有金幣掉落與哥布林財寶收益。" }
+  ],
   "combatRules": {
     "arenaWidth": 2200,
     "arenaHeight": 2200,
@@ -86,9 +109,11 @@
     },
     "orbitHitCooldownBase": 0.42,
     "enemyProjectileCap": 140,
-    "particleCap": 220,
+    "particleCap": 260,
     "floatingTextCap": 90,
-    "dropCap": 90,
+    "dropCap": 95,
+    "decalCap": 42,
+    "ambientParticleCount": 38,
     "burnTickInterval": 0.5,
     "echoDelaySeconds": 0.28,
     "echoDamageMultiplier": 0.65,
@@ -107,17 +132,21 @@
     "dangerRadius": 170,
     "kiteMinDistance": 95,
     "lootSeekRadius": 360,
+    "eventSeekRadius": 540,
     "boundaryMargin": 120,
     "projectileAvoidRadius": 135,
     "telegraphAvoidMargin": 28,
     "repulsionWeight": 2.4,
     "kiteOrbitWeight": 0.72,
     "lootWeight": 0.9,
+    "shrineWeight": 1.65,
+    "goblinWeight": 1.35,
     "centerWeight": 0.55
   },
   "ui": {
     "hudUpdateIntervalMs": 100,
     "toastDurationMs": 3200,
+    "mythicBannerMs": 4200,
     "maxLootLogEntries": 30,
     "defaultFabPosition": {
       "xPct": 0.94,

@@ -1,12 +1,13 @@
 /**
- * Canvas 戰鬥與繪圖引擎：
- * - 繪製凡人導體（人類，無種族設定）與多層環繞神力（orbit inner/mid/outer、burst、channel）。
- * - 支援鍵盤（WASD / 方向鍵 / Q 或 Space 喝水）與觸控動態虛擬搖桿。
- * - 所有數值皆從 data/*.json 讀取，不在引擎內寫死遊戲數值。
+ * Canvas 戰鬥與繪圖引擎（v1.0）：
+ * - AI/精靈貼圖渲染（主角、怪物、首領、寶藏哥布林、神龕祭壇、環繞神兵）、無縫石磚地板與環境雪/餘燼。
+ * - 打擊感：螢幕微震、地面焦痕/霜紋貼花、武器殘影軌跡、Web Audio 音效聯動。
+ * - 精英詞綴（疾速、奧術護盾、寒冰環、嗜血、召雷）與場地事件（4 種神龕增益、逃跑寶藏哥布林）。
+ * - 響應式鏡頭縮放（手機拉遠視野）與畫面外方向指示標（首領 / 哥布林 / 神龕 / 神話掉落）。
  */
 
 import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
-import { applyLevelUpChoice, buildLevelUpChoices, getEffectiveSkillParams } from "./state.js";
+import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getEffectiveSkillParams } from "./state.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -24,12 +25,10 @@ function distToSegmentSq(px, py, ax, ay, bx, by) {
   const lenSq = abx * abx + aby * aby;
   if (lenSq <= 0.0001) return distSq(px, py, ax, ay);
   const t = clamp(((px - ax) * abx + (py - ay) * aby) / lenSq, 0, 1);
-  const cx = ax + t * abx;
-  const cy = ay + t * aby;
-  return distSq(px, py, cx, cy);
+  return distSq(px, py, ax + t * abx, ay + t * aby);
 }
 
-export function tryDrinkPotion(appState) {
+export function tryDrinkPotion(appState, audio = null) {
   const run = appState.run;
   if (!run) return false;
   const pCfg = appState.data.vessels.potion;
@@ -40,25 +39,24 @@ export function tryDrinkPotion(appState) {
   run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + heal);
   run.potion.charges -= 1;
   run.potion.cooldownTimer = pCfg.cooldownSeconds;
-  pushFloatingText(run, run.player.x, run.player.y - 24, `+${heal}`, "#4ade80", false, appState.data);
-  spawnRingParticles(run, run.player.x, run.player.y, 12, "#4ade80", 90, appState.data);
+  pushFloatingText(run, run.player.x, run.player.y - 28, `+${heal}`, "#4ade80", false, appState.data);
+  spawnRingParticles(run, run.player.x, run.player.y, 14, "#4ade80", 98, appState.data);
+  audio?.playPotion();
   return true;
 }
 
 function pushFloatingText(run, x, y, text, color, isCrit, data) {
   const cap = data.vessels.combatRules.floatingTextCap;
-  if (run.floatingTexts.length >= cap) {
-    run.floatingTexts.shift();
-  }
+  if (run.floatingTexts.length >= cap) run.floatingTexts.shift();
   run.floatingTexts.push({
     x: x + randomFloat(-10, 10),
     y: y + randomFloat(-6, 6),
-    vy: isCrit ? -68 : -48,
+    vy: isCrit ? -74 : -50,
     text,
     color,
     isCrit,
-    life: isCrit ? 0.85 : 0.65,
-    maxLife: isCrit ? 0.85 : 0.65,
+    life: isCrit ? 0.88 : 0.64,
+    maxLife: isCrit ? 0.88 : 0.64,
   });
 }
 
@@ -66,30 +64,41 @@ function spawnRingParticles(run, x, y, count, color, speed, data) {
   const cap = data.vessels.combatRules.particleCap;
   for (let i = 0; i < count; i++) {
     if (run.particles.length >= cap) run.particles.shift();
-    const ang = (Math.PI * 2 * i) / count + randomFloat(-0.2, 0.2);
-    const spd = speed * randomFloat(0.45, 1.15);
+    const ang = (Math.PI * 2 * i) / count + randomFloat(-0.22, 0.22);
+    const spd = speed * randomFloat(0.42, 1.18);
     run.particles.push({
       x,
       y,
       vx: Math.cos(ang) * spd,
       vy: Math.sin(ang) * spd,
-      size: randomFloat(2.5, 5.2),
+      size: randomFloat(2.2, 5.2),
       color,
-      life: randomFloat(0.25, 0.55),
-      maxLife: 0.55,
+      life: randomFloat(0.24, 0.52),
+      maxLife: 0.52,
     });
   }
 }
 
+function pushDecal(run, x, y, radius, color, kind, data) {
+  const cap = data.vessels.combatRules.decalCap || 40;
+  if (run.decals.length >= cap) run.decals.shift();
+  run.decals.push({ x, y, radius, color, kind, life: 6.5, maxLife: 6.5 });
+}
+
 export class CombatEngine {
-  constructor(canvas, data) {
+  constructor(canvas, data, assets = null, audio = null) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.data = data;
+    this.assets = assets;
+    this.audio = audio;
     this.width = 960;
     this.height = 540;
     this.dpr = 1;
+    this.zoom = 1;
     this.ambientTime = 0;
+    this.ambientMotes = [];
+    this._initAmbientMotes();
 
     this.keys = new Set();
     this.joystick = {
@@ -112,6 +121,22 @@ export class CombatEngine {
 
     this.resize();
     this.attachInputs();
+  }
+
+  _initAmbientMotes() {
+    const count = this.data.vessels.combatRules.ambientParticleCount || 36;
+    this.ambientMotes = [];
+    for (let i = 0; i < count; i++) {
+      this.ambientMotes.push({
+        x: Math.random(),
+        y: Math.random(),
+        size: randomFloat(1.4, 3.6),
+        speed: randomFloat(0.03, 0.095),
+        drift: randomFloat(-0.025, 0.025),
+        alpha: randomFloat(0.22, 0.65),
+        phase: randomFloat(0, Math.PI * 2),
+      });
+    }
   }
 
   setPotionCallback(fn) {
@@ -146,9 +171,18 @@ export class CombatEngine {
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    const cam = this.data.vessels.camera || { mobileWidthBreakpoint: 640, mobileMinZoom: 0.74, desktopZoom: 1.0 };
+    if (this.width < cam.mobileWidthBreakpoint) {
+      const t = clamp((this.width - 320) / Math.max(1, cam.mobileWidthBreakpoint - 320), 0, 1);
+      this.zoom = cam.mobileMinZoom + (cam.desktopZoom - cam.mobileMinZoom) * t * 0.55;
+    } else {
+      this.zoom = cam.desktopZoom;
+    }
   }
 
   _handleKeyDown(ev) {
+    this.audio?.unlock();
     const tag = ev.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     const code = ev.code;
@@ -166,6 +200,7 @@ export class CombatEngine {
   }
 
   _handlePointerDown(ev) {
+    this.audio?.unlock();
     if (this.joystick.active) return;
     this.joystick.active = true;
     this.joystick.pointerId = ev.pointerId;
@@ -219,19 +254,64 @@ export class CombatEngine {
     return { x: x / Math.max(1, len), y: y / Math.max(1, len), active: true };
   }
 
+  addShake(run, amount) {
+    if (!run) return;
+    const maxShake = this.data.vessels.camera?.maxShake ?? 14;
+    run.shakeMag = Math.min(maxShake, Math.max(run.shakeMag || 0, amount));
+  }
+
   update(appState, rawDt, botMove, callbacks = {}) {
     const rules = appState.data.vessels.combatRules;
     const dt = Math.min(rules.maxFrameDt, Math.max(0, rawDt));
     this.ambientTime += dt;
+
+    // Update ambient snow / ember motes even on title screen
+    const stageRef = appState.run?.stage || appState.data.maps.stages.get(appState.persistent.selectedStageId) || appState.data.maps.stageOrder[0];
+    const isEmber = stageRef?.theme?.ambientType === "ember";
+    for (const m of this.ambientMotes) {
+      m.y += (isEmber ? -m.speed * 1.1 : m.speed) * dt;
+      m.x += (m.drift + Math.sin(this.ambientTime * 1.3 + m.phase) * 0.012) * dt;
+      if (m.y > 1.04) m.y = -0.04;
+      if (m.y < -0.04) m.y = 1.04;
+      if (m.x > 1.04) m.x = -0.04;
+      if (m.x < -0.04) m.x = 1.04;
+    }
 
     if (appState.state !== "PLAYING" || !appState.run) {
       return;
     }
 
     const run = appState.run;
-    const heroStats = run.heroStats;
     const player = run.player;
     run.elapsed += dt;
+
+    // 螢幕震動衰減
+    if (run.shakeMag > 0) {
+      const decay = appState.data.vessels.camera?.shakeDecay ?? 28;
+      run.shakeMag = Math.max(0, run.shakeMag - decay * dt);
+    }
+
+    // 神龕增益計時 & 寒冰減速計時
+    let buffsChanged = false;
+    for (let i = run.shrineBuffs.length - 1; i >= 0; i--) {
+      run.shrineBuffs[i].remaining -= dt;
+      if (run.shrineBuffs[i].remaining <= 0) {
+        run.shrineBuffs.splice(i, 1);
+        buffsChanged = true;
+      }
+    }
+    if (player.slowTimer > 0) {
+      player.slowTimer = Math.max(0, player.slowTimer - dt);
+      if (player.slowTimer === 0) {
+        player.slowPct = 0;
+        buffsChanged = true;
+      }
+    }
+    if (buffsChanged) {
+      run.heroStats = computeHeroStats(appState.persistent, run, appState.data);
+    }
+
+    const heroStats = run.heroStats;
 
     // 生命回復與冷卻
     if (heroStats.hpRegen > 0 && player.hp < heroStats.maxHp) {
@@ -248,32 +328,37 @@ export class CombatEngine {
     player.vy = move.y * heroStats.moveSpeed;
     player.x = clamp(player.x + player.vx * dt, 36, rules.arenaWidth - 36);
     player.y = clamp(player.y + player.vy * dt, 36, rules.arenaHeight - 36);
-    if (Math.hypot(move.x, move.y) > 0.1) {
+    const spd = Math.hypot(move.x, move.y);
+    if (spd > 0.1) {
       player.facing = Math.atan2(move.y, move.x);
+      player.walkPhase += dt * 11;
     }
 
-    // 生怪與首領
+    // 生怪、首領與世界事件（神龕 / 寶藏哥布林）
     this._updateSpawner(run, dt, appState.data, callbacks);
+    this._updateWorldEvents(appState, dt, callbacks);
 
     // 技能（orbit / burst / channel）
     this._updateSkills(appState, dt, callbacks);
     this._updateEchoQueue(appState, dt, callbacks);
 
-    // 敵人 AI、燃燒、投射物與地面預警
+    // 敵人 AI、精英詞綴、哥布林、投射物與地面預警
     this._updateEnemies(appState, dt, callbacks);
-    this._updateProjectiles(appState, dt, callbacks);
-    this._updateTelegraphs(appState, dt, callbacks);
+    this._updateGoblins(appState, dt, callbacks);
+    this._updateProjectiles(appState, dt);
+    this._updateTelegraphs(appState, dt);
 
     // 經驗晶體與掉落光柱
     this._updateDrops(appState, dt, callbacks);
 
-    // 特效與浮動文字
+    // 特效、貼花與浮動文字
     this._updateVisualEffects(run, dt);
 
     // 檢查升級
     if (run.pendingLevelUps > 0 && appState.state === "PLAYING") {
       run.pendingLevelUps -= 1;
       run.levelUpChoices = buildLevelUpChoices(run, appState.data);
+      this.audio?.playLevelUp();
       callbacks.onLevelUp?.();
       return;
     }
@@ -281,19 +366,123 @@ export class CombatEngine {
     // 檢查死亡
     if (player.hp <= 0 && appState.state === "PLAYING") {
       player.hp = 0;
+      this.audio?.playGameOver();
       callbacks.onGameOver?.();
       return;
     }
 
     // 檢查通關（擊敗首領）
     if (run.bossDefeated && appState.state === "PLAYING") {
+      this.audio?.playStageClear();
       callbacks.onStageClear?.();
+    }
+  }
+
+  _updateWorldEvents(appState, dt, callbacks) {
+    const run = appState.run;
+    const data = appState.data;
+    const eventsCfg = data.realms.worldEvents;
+    if (!eventsCfg) return;
+    const rules = data.vessels.combatRules;
+    const player = run.player;
+
+    // 1. 神龕祭壇
+    const shCfg = eventsCfg.shrines;
+    if (shCfg && shCfg.types?.length > 0) {
+      run.shrineTimer -= dt;
+      const activeShrines = run.shrines.filter((s) => !s.used);
+      if (run.shrineTimer <= 0 && activeShrines.length < (shCfg.maxActive || 2)) {
+        run.shrineTimer = shCfg.spawnInterval || 22;
+        const tpl = shCfg.types[randomInt(0, shCfg.types.length - 1)];
+        const ang = randomFloat(0, Math.PI * 2);
+        const dist = randomFloat(240, 460);
+        const x = clamp(player.x + Math.cos(ang) * dist, 110, rules.arenaWidth - 110);
+        const y = clamp(player.y + Math.sin(ang) * dist, 110, rules.arenaHeight - 110);
+        run.shrines.push({
+          id: generateUid("sh"),
+          typeId: tpl.id,
+          label: tpl.label,
+          shortLabel: tpl.shortLabel,
+          color: tpl.color,
+          duration: tpl.duration,
+          instantHealPct: tpl.instantHealPct || 0,
+          bonuses: tpl.bonuses || {},
+          x,
+          y,
+          used: false,
+          fade: 1,
+        });
+        callbacks.onEventNotice?.(`場地出現「${tpl.label}」！`, "info");
+      }
+
+      for (let i = run.shrines.length - 1; i >= 0; i--) {
+        const sh = run.shrines[i];
+        if (sh.used) {
+          sh.fade -= dt * 1.4;
+          if (sh.fade <= 0) run.shrines.splice(i, 1);
+          continue;
+        }
+        const actR = shCfg.activateRadius || 48;
+        if (distSq(player.x, player.y, sh.x, sh.y) <= actR * actR) {
+          sh.used = true;
+          run.shrinesUsed += 1;
+          this.audio?.playShrine();
+          this.addShake(run, 6);
+          spawnRingParticles(run, sh.x, sh.y, 20, sh.color, 130, data);
+          if (sh.instantHealPct > 0) {
+            const heal = Math.round(run.heroStats.maxHp * sh.instantHealPct);
+            player.hp = Math.min(run.heroStats.maxHp, player.hp + heal);
+            pushFloatingText(run, player.x, player.y - 34, `+${heal}`, "#4ade80", true, data);
+          }
+          const existing = run.shrineBuffs.find((b) => b.typeId === sh.typeId);
+          if (existing) existing.remaining = sh.duration;
+          else run.shrineBuffs.push({ typeId: sh.typeId, shortLabel: sh.shortLabel, color: sh.color, remaining: sh.duration, duration: sh.duration, bonuses: sh.bonuses });
+          run.heroStats = computeHeroStats(appState.persistent, run, data);
+          callbacks.onEventNotice?.(`啟動${sh.label}（${sh.duration}s）！`, "mythic");
+        }
+      }
+    }
+
+    // 2. 寶藏哥布林
+    const gbCfg = eventsCfg.treasureGoblin;
+    if (gbCfg) {
+      run.goblinTimer -= dt;
+      if (run.goblinTimer <= 0 && run.goblins.length < (gbCfg.maxActive || 1)) {
+        run.goblinTimer = gbCfg.spawnInterval || 34;
+        const ang = randomFloat(0, Math.PI * 2);
+        const dist = 330;
+        const x = clamp(player.x + Math.cos(ang) * dist, 100, rules.arenaWidth - 100);
+        const y = clamp(player.y + Math.sin(ang) * dist, 100, rules.arenaHeight - 100);
+        const scale = run.stage.enemyScale || 1;
+        run.goblins.push({
+          id: generateUid("gob"),
+          name: "寶藏哥布林",
+          x,
+          y,
+          vx: 0,
+          vy: 0,
+          kx: 0,
+          ky: 0,
+          hp: Math.round(gbCfg.hpBase * scale),
+          maxHp: Math.round(gbCfg.hpBase * scale),
+          speed: gbCfg.speed,
+          radius: gbCfg.radius,
+          escapeTimer: gbCfg.escapeSeconds,
+          maxEscape: gbCfg.escapeSeconds,
+          trailTimer: gbCfg.trailGoldInterval,
+          hitFlash: 0,
+          sprite: gbCfg.sprite,
+          tcId: gbCfg.tcId,
+          isGoblin: true,
+        });
+        this.audio?.playGoblin();
+        callbacks.onEventNotice?.("寶藏哥布林現身！趁牠逃走前擊殺！", "warn");
+      }
     }
   }
 
   _updateSpawner(run, dt, data, callbacks) {
     const stage = run.stage;
-    const rules = data.vessels.combatRules;
     const progress = clamp(run.elapsed / Math.max(1, stage.durationSeconds), 0, 1);
 
     if (!run.bossSpawned && run.elapsed >= stage.durationSeconds) {
@@ -301,6 +490,8 @@ export class CombatEngine {
       const boss = this._spawnEnemy(stage.bossId, run, data, false, true);
       if (boss) {
         run.bossIdRef = boss.id;
+        this.audio?.playBossSpawn();
+        this.addShake(run, 10);
         callbacks.onBossSpawn?.(boss);
       }
     }
@@ -309,8 +500,7 @@ export class CombatEngine {
 
     run.spawnTimer -= dt;
     if (run.spawnTimer <= 0) {
-      const interval =
-        stage.spawnIntervalStart + (stage.spawnIntervalEnd - stage.spawnIntervalStart) * progress;
+      const interval = stage.spawnIntervalStart + (stage.spawnIntervalEnd - stage.spawnIntervalStart) * progress;
       run.spawnTimer = Math.max(0.22, interval);
       const count = run.bossSpawned ? 1 : progress > 0.65 ? 2 : 1;
       for (let i = 0; i < count; i++) {
@@ -321,7 +511,6 @@ export class CombatEngine {
         this._spawnEnemy(picked.id, run, data, isElite, false);
       }
     }
-    void rules;
   }
 
   _spawnEnemy(enemyId, run, data, isElite, isBoss) {
@@ -332,21 +521,34 @@ export class CombatEngine {
     const stageScale = run.stage.enemyScale || 1;
     const timeScale = 1 + (run.elapsed / Math.max(1, run.stage.durationSeconds)) * 0.45;
     const ang = randomFloat(0, Math.PI * 2);
-    const spawnDist = isBoss ? 360 : randomFloat(390, 520);
+    const spawnDist = isBoss ? 360 : randomFloat(380, 510);
     const x = clamp(run.player.x + Math.cos(ang) * spawnDist, 48, rules.arenaWidth - 48);
     const y = clamp(run.player.y + Math.sin(ang) * spawnDist, 48, rules.arenaHeight - 48);
 
     const hpMult = stageScale * timeScale * (isElite ? eliteCfg.hpMultiplier : 1);
     const dmgMult = stageScale * (isElite ? eliteCfg.damageMultiplier : 1);
-    const spdMult = isElite ? eliteCfg.speedMultiplier : 1;
+    let spdMult = isElite ? eliteCfg.speedMultiplier : 1;
     const radMult = isElite ? eliteCfg.radiusMultiplier : 1;
     const xpMult = isElite ? eliteCfg.xpMultiplier : 1;
+
+    let affix = null;
+    let shield = 0;
+    let maxShield = 0;
+    if (isElite && Array.isArray(data.realms.eliteAffixes) && data.realms.eliteAffixes.length > 0) {
+      affix = data.realms.eliteAffixes[randomInt(0, data.realms.eliteAffixes.length - 1)];
+      if (affix.id === "haste" && affix.speedMult) spdMult *= affix.speedMult;
+      if (affix.id === "arcane_shield" && affix.shieldPct) {
+        maxShield = Math.round(tpl.hp * hpMult * affix.shieldPct);
+        shield = maxShield;
+      }
+    }
 
     const enemy = {
       id: generateUid(isBoss ? "boss" : "enm"),
       templateId: tpl.id,
-      name: isElite ? `精英・${tpl.name}` : tpl.name,
+      name: isElite ? `${affix ? `[${affix.label}] ` : "精英・"}${tpl.name}` : tpl.name,
       ai: tpl.ai,
+      sprite: tpl.sprite || null,
       x,
       y,
       vx: 0,
@@ -355,16 +557,21 @@ export class CombatEngine {
       ky: 0,
       hp: Math.round(tpl.hp * hpMult),
       maxHp: Math.round(tpl.hp * hpMult),
+      shield,
+      maxShield,
+      affix,
+      affixTimer: affix?.cooldown ? affix.cooldown * 0.65 : 3.5,
       damage: Math.round(tpl.damage * dmgMult),
       speed: tpl.speed * spdMult,
       radius: tpl.radius * radMult,
       xp: Math.round(tpl.xp * xpMult),
       color: tpl.color,
-      outlineColor: isElite ? eliteCfg.auraColor : tpl.outlineColor,
+      outlineColor: isElite ? (affix?.color || eliteCfg.auraColor) : tpl.outlineColor,
       isElite,
       isBoss,
       tcId: isBoss ? tpl.tcId : isElite ? run.stage.eliteTcId : tpl.tcId,
       hitFlash: 0,
+      walkPhase: randomFloat(0, Math.PI * 2),
       burnTimer: 0,
       burnTickTimer: 0,
       burnDmg: 0,
@@ -394,11 +601,18 @@ export class CombatEngine {
 
       if (def.pattern === "orbit") {
         skillState.angle += params.angularSpeed * dt;
+        const trailMax = def.trailLength || 6;
+        if (!skillState.trails) skillState.trails = [];
+
         for (let i = 0; i < params.count; i++) {
           const ang = skillState.angle + (Math.PI * 2 * i) / params.count;
           const ox = player.x + Math.cos(ang) * params.orbitRadius;
           const oy = player.y + Math.sin(ang) * params.orbitRadius;
           const hitR = params.hitRadius;
+
+          if (!skillState.trails[i]) skillState.trails[i] = [];
+          skillState.trails[i].push({ x: ox, y: oy });
+          if (skillState.trails[i].length > trailMax) skillState.trails[i].shift();
 
           for (let j = run.enemies.length - 1; j >= 0; j--) {
             const enemy = run.enemies[j];
@@ -411,9 +625,20 @@ export class CombatEngine {
               }
             }
           }
+          for (let g = run.goblins.length - 1; g >= 0; g--) {
+            const gb = run.goblins[g];
+            const minD = hitR + gb.radius;
+            if (distSq(ox, oy, gb.x, gb.y) <= minD * minD) {
+              const lastHit = skillState.hitTimestamps.get(gb.id) ?? -99;
+              if (run.elapsed - lastHit >= params.hitCooldown) {
+                skillState.hitTimestamps.set(gb.id, run.elapsed);
+                this._dealDamage(appState, gb, params.damage, params.critChance, ox, oy, 60, "#facc15", callbacks);
+              }
+            }
+          }
         }
-        // 清理過期擊中紀錄
-        if (skillState.hitTimestamps.size > 80) {
+        skillState.trails.length = params.count;
+        if (skillState.hitTimestamps.size > 90) {
           for (const [eid, ts] of skillState.hitTimestamps) {
             if (run.elapsed - ts > params.hitCooldown * 3) skillState.hitTimestamps.delete(eid);
           }
@@ -424,11 +649,7 @@ export class CombatEngine {
           skillState.cooldownTimer = params.cooldown;
           this._triggerBurst(appState, def, params, false, callbacks);
           if (heroStats.burstEchoChance > 0 && Math.random() < heroStats.burstEchoChance) {
-            run.echoQueue.push({
-              delay: data.vessels.combatRules.echoDelaySeconds,
-              skillId: def.id,
-              level: skillState.level,
-            });
+            run.echoQueue.push({ delay: data.vessels.combatRules.echoDelaySeconds, skillId: def.id, level: skillState.level });
           }
         }
       } else if (def.pattern === "channel") {
@@ -436,14 +657,11 @@ export class CombatEngine {
           skillState.channelTimer -= dt;
           skillState.channelTickTimer -= dt;
           const target = this._findPriorityEnemy(run, params.range * 1.15);
-          if (target) {
-            skillState.channelTargetAngle = Math.atan2(target.y - player.y, target.x - player.x);
-          } else {
-            skillState.channelTargetAngle = player.facing;
-          }
+          skillState.channelTargetAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing;
 
           if (skillState.channelTickTimer <= 0) {
             skillState.channelTickTimer = params.tickInterval;
+            this.audio?.playChannelTick();
             const endX = player.x + Math.cos(skillState.channelTargetAngle) * params.range;
             const endY = player.y + Math.sin(skillState.channelTargetAngle) * params.range;
             for (let j = run.enemies.length - 1; j >= 0; j--) {
@@ -451,6 +669,13 @@ export class CombatEngine {
               const hitR = params.width * 0.5 + enemy.radius;
               if (distToSegmentSq(enemy.x, enemy.y, player.x, player.y, endX, endY) <= hitR * hitR) {
                 this._dealDamage(appState, enemy, params.damagePerTick, params.critChance, player.x, player.y, params.knockback, def.color, callbacks);
+              }
+            }
+            for (let g = run.goblins.length - 1; g >= 0; g--) {
+              const gb = run.goblins[g];
+              const hitR = params.width * 0.5 + gb.radius;
+              if (distToSegmentSq(gb.x, gb.y, player.x, player.y, endX, endY) <= hitR * hitR) {
+                this._dealDamage(appState, gb, params.damagePerTick, params.critChance, player.x, player.y, 15, "#facc15", callbacks);
               }
             }
           }
@@ -466,9 +691,7 @@ export class CombatEngine {
             skillState.channelActive = true;
             skillState.channelTimer = params.duration;
             skillState.channelTickTimer = 0;
-            skillState.channelTargetAngle = target
-              ? Math.atan2(target.y - player.y, target.x - player.x)
-              : player.facing;
+            skillState.channelTargetAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing;
           }
         }
       }
@@ -497,6 +720,11 @@ export class CombatEngine {
     const run = appState.run;
     const data = appState.data;
     const player = run.player;
+    const isFire = (params.petals || 0) > 0;
+
+    this.audio?.playBurst(isFire ? "fire" : "lightning");
+    this.addShake(run, isEcho ? 4.5 : 7);
+    pushDecal(run, player.x, player.y, params.radius * 0.55, isFire ? "rgba(249, 115, 22, 0.25)" : "rgba(56, 189, 248, 0.22)", isFire ? "scorch" : "frost", data);
 
     run.effects.push({
       type: "burst_ring",
@@ -507,12 +735,11 @@ export class CombatEngine {
       secondaryColor: def.secondaryColor,
       petals: params.petals || 0,
       isEcho,
-      life: 0.42,
-      maxLife: 0.42,
+      life: 0.44,
+      maxLife: 0.44,
     });
-    spawnRingParticles(run, player.x, player.y, isEcho ? 10 : 18, def.secondaryColor || def.color, params.radius * 1.1, data);
+    spawnRingParticles(run, player.x, player.y, isEcho ? 12 : 22, def.secondaryColor || def.color, params.radius * 1.15, data);
 
-    const rSq = params.radius * params.radius;
     for (let j = run.enemies.length - 1; j >= 0; j--) {
       const enemy = run.enemies[j];
       const maxD = params.radius + enemy.radius;
@@ -524,8 +751,16 @@ export class CombatEngine {
         }
       }
     }
+    for (let g = run.goblins.length - 1; g >= 0; g--) {
+      const gb = run.goblins[g];
+      const maxD = params.radius + gb.radius;
+      if (distSq(player.x, player.y, gb.x, gb.y) <= maxD * maxD) {
+        this._dealDamage(appState, gb, params.damage, params.critChance, player.x, player.y, 45, "#facc15", callbacks);
+      }
+    }
 
     if (params.bolts > 0) {
+      const rSq = params.radius * params.radius;
       const candidates = run.enemies.filter((e) => distSq(player.x, player.y, e.x, e.y) <= rSq * 2.2);
       for (let i = 0; i < params.bolts; i++) {
         let tx = player.x + randomFloat(-params.radius, params.radius);
@@ -535,16 +770,8 @@ export class CombatEngine {
           tx = picked.x;
           ty = picked.y;
         }
-        run.effects.push({
-          type: "bolt",
-          x: tx,
-          y: ty,
-          radius: params.boltRadius,
-          color: def.color,
-          secondaryColor: def.secondaryColor,
-          life: 0.34,
-          maxLife: 0.34,
-        });
+        run.effects.push({ type: "bolt", x: tx, y: ty, radius: params.boltRadius, color: def.color, secondaryColor: def.secondaryColor, life: 0.34, maxLife: 0.34 });
+        pushDecal(run, tx, ty, params.boltRadius * 0.45, "rgba(125, 211, 252, 0.28)", "crack", data);
         for (let j = run.enemies.length - 1; j >= 0; j--) {
           const enemy = run.enemies[j];
           const maxD = params.boltRadius + enemy.radius;
@@ -560,6 +787,13 @@ export class CombatEngine {
     let best = null;
     let bestScore = Infinity;
     const maxSq = maxRange * maxRange;
+    for (const gb of run.goblins) {
+      const dSq = distSq(run.player.x, run.player.y, gb.x, gb.y);
+      if (dSq <= maxSq && dSq * 0.28 < bestScore) {
+        bestScore = dSq * 0.28;
+        best = gb;
+      }
+    }
     for (const enemy of run.enemies) {
       const dSq = distSq(run.player.x, run.player.y, enemy.x, enemy.y);
       if (dSq > maxSq) continue;
@@ -572,29 +806,65 @@ export class CombatEngine {
     return best;
   }
 
-  _dealDamage(appState, enemy, rawDmg, critChance, srcX, srcY, knockback, color, callbacks) {
-    if (!enemy || enemy.hp <= 0) return;
+  _dealDamage(appState, target, rawDmg, critChance, srcX, srcY, knockback, color, callbacks) {
+    if (!target || target.hp <= 0) return;
     const run = appState.run;
     const data = appState.data;
     const isCrit = Math.random() < critChance;
     const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? run.heroStats.critDamage : 1) * randomFloat(0.92, 1.08)));
 
-    enemy.hp -= dmg;
-    enemy.hitFlash = 0.1;
-    run.damageDealt += dmg;
-
-    if (knockback > 0 && !enemy.isBoss) {
-      const dx = enemy.x - srcX;
-      const dy = enemy.y - srcY;
-      const len = Math.hypot(dx, dy) || 1;
-      enemy.kx += (dx / len) * knockback;
-      enemy.ky += (dy / len) * knockback;
+    let rem = dmg;
+    if (target.shield > 0) {
+      const absorbed = Math.min(target.shield, rem);
+      target.shield -= absorbed;
+      rem -= absorbed;
+      if (rem === 0) {
+        pushFloatingText(run, target.x, target.y - target.radius - 4, `${dmg}`, "#60a5fa", false, data);
+        target.hitFlash = 0.08;
+        run.damageDealt += dmg;
+        this.audio?.playHit(false);
+        return;
+      }
     }
 
-    pushFloatingText(run, enemy.x, enemy.y - enemy.radius, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+    target.hp -= rem;
+    target.hitFlash = 0.11;
+    run.damageDealt += dmg;
+    this.audio?.playHit(isCrit);
+    if (isCrit) this.addShake(run, 2.8);
 
-    if (enemy.hp <= 0) {
-      this._killEnemy(appState, enemy, callbacks);
+    if (knockback > 0 && !target.isBoss) {
+      const dx = target.x - srcX;
+      const dy = target.y - srcY;
+      const len = Math.hypot(dx, dy) || 1;
+      target.kx += (dx / len) * knockback;
+      target.ky += (dy / len) * knockback;
+    }
+
+    pushFloatingText(run, target.x, target.y - target.radius, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+
+    if (target.hp <= 0) {
+      if (target.isGoblin) this._killGoblin(appState, target, callbacks);
+      else this._killEnemy(appState, target, callbacks);
+    }
+  }
+
+  _killGoblin(appState, gb, callbacks) {
+    const run = appState.run;
+    const data = appState.data;
+    const idx = run.goblins.indexOf(gb);
+    if (idx !== -1) run.goblins.splice(idx, 1);
+    run.goblinsKilled += 1;
+    this.addShake(run, 8);
+    spawnRingParticles(run, gb.x, gb.y, 28, "#facc15", 190, data);
+    this.audio?.playLootDrop("mythic");
+    callbacks.onEventNotice?.("擊殺寶藏哥布林！財寶噴發！", "mythic");
+
+    const drops = rollTreasureClass(gb.tcId, { ilvl: run.stage.ilvl + 1, magicFind: run.heroStats.magicFind }, data);
+    for (const drop of drops) {
+      const ang = randomFloat(0, Math.PI * 2);
+      const dist = randomFloat(14, 52);
+      run.worldDrops.push({ id: generateUid("drp"), x: gb.x + Math.cos(ang) * dist, y: gb.y + Math.sin(ang) * dist, life: 70, bob: randomFloat(0, Math.PI * 2), ...drop });
     }
   }
 
@@ -608,9 +878,12 @@ export class CombatEngine {
     appState.persistent.stats.totalKills = (appState.persistent.stats.totalKills || 0) + 1;
     if (enemy.isElite) run.elitesKilled += 1;
 
-    spawnRingParticles(run, enemy.x, enemy.y, enemy.isBoss ? 28 : enemy.isElite ? 16 : 8, enemy.outlineColor, enemy.isBoss ? 190 : 100, data);
+    spawnRingParticles(run, enemy.x, enemy.y, enemy.isBoss ? 34 : enemy.isElite ? 18 : 9, enemy.outlineColor, enemy.isBoss ? 220 : 110, data);
+    if (enemy.isBoss) {
+      this.addShake(run, 13);
+      pushDecal(run, enemy.x, enemy.y, 85, "rgba(250, 204, 21, 0.25)", "crack", data);
+    }
 
-    // 掉落經驗晶體
     run.xpGems.push({
       x: enemy.x,
       y: enemy.y,
@@ -619,13 +892,15 @@ export class CombatEngine {
       radius: enemy.isBoss ? 9 : enemy.isElite ? 7 : 5,
     });
 
-    // 依 treasure.json 生成掉落
     const drops = rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl, magicFind: run.heroStats.magicFind }, data);
     const dropCap = data.vessels.combatRules.dropCap;
     for (const drop of drops) {
       if (run.worldDrops.length >= dropCap && drop.type !== "equipment") continue;
       const offsetAng = randomFloat(0, Math.PI * 2);
       const offsetDist = randomFloat(8, enemy.isBoss ? 48 : 22);
+      if (drop.type === "equipment" && drop.item?.rarity === "mythic") {
+        this.audio?.playLootDrop("mythic");
+      }
       run.worldDrops.push({
         id: generateUid("drp"),
         x: enemy.x + Math.cos(offsetAng) * offsetDist,
@@ -643,7 +918,7 @@ export class CombatEngine {
     }
   }
 
-  _damagePlayer(appState, rawDmg) {
+  _damagePlayer(appState, rawDmg, sourceEnemy = null, slowInfo = null) {
     const run = appState.run;
     const data = appState.data;
     const player = run.player;
@@ -656,8 +931,80 @@ export class CombatEngine {
 
     player.hp -= dmg;
     player.invulnTimer = data.vessels.protagonist.invulnSeconds;
-    pushFloatingText(run, player.x, player.y - 26, `-${dmg}`, "#fb7185", false, data);
-    spawnRingParticles(run, player.x, player.y, 10, "#fb7185", 85, data);
+    this.audio?.playPlayerHurt();
+    this.addShake(run, 6.5);
+    pushFloatingText(run, player.x, player.y - 28, `-${dmg}`, "#fb7185", false, data);
+    spawnRingParticles(run, player.x, player.y, 12, "#fb7185", 95, data);
+
+    // 嗜血精英回復
+    if (sourceEnemy?.affix?.id === "vampiric" && sourceEnemy.affix.lifestealPct && sourceEnemy.hp > 0) {
+      const heal = Math.round(sourceEnemy.maxHp * sourceEnemy.affix.lifestealPct);
+      sourceEnemy.hp = Math.min(sourceEnemy.maxHp, sourceEnemy.hp + heal);
+      pushFloatingText(run, sourceEnemy.x, sourceEnemy.y - sourceEnemy.radius - 10, `+${heal}`, "#fb7185", false, data);
+    }
+
+    // 寒冰環減速
+    if (slowInfo && slowInfo.slowPct > 0) {
+      player.slowPct = slowInfo.slowPct;
+      player.slowTimer = slowInfo.slowDuration;
+      run.heroStats = computeHeroStats(appState.persistent, run, data);
+    }
+  }
+
+  _updateGoblins(appState, dt, callbacks) {
+    const run = appState.run;
+    const data = appState.data;
+    const rules = data.vessels.combatRules;
+    const gbCfg = data.realms.worldEvents?.treasureGoblin;
+    const player = run.player;
+
+    for (let i = run.goblins.length - 1; i >= 0; i--) {
+      const gb = run.goblins[i];
+      if (gb.hitFlash > 0) gb.hitFlash = Math.max(0, gb.hitFlash - dt);
+      gb.escapeTimer -= dt;
+      if (gb.escapeTimer <= 0) {
+        spawnRingParticles(run, gb.x, gb.y, 16, "#a855f7", 110, data);
+        run.goblins.splice(i, 1);
+        callbacks.onEventNotice?.("寶藏哥布林開啟傳送門逃脫了！", "warn");
+        continue;
+      }
+
+      // 逃離玩家
+      const dx = gb.x - player.x;
+      const dy = gb.y - player.y;
+      const d = Math.hypot(dx, dy) || 1;
+      let fx = dx / d;
+      let fy = dy / d;
+      if (gb.x < 180) fx += 0.9;
+      if (gb.x > rules.arenaWidth - 180) fx -= 0.9;
+      if (gb.y < 180) fy += 0.9;
+      if (gb.y > rules.arenaHeight - 180) fy -= 0.9;
+      const fLen = Math.hypot(fx, fy) || 1;
+      gb.vx = (fx / fLen) * gb.speed;
+      gb.vy = (fy / fLen) * gb.speed;
+      gb.x = clamp(gb.x + (gb.vx + gb.kx) * dt, gb.radius + 20, rules.arenaWidth - gb.radius - 20);
+      gb.y = clamp(gb.y + (gb.vy + gb.ky) * dt, gb.radius + 20, rules.arenaHeight - gb.radius - 20);
+      const decay = Math.exp(-8 * dt);
+      gb.kx *= decay;
+      gb.ky *= decay;
+
+      // 沿途掉金幣
+      gb.trailTimer -= dt;
+      if (gb.trailTimer <= 0 && gbCfg) {
+        gb.trailTimer = gbCfg.trailGoldInterval || 0.65;
+        if (run.worldDrops.length < rules.dropCap) {
+          run.worldDrops.push({
+            id: generateUid("drp"),
+            type: "gold",
+            amount: randomInt(gbCfg.trailGoldMin || 6, gbCfg.trailGoldMax || 14),
+            x: gb.x,
+            y: gb.y,
+            life: 32,
+            bob: randomFloat(0, Math.PI * 2),
+          });
+        }
+      }
+    }
   }
 
   _updateEnemies(appState, dt, callbacks) {
@@ -669,8 +1016,8 @@ export class CombatEngine {
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.walkPhase += dt * (e.isBoss ? 5.5 : 8.5);
 
-      // 燃燒持續傷害
       if (e.burnTimer > 0) {
         e.burnTimer -= dt;
         e.burnTickTimer -= dt;
@@ -686,6 +1033,41 @@ export class CombatEngine {
       const d = Math.hypot(dx, dy) || 1;
       const nx = dx / d;
       const ny = dy / d;
+
+      // 精英詞綴主動技能（寒冰環 / 召雷）
+      if (e.isElite && e.affix) {
+        if (e.affix.id === "frost_nova") {
+          e.affixTimer -= dt;
+          if (e.affixTimer <= 0 && d < 280) {
+            e.affixTimer = e.affix.cooldown;
+            run.telegraphs.push({
+              x: e.x,
+              y: e.y,
+              radius: e.affix.radius,
+              timer: e.affix.windup,
+              duration: e.affix.windup,
+              damage: e.damage * (e.affix.damageMult || 1),
+              color: e.affix.color,
+              slowPct: e.affix.slowPct,
+              slowDuration: e.affix.slowDuration,
+            });
+          }
+        } else if (e.affix.id === "storm_caller") {
+          e.affixTimer -= dt;
+          if (e.affixTimer <= 0 && d < 420) {
+            e.affixTimer = e.affix.cooldown;
+            run.telegraphs.push({
+              x: player.x,
+              y: player.y,
+              radius: e.affix.radius,
+              timer: e.affix.windup,
+              duration: e.affix.windup,
+              damage: e.damage * (e.affix.damageMult || 1),
+              color: e.affix.color,
+            });
+          }
+        }
+      }
 
       if (e.ai === "ranged") {
         const pref = e.tpl.preferredRange || 250;
@@ -748,18 +1130,7 @@ export class CombatEngine {
           const baseAng = Math.atan2(ny, nx);
           for (let k = 0; k < cnt; k++) {
             const ang = baseAng + (Math.PI * 2 * k) / cnt;
-            this._spawnEnemyProjectile(
-              run,
-              e.x,
-              e.y,
-              Math.cos(ang),
-              Math.sin(ang),
-              e.tpl.projectileSpeed,
-              e.damage * 0.85,
-              e.tpl.projectileRadius,
-              e.tpl.projectileColor,
-              data
-            );
+            this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(ang), Math.sin(ang), e.tpl.projectileSpeed, e.damage * 0.85, e.tpl.projectileRadius, e.tpl.projectileColor, data);
           }
         }
       } else {
@@ -767,18 +1138,16 @@ export class CombatEngine {
         e.vy = ny * e.speed;
       }
 
-      // 擊退衰減
       e.x = clamp(e.x + (e.vx + e.kx) * dt, e.radius + 10, rules.arenaWidth - e.radius - 10);
       e.y = clamp(e.y + (e.vy + e.ky) * dt, e.radius + 10, rules.arenaHeight - e.radius - 10);
       const decay = Math.exp(-8 * dt);
       e.kx *= decay;
       e.ky *= decay;
 
-      // 接觸傷害
       const hitDist = e.radius + data.vessels.protagonist.hitboxRadius;
       if (distSq(e.x, e.y, player.x, player.y) <= hitDist * hitDist && player.contactCooldown <= 0) {
         player.contactCooldown = rules.contactDamageInterval;
-        this._damagePlayer(appState, e.damage);
+        this._damagePlayer(appState, e.damage, e);
       }
     }
   }
@@ -786,16 +1155,7 @@ export class CombatEngine {
   _spawnEnemyProjectile(run, x, y, dirX, dirY, speed, damage, radius, color, data) {
     const cap = data.vessels.combatRules.enemyProjectileCap;
     if (run.enemyProjectiles.length >= cap) run.enemyProjectiles.shift();
-    run.enemyProjectiles.push({
-      x,
-      y,
-      vx: dirX * speed,
-      vy: dirY * speed,
-      damage,
-      radius: radius || 6,
-      color: color || "#fb7185",
-      life: 3.6,
-    });
+    run.enemyProjectiles.push({ x, y, vx: dirX * speed, vy: dirY * speed, damage, radius: radius || 6, color: color || "#fb7185", life: 3.6 });
   }
 
   _updateProjectiles(appState, dt) {
@@ -803,7 +1163,6 @@ export class CombatEngine {
     const data = appState.data;
     const player = run.player;
     const hitR = data.vessels.protagonist.hitboxRadius;
-
     for (let i = run.enemyProjectiles.length - 1; i >= 0; i--) {
       const p = run.enemyProjectiles[i];
       p.x += p.vx * dt;
@@ -828,22 +1187,13 @@ export class CombatEngine {
       const tg = run.telegraphs[i];
       tg.timer -= dt;
       if (tg.timer <= 0) {
+        this.addShake(run, tg.radius > 100 ? 7.5 : 4.5);
         spawnRingParticles(run, tg.x, tg.y, 18, tg.color, tg.radius * 1.4, appState.data);
-        run.effects.push({
-          type: "burst_ring",
-          x: tg.x,
-          y: tg.y,
-          radius: tg.radius,
-          color: tg.color,
-          secondaryColor: "#fb7185",
-          petals: 0,
-          isEcho: false,
-          life: 0.28,
-          maxLife: 0.28,
-        });
+        pushDecal(run, tg.x, tg.y, tg.radius * 0.65, tg.slowPct ? "rgba(103, 232, 249, 0.25)" : "rgba(244, 63, 94, 0.24)", "frost", appState.data);
+        run.effects.push({ type: "burst_ring", x: tg.x, y: tg.y, radius: tg.radius, color: tg.color, secondaryColor: "#fb7185", petals: 0, isEcho: false, life: 0.28, maxLife: 0.28 });
         const maxD = tg.radius + appState.data.vessels.protagonist.hitboxRadius;
         if (distSq(tg.x, tg.y, player.x, player.y) <= maxD * maxD) {
-          this._damagePlayer(appState, tg.damage);
+          this._damagePlayer(appState, tg.damage, null, tg.slowPct ? { slowPct: tg.slowPct, slowDuration: tg.slowDuration || 2 } : null);
         }
         run.telegraphs.splice(i, 1);
       }
@@ -857,7 +1207,6 @@ export class CombatEngine {
     const player = run.player;
     const pickupR = run.heroStats.pickupRadius;
 
-    // 經驗晶體
     for (let i = run.xpGems.length - 1; i >= 0; i--) {
       const gem = run.xpGems[i];
       const dSq = distSq(gem.x, gem.y, player.x, player.y);
@@ -868,6 +1217,7 @@ export class CombatEngine {
       }
       if (distSq(gem.x, gem.y, player.x, player.y) <= rules.xpGemPickupDistance * rules.xpGemPickupDistance) {
         run.xp += gem.value;
+        this.audio?.playXp();
         run.xpGems.splice(i, 1);
         while (run.xp >= run.xpToNext) {
           run.xp -= run.xpToNext;
@@ -875,12 +1225,11 @@ export class CombatEngine {
           run.pendingLevelUps += 1;
           const p = data.vessels.progression;
           run.xpToNext = Math.round(p.baseXpToLevel * Math.pow(p.xpGrowthFactor, run.level - 1) + p.xpFlatIncrement * (run.level - 1));
-          pushFloatingText(run, player.x, player.y - 36, `LV.${run.level}`, "#facc15", true, data);
+          pushFloatingText(run, player.x, player.y - 38, `LV.${run.level}`, "#facc15", true, data);
         }
       }
     }
 
-    // 戰利品掉落
     const lootR = rules.lootPickupDistance;
     for (let i = run.worldDrops.length - 1; i >= 0; i--) {
       const drop = run.worldDrops[i];
@@ -922,6 +1271,10 @@ export class CombatEngine {
       ft.life -= dt;
       if (ft.life <= 0) run.floatingTexts.splice(i, 1);
     }
+    for (let i = run.decals.length - 1; i >= 0; i--) {
+      run.decals[i].life -= dt;
+      if (run.decals[i].life <= 0) run.decals.splice(i, 1);
+    }
   }
 
   render(appState) {
@@ -930,58 +1283,70 @@ export class CombatEngine {
     const h = this.height;
     const data = appState.data;
     const run = appState.run;
+    const z = this.zoom;
 
     const stage = run?.stage || data.maps.stages.get(appState.persistent.selectedStageId) || data.maps.stageOrder[0];
-    const theme = stage?.theme || {
-      bgColor: "#0b1322",
-      gridColor: "rgba(56, 189, 248, 0.1)",
-      runeColor: "rgba(186, 230, 253, 0.15)",
-      vignetteColor: "rgba(2, 6, 23, 0.65)",
-    };
+    const theme = stage?.theme || { bgColor: "#0b1322", gridColor: "rgba(56,189,248,0.08)", runeColor: "rgba(186,230,253,0.16)", vignetteColor: "rgba(2,6,23,0.7)" };
 
     const arenaW = data.vessels.combatRules.arenaWidth;
     const arenaH = data.vessels.combatRules.arenaHeight;
     const camX = run ? run.player.x : arenaW / 2;
-    const camY = run ? run.player.y : arenaH / 2;
+    const camY = run ? run.player.y : arenaH / 2 + 120;
+    const shakeX = run && run.shakeMag > 0 ? randomFloat(-run.shakeMag, run.shakeMag) : 0;
+    const shakeY = run && run.shakeMag > 0 ? randomFloat(-run.shakeMag, run.shakeMag) : 0;
 
-    // 背景
     ctx.fillStyle = theme.bgColor;
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.translate(w / 2 - camX, h / 2 - camY);
+    ctx.translate(w / 2 + shakeX, h / 2 + shakeY);
+    ctx.scale(z, z);
+    ctx.translate(-camX, -camY);
 
-    // 場地格線與符文圓環
-    this._renderArena(ctx, camX, camY, w, h, arenaW, arenaH, theme);
+    const viewW = w / z;
+    const viewH = h / z;
+    this._renderArena(ctx, camX, camY, viewW, viewH, arenaW, arenaH, theme);
 
     if (run) {
+      this._renderDecals(ctx, run);
       this._renderTelegraphs(ctx, run);
+      this._renderShrines(ctx, run, data);
       this._renderDrops(ctx, run, data);
       this._renderOrbitGuides(ctx, run, data);
       this._renderEffectsUnder(ctx, run);
+      this._renderGoblins(ctx, run);
       this._renderEnemies(ctx, run);
-      this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, data);
-      this._renderActiveSkills(ctx, run, data);
+      this._renderActiveSkills(ctx, run, data, "channel");
+      this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data);
+      this._renderActiveSkills(ctx, run, data, "orbit");
       this._renderProjectiles(ctx, run);
       this._renderParticles(ctx, run);
       this._renderFloatingTexts(ctx, run);
     } else {
-      this._renderAmbientPreview(ctx, camX, camY, data);
+      this._renderAmbientPreview(ctx, arenaW / 2, arenaH / 2 - 42, data);
     }
 
     ctx.restore();
 
+    // 螢幕空間環境飄雪 / 餘燼
+    this._renderAmbientMotes(ctx, w, h, theme.ambientType);
+
     // 四周暗角
-    const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+    const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.24, w / 2, h / 2, Math.max(w, h) * 0.74);
     grad.addColorStop(0, "rgba(0,0,0,0)");
     grad.addColorStop(1, theme.vignetteColor);
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // 觸控搖桿顯示
+    // 畫面外方向標記（首領 / 哥布林 / 神龕 / 神話裝）
+    if (run) {
+      this._renderEdgeMarkers(ctx, w, h, camX, camY, z, run, data);
+    }
+
+    // 觸控虛擬搖桿
     if (this.joystick.active) {
       ctx.save();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.38)";
       ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -989,7 +1354,7 @@ export class CombatEngine {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(250, 204, 21, 0.75)";
+      ctx.fillStyle = "rgba(250, 204, 21, 0.82)";
       ctx.beginPath();
       ctx.arc(this.joystick.originX + this.joystick.dx, this.joystick.originY + this.joystick.dy, 18, 0, Math.PI * 2);
       ctx.fill();
@@ -998,41 +1363,76 @@ export class CombatEngine {
   }
 
   _renderArena(ctx, camX, camY, w, h, arenaW, arenaH, theme) {
-    const step = 96;
-    const minX = Math.max(0, Math.floor((camX - w / 2) / step) * step);
-    const maxX = Math.min(arenaW, Math.ceil((camX + w / 2) / step) * step);
-    const minY = Math.max(0, Math.floor((camY - h / 2) / step) * step);
-    const maxY = Math.min(arenaH, Math.ceil((camY + h / 2) / step) * step);
+    const minX = Math.max(0, Math.floor(camX - w / 2 - 32));
+    const minY = Math.max(0, Math.floor(camY - h / 2 - 32));
+    const maxX = Math.min(arenaW, Math.ceil(camX + w / 2 + 32));
+    const maxY = Math.min(arenaH, Math.ceil(camY + h / 2 + 32));
 
-    ctx.strokeStyle = theme.gridColor;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = minX; x <= maxX; x += step) {
-      ctx.moveTo(x, minY);
-      ctx.lineTo(x, maxY);
+    const pat = theme.floorTile && this.assets ? this.assets.getPattern(ctx, theme.floorTile) : null;
+    if (pat) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = pat;
+      ctx.fillRect(camX - w / 2 - 48, camY - h / 2 - 48, w + 96, h + 96);
+      ctx.restore();
+      ctx.fillStyle = pat;
+      ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+    } else {
+      const step = 96;
+      const gx0 = Math.floor(minX / step) * step;
+      const gy0 = Math.floor(minY / step) * step;
+      ctx.strokeStyle = theme.gridColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = gx0; x <= maxX; x += step) { ctx.moveTo(x, minY); ctx.lineTo(x, maxY); }
+      for (let y = gy0; y <= maxY; y += step) { ctx.moveTo(minX, y); ctx.lineTo(maxX, y); }
+      ctx.stroke();
     }
-    for (let y = minY; y <= maxY; y += step) {
-      ctx.moveTo(minX, y);
-      ctx.lineTo(maxX, y);
-    }
-    ctx.stroke();
 
-    // 場地中央祭壇紋章
+    // 中央祭壇符文陣
     const cx = arenaW / 2;
     const cy = arenaH / 2;
+    ctx.save();
     ctx.strokeStyle = theme.runeColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(cx, cy, 180, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 178, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([12, 10]);
     ctx.beginPath();
     ctx.arc(cx, cy, 290, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
 
-    // 場地邊界
-    ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(12, 12, arenaW - 24, arenaH - 24);
+    // 場地邊界光壁
+    ctx.strokeStyle = "rgba(234, 179, 8, 0.45)";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(14, 14, arenaW - 28, arenaH - 28);
+  }
+
+  _renderDecals(ctx, run) {
+    for (const d of run.decals) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, d.life / d.maxLife) * 0.72;
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _renderAmbientMotes(ctx, w, h, ambientType) {
+    const isEmber = ambientType === "ember";
+    ctx.save();
+    for (const m of this.ambientMotes) {
+      ctx.globalAlpha = m.alpha;
+      ctx.fillStyle = isEmber ? "#fb923c" : "#bae6fd";
+      ctx.beginPath();
+      ctx.arc(m.x * w, m.y * h, m.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _renderAmbientPreview(ctx, cx, cy, data) {
@@ -1040,39 +1440,37 @@ export class CombatEngine {
     const t = this.ambientTime;
     ctx.save();
     for (const [layer, r] of Object.entries(radii)) {
-      ctx.strokeStyle = layer === "inner" ? "rgba(16,185,129,0.28)" : layer === "mid" ? "rgba(56,189,248,0.25)" : "rgba(245,158,11,0.22)";
-      ctx.setLineDash([6, 8]);
+      ctx.strokeStyle = layer === "inner" ? "rgba(16,185,129,0.34)" : layer === "mid" ? "rgba(56,189,248,0.3)" : "rgba(245,158,11,0.28)";
+      ctx.setLineDash([7, 9]);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.setLineDash([]);
     ctx.restore();
 
-    // 預覽三層環繞神力
     const innerDef = data.maps.skills.get("eastern_bagua_inner");
     const midDef = data.maps.skills.get("norse_mjolnir_orbit");
     const outerDef = data.maps.skills.get("eastern_feijian_outer");
     if (innerDef) {
       for (let i = 0; i < 3; i++) {
         const a = -t * 1.45 + (Math.PI * 2 * i) / 3;
-        this._drawOrbitGlyph(ctx, innerDef, cx + Math.cos(a) * radii.inner, cy + Math.sin(a) * radii.inner, a, 16);
+        this._drawOrbitGlyph(ctx, innerDef, cx + Math.cos(a) * radii.inner, cy + Math.sin(a) * radii.inner, a, 21);
       }
     }
     if (midDef) {
       for (let i = 0; i < 2; i++) {
         const a = t * 1.05 + (Math.PI * 2 * i) / 2;
-        this._drawOrbitGlyph(ctx, midDef, cx + Math.cos(a) * radii.mid, cy + Math.sin(a) * radii.mid, a, 18);
+        this._drawOrbitGlyph(ctx, midDef, cx + Math.cos(a) * radii.mid, cy + Math.sin(a) * radii.mid, a, 24);
       }
     }
     if (outerDef) {
       for (let i = 0; i < 4; i++) {
         const a = t * 0.72 + (Math.PI * 2 * i) / 4;
-        this._drawOrbitGlyph(ctx, outerDef, cx + Math.cos(a) * radii.outer, cy + Math.sin(a) * radii.outer, a, 20);
+        this._drawOrbitGlyph(ctx, outerDef, cx + Math.cos(a) * radii.outer, cy + Math.sin(a) * radii.outer, a, 26);
       }
     }
-    this._renderProtagonist(ctx, cx, cy, t * 0.3, false, data);
+    this._renderProtagonist(ctx, cx, cy, t * 0.25, false, t * 4, false, data);
   }
 
   _renderOrbitGuides(ctx, run, data) {
@@ -1085,15 +1483,10 @@ export class CombatEngine {
     const areaMult = 1 + run.heroStats.areaPct;
     ctx.save();
     ctx.setLineDash([5, 7]);
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.2;
     for (const layer of layersPresent) {
       const r = (radii[layer] || radii.mid) * areaMult;
-      ctx.strokeStyle =
-        layer === "inner"
-          ? "rgba(16, 185, 129, 0.22)"
-          : layer === "mid"
-          ? "rgba(56, 189, 248, 0.2)"
-          : "rgba(245, 158, 11, 0.18)";
+      ctx.strokeStyle = layer === "inner" ? "rgba(16,185,129,0.28)" : layer === "mid" ? "rgba(56,189,248,0.24)" : "rgba(245,158,11,0.22)";
       ctx.beginPath();
       ctx.arc(run.player.x, run.player.y, r, 0, Math.PI * 2);
       ctx.stroke();
@@ -1101,60 +1494,153 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderProtagonist(ctx, x, y, facing, invuln, data) {
-    const vis = data.vessels.protagonist.visual;
+  _renderProtagonist(ctx, x, y, facing, invuln, walkPhase, slowed, data) {
+    const img = this.assets?.get(data.vessels.protagonist.sprite);
     ctx.save();
     ctx.translate(x, y);
-    if (invuln && Math.floor(this.ambientTime * 20) % 2 === 0) {
-      ctx.globalAlpha = 0.55;
-    }
 
-    // 地面光環
-    ctx.fillStyle = "rgba(234, 179, 8, 0.14)";
+    // 地面陰影與導體光環
+    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
     ctx.beginPath();
-    ctx.arc(0, 4, vis.haloRadius, 0, Math.PI * 2);
+    ctx.ellipse(0, 20, 20, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 導體神環
-    ctx.strokeStyle = vis.accentColor;
+    ctx.strokeStyle = slowed ? "#67e8f9" : "rgba(234, 179, 8, 0.65)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 0, vis.haloRadius - 5, 0, Math.PI * 2);
+    ctx.ellipse(0, 18, 24, 11, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 披風剪影
-    ctx.rotate(facing);
-    ctx.fillStyle = vis.cloakColor;
-    ctx.beginPath();
-    ctx.moveTo(14, 0);
-    ctx.lineTo(-14, -13);
-    ctx.lineTo(-9, 0);
-    ctx.lineTo(-14, 13);
-    ctx.closePath();
-    ctx.fill();
+    if (invuln && Math.floor(this.ambientTime * 20) % 2 === 0) ctx.globalAlpha = 0.55;
 
-    // 人類導體軀幹與光核
-    ctx.fillStyle = vis.bodyColor;
-    ctx.beginPath();
-    ctx.arc(0, 0, vis.coreRadius + 2, 0, Math.PI * 2);
-    ctx.fill();
+    const bob = Math.sin(walkPhase || 0) * 2.6;
+    const flipX = Math.cos(facing) < -0.15 ? -1 : 1;
 
-    ctx.fillStyle = vis.accentColor;
-    ctx.beginPath();
-    ctx.arc(3, 0, 4.2, 0, Math.PI * 2);
-    ctx.fill();
-
+    if (img) {
+      ctx.scale(flipX, 1);
+      ctx.drawImage(img, -34, -44 + bob, 68, 68);
+    } else {
+      ctx.rotate(facing);
+      ctx.fillStyle = data.vessels.protagonist.visual.cloakColor;
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.lineTo(-14, -13);
+      ctx.lineTo(-9, 0);
+      ctx.lineTo(-14, 13);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = data.vessels.protagonist.visual.accentColor;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
-  _renderActiveSkills(ctx, run, data) {
+  _renderShrines(ctx, run, data) {
+    const shSprite = data.realms.worldEvents?.shrines?.sprite;
+    const img = this.assets?.get(shSprite);
+    for (const sh of run.shrines) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.globalAlpha = sh.used ? Math.max(0, sh.fade) : 1;
+
+      const pulse = 1 + Math.sin(this.ambientTime * 4) * 0.1;
+      ctx.strokeStyle = sh.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 36 * pulse, 16 * pulse, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (img) {
+        ctx.drawImage(img, -34, -52, 68, 68);
+      } else {
+        ctx.fillStyle = sh.color;
+        ctx.beginPath();
+        ctx.arc(0, -10, 18, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (!sh.used) {
+        ctx.font = "bold 12px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#020617";
+        ctx.fillText(sh.shortLabel, 1, -56);
+        ctx.fillStyle = sh.color;
+        ctx.fillText(sh.shortLabel, 0, -57);
+      }
+      ctx.restore();
+    }
+  }
+
+  _renderGoblins(ctx, run) {
+    for (const gb of run.goblins) {
+      const img = this.assets?.get(gb.sprite);
+      ctx.save();
+      ctx.translate(gb.x, gb.y);
+
+      // 金幣閃耀光環
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 22, 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const flipX = gb.vx < -5 ? -1 : 1;
+      const bob = Math.abs(Math.sin(this.ambientTime * 14)) * 4.5;
+      if (gb.hitFlash > 0) ctx.filter = "brightness(2.2)";
+      if (img) {
+        ctx.scale(flipX, 1);
+        ctx.drawImage(img, -30, -40 - bob, 60, 60);
+      } else {
+        ctx.fillStyle = "#facc15";
+        ctx.beginPath();
+        ctx.arc(0, 0, gb.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.filter = "none";
+
+      // 血條與逃跑倒數
+      const bw = 46;
+      ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+      ctx.fillRect(-bw / 2, -46, bw, 5);
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(-bw / 2, -46, bw * clamp(gb.hp / gb.maxHp, 0, 1), 5);
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fde047";
+      ctx.fillText(`寶藏 ${Math.ceil(gb.escapeTimer)}s`, 0, -51);
+      ctx.restore();
+    }
+  }
+
+  _renderActiveSkills(ctx, run, data, onlyPattern = null) {
     const player = run.player;
     for (const s of run.skills) {
       const def = data.maps.skills.get(s.id);
       if (!def) continue;
+      if (onlyPattern && def.pattern !== onlyPattern) continue;
       const params = getEffectiveSkillParams(def, s.level, run.heroStats, data);
 
       if (def.pattern === "orbit") {
+        // 殘影軌跡
+        if (s.trails) {
+          for (const tr of s.trails) {
+            if (!tr || tr.length < 2) continue;
+            ctx.save();
+            ctx.strokeStyle = def.color;
+            ctx.lineCap = "round";
+            for (let k = 1; k < tr.length; k++) {
+              const t = k / tr.length;
+              ctx.globalAlpha = t * 0.42;
+              ctx.lineWidth = 2 + t * 5.5;
+              ctx.beginPath();
+              ctx.moveTo(tr[k - 1].x, tr[k - 1].y);
+              ctx.lineTo(tr[k].x, tr[k].y);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
         for (let i = 0; i < params.count; i++) {
           const ang = s.angle + (Math.PI * 2 * i) / params.count;
           const ox = player.x + Math.cos(ang) * params.orbitRadius;
@@ -1167,25 +1653,39 @@ export class CombatEngine {
         ctx.save();
         ctx.lineCap = "round";
         ctx.strokeStyle = def.color;
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = params.width * 1.4;
+        ctx.globalAlpha = 0.36;
+        ctx.lineWidth = params.width * 1.65;
         ctx.beginPath();
         ctx.moveTo(player.x, player.y);
         ctx.lineTo(endX, endY);
         ctx.stroke();
 
-        ctx.globalAlpha = 0.92;
+        ctx.globalAlpha = 0.96;
         ctx.strokeStyle = def.secondaryColor || "#ffffff";
-        ctx.lineWidth = Math.max(4, params.width * 0.42);
+        ctx.lineWidth = Math.max(4, params.width * 0.44);
         ctx.beginPath();
         ctx.moveTo(player.x, player.y);
         ctx.lineTo(endX, endY);
         ctx.stroke();
 
-        // 神槍尖端
+        // 側邊電弧
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const segs = 7;
+        for (let k = 0; k <= segs; k++) {
+          const f = k / segs;
+          const jitter = k === 0 || k === segs ? 0 : randomFloat(-10, 10);
+          const px = player.x + (endX - player.x) * f - Math.sin(s.channelTargetAngle) * jitter;
+          const py = player.y + (endY - player.y) * f + Math.cos(s.channelTargetAngle) * jitter;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
         ctx.fillStyle = def.secondaryColor || "#ffffff";
         ctx.beginPath();
-        ctx.arc(endX, endY, params.width * 0.55, 0, Math.PI * 2);
+        ctx.arc(endX, endY, params.width * 0.58, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -1193,56 +1693,23 @@ export class CombatEngine {
   }
 
   _drawOrbitGlyph(ctx, def, x, y, ang, radius) {
+    const img = this.assets?.get(def.sprite);
     ctx.save();
     ctx.translate(x, y);
     ctx.shadowColor = def.color;
     ctx.shadowBlur = 12;
 
-    if (def.orbitLayer === "inner") {
-      // 八卦玄玉鏡
-      ctx.rotate(ang * 2);
-      ctx.fillStyle = def.color;
-      ctx.strokeStyle = def.secondaryColor || "#fef08a";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const a = (Math.PI * 2 * i) / 8;
-        const px = Math.cos(a) * radius * 0.72;
-        const py = Math.sin(a) * radius * 0.72;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#0f172a";
-      ctx.beginPath();
-      ctx.arc(0, 0, radius * 0.25, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (def.orbitLayer === "outer") {
-      // 萬劍歸宗飛劍
-      ctx.rotate(ang + Math.PI / 2);
-      ctx.fillStyle = def.color;
-      ctx.strokeStyle = def.secondaryColor || "#fef3c7";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(radius * 0.95, 0);
-      ctx.lineTo(-radius * 0.6, -radius * 0.28);
-      ctx.lineTo(-radius * 0.35, 0);
-      ctx.lineTo(-radius * 0.6, radius * 0.28);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+    const sz = radius * 2.15;
+    if (img) {
+      if (def.orbitLayer === "outer") ctx.rotate(ang + Math.PI / 2);
+      else if (def.orbitLayer === "mid") ctx.rotate(ang * 2.5);
+      else ctx.rotate(ang * 1.8);
+      ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz);
     } else {
-      // 妙爾尼爾雷神之鎚
-      ctx.rotate(ang * 2.5);
       ctx.fillStyle = def.color;
-      ctx.strokeStyle = def.secondaryColor || "#e0f2fe";
-      ctx.lineWidth = 2;
-      ctx.fillRect(-radius * 0.55, -radius * 0.42, radius * 1.1, radius * 0.62);
-      ctx.strokeRect(-radius * 0.55, -radius * 0.42, radius * 1.1, radius * 0.62);
-      ctx.fillStyle = "#e2e8f0";
-      ctx.fillRect(-radius * 0.14, radius * 0.2, radius * 0.28, radius * 0.58);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -1253,36 +1720,35 @@ export class CombatEngine {
       ctx.save();
       if (ef.type === "burst_ring") {
         const curR = ef.radius * (0.28 + 0.72 * t);
-        ctx.globalAlpha = (1 - t) * (ef.isEcho ? 0.55 : 0.85);
+        ctx.globalAlpha = (1 - t) * (ef.isEcho ? 0.58 : 0.88);
         ctx.strokeStyle = ef.color;
-        ctx.lineWidth = ef.isEcho ? 4 : 7;
+        ctx.lineWidth = ef.isEcho ? 4.5 : 8;
         ctx.beginPath();
         ctx.arc(ef.x, ef.y, curR, 0, Math.PI * 2);
         ctx.stroke();
-
         if (ef.petals > 0) {
           ctx.fillStyle = ef.secondaryColor || ef.color;
           for (let i = 0; i < ef.petals; i++) {
-            const a = (Math.PI * 2 * i) / ef.petals + t * 1.1;
+            const a = (Math.PI * 2 * i) / ef.petals + t * 1.25;
             const px = ef.x + Math.cos(a) * curR * 0.85;
             const py = ef.y + Math.sin(a) * curR * 0.85;
             ctx.beginPath();
-            ctx.ellipse(px, py, 14, 7, a, 0, Math.PI * 2);
+            ctx.ellipse(px, py, 16, 7.5, a, 0, Math.PI * 2);
             ctx.fill();
           }
         }
       } else if (ef.type === "bolt") {
         ctx.globalAlpha = 1 - t;
         ctx.strokeStyle = ef.secondaryColor || "#ffffff";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.moveTo(ef.x + randomFloat(-12, 12), ef.y - 190);
-        ctx.lineTo(ef.x + randomFloat(-18, 18), ef.y - 105);
-        ctx.lineTo(ef.x + randomFloat(-12, 12), ef.y - 45);
+        ctx.moveTo(ef.x + randomFloat(-12, 12), ef.y - 210);
+        ctx.lineTo(ef.x + randomFloat(-18, 18), ef.y - 115);
+        ctx.lineTo(ef.x + randomFloat(-12, 12), ef.y - 48);
         ctx.lineTo(ef.x, ef.y);
         ctx.stroke();
         ctx.strokeStyle = ef.color;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.arc(ef.x, ef.y, ef.radius * (0.4 + 0.6 * t), 0, Math.PI * 2);
         ctx.stroke();
@@ -1295,15 +1761,14 @@ export class CombatEngine {
     for (const tg of run.telegraphs) {
       const p = 1 - tg.timer / tg.duration;
       ctx.save();
-      ctx.fillStyle = "rgba(244, 63, 94, 0.14)";
-      ctx.strokeStyle = "rgba(244, 63, 94, 0.8)";
-      ctx.lineWidth = 2;
+      ctx.fillStyle = tg.slowPct ? "rgba(103, 232, 249, 0.14)" : "rgba(244, 63, 94, 0.14)";
+      ctx.strokeStyle = tg.color || "rgba(244, 63, 94, 0.85)";
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.arc(tg.x, tg.y, tg.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
-      ctx.fillStyle = "rgba(244, 63, 94, 0.25)";
+      ctx.fillStyle = tg.slowPct ? "rgba(103, 232, 249, 0.25)" : "rgba(244, 63, 94, 0.28)";
       ctx.beginPath();
       ctx.arc(tg.x, tg.y, tg.radius * p, 0, Math.PI * 2);
       ctx.fill();
@@ -1313,71 +1778,93 @@ export class CombatEngine {
 
   _renderEnemies(ctx, run) {
     for (const e of run.enemies) {
+      const img = this.assets?.get(e.sprite);
       ctx.save();
       ctx.translate(e.x, e.y);
 
       if (e.chargeState === "windup") {
-        ctx.strokeStyle = "rgba(244, 63, 94, 0.7)";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = "rgba(244, 63, 94, 0.8)";
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.lineTo(e.chargeDirX * 140, e.chargeDirY * 140);
+        ctx.lineTo(e.chargeDirX * 145, e.chargeDirY * 145);
         ctx.stroke();
       }
 
+      // 陰影
+      ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
+      ctx.beginPath();
+      ctx.ellipse(0, e.radius * 0.8, e.radius * 1.05, e.radius * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 精英與首領光環
       if (e.isElite || e.isBoss) {
         ctx.strokeStyle = e.outlineColor;
-        ctx.lineWidth = e.isBoss ? 4 : 2.5;
-        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = e.isBoss ? 3.5 : 2.2;
+        ctx.globalAlpha = 0.78;
         ctx.beginPath();
-        ctx.arc(0, 0, e.radius + 6, 0, Math.PI * 2);
+        ctx.ellipse(0, e.radius * 0.68, e.radius * 1.32, e.radius * 0.56, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
 
-      ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
-      ctx.strokeStyle = e.outlineColor;
-      ctx.lineWidth = e.isBoss ? 3 : 2;
-      ctx.beginPath();
-      if (e.isBoss) {
-        for (let i = 0; i < 6; i++) {
-          const a = (Math.PI * 2 * i) / 6 - Math.PI / 6;
-          const px = Math.cos(a) * e.radius;
-          const py = Math.sin(a) * e.radius;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-      } else {
-        ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      ctx.stroke();
+      const flipX = e.vx < -4 ? -1 : 1;
+      const bob = Math.sin(e.walkPhase || 0) * (e.isBoss ? 3 : 2);
+      const drawSize = e.radius * (e.isBoss ? 3.05 : 3.25);
 
-      if (e.burnTimer > 0) {
-        ctx.strokeStyle = "#fb923c";
+      if (img) {
+        if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
+        ctx.scale(flipX, 1);
+        ctx.drawImage(img, -drawSize / 2, -drawSize * 0.58 + bob, drawSize, drawSize);
+        ctx.filter = "none";
+      } else {
+        ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
+        ctx.strokeStyle = e.outlineColor;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, e.radius + 2, 0, Math.PI * 2);
+        ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       }
 
-      if (e.hp < e.maxHp && !e.isBoss) {
-        const bw = e.radius * 2;
-        const pct = Math.max(0, e.hp / e.maxHp);
-        ctx.fillStyle = "rgba(2, 6, 23, 0.78)";
-        ctx.fillRect(-bw / 2, -e.radius - 10, bw, 4);
-        ctx.fillStyle = e.isElite ? "#facc15" : "#f43f5e";
-        ctx.fillRect(-bw / 2, -e.radius - 10, bw * pct, 4);
+      if (e.burnTimer > 0) {
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, -e.radius * 0.1, e.radius * 0.95, 0, Math.PI * 2);
+        ctx.stroke();
       }
 
+      // 血條 + 奧術護盾條 + 精英詞綴標籤
+      if ((e.hp < e.maxHp || e.shield > 0 || e.isElite) && !e.isBoss) {
+        const bw = Math.max(32, e.radius * 2.1);
+        const topY = -drawSize * 0.58 - 6;
+        if (e.isElite && e.affix) {
+          ctx.font = "bold 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#020617";
+          ctx.fillText(e.affix.label, 1, topY - 4);
+          ctx.fillStyle = e.affix.color;
+          ctx.fillText(e.affix.label, 0, topY - 5);
+        }
+        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+        ctx.fillRect(-bw / 2, topY, bw, 4.5);
+        ctx.fillStyle = e.isElite ? "#facc15" : "#f43f5e";
+        ctx.fillRect(-bw / 2, topY, bw * clamp(e.hp / e.maxHp, 0, 1), 4.5);
+        if (e.shield > 0 && e.maxShield > 0) {
+          ctx.fillStyle = "#60a5fa";
+          ctx.fillRect(-bw / 2, topY - 3, bw * clamp(e.shield / e.maxShield, 0, 1), 2.5);
+        }
+      }
       ctx.restore();
     }
   }
 
   _renderDrops(ctx, run, data) {
-    // 經驗晶體
     for (const gem of run.xpGems) {
+      ctx.save();
+      ctx.shadowColor = gem.color;
+      ctx.shadowBlur = 7;
       ctx.fillStyle = gem.color;
       ctx.beginPath();
       ctx.moveTo(gem.x, gem.y - gem.radius);
@@ -1386,9 +1873,9 @@ export class CombatEngine {
       ctx.lineTo(gem.x - gem.radius * 0.78, gem.y);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
 
-    // 暗黑風格戰利品光柱
     for (const d of run.worldDrops) {
       const bobY = Math.sin(d.bob) * 3;
       let color = "#cbd5e1";
@@ -1397,10 +1884,10 @@ export class CombatEngine {
       else if (d.type === "potion") color = "#4ade80";
       else if (d.type === "currency") {
         color = data.maps.currencies.get(d.currencyId)?.color || "#38bdf8";
-        pillarHeight = 26;
+        pillarHeight = 30;
       } else if (d.type === "equipment") {
         color = data.treasure.rarities[d.item.rarity]?.color || "#cbd5e1";
-        pillarHeight = d.item.rarity === "mythic" ? 96 : d.item.rarity === "rare" ? 64 : d.item.rarity === "magic" ? 38 : 18;
+        pillarHeight = d.item.rarity === "mythic" ? 130 : d.item.rarity === "rare" ? 76 : d.item.rarity === "magic" ? 44 : 22;
       }
 
       if (pillarHeight > 0) {
@@ -1408,21 +1895,74 @@ export class CombatEngine {
         g.addColorStop(0, color);
         g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.save();
-        ctx.globalAlpha = d.type === "equipment" && d.item.rarity === "mythic" ? 0.8 : 0.48;
+        const isM = d.type === "equipment" && d.item.rarity === "mythic";
+        ctx.globalAlpha = isM ? 0.9 : 0.52;
         ctx.fillStyle = g;
-        ctx.fillRect(d.x - 3, d.y - pillarHeight, 6, pillarHeight);
+        ctx.fillRect(d.x - (isM ? 6 : 3), d.y - pillarHeight, isM ? 12 : 6, pillarHeight);
         ctx.restore();
       }
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(d.x, d.y + bobY, d.type === "equipment" ? 6.5 : 4.8, 0, Math.PI * 2);
+      ctx.arc(d.x, d.y + bobY, d.type === "equipment" ? 7 : 4.8, 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  _renderEdgeMarkers(ctx, w, h, camX, camY, z, run, data) {
+    const pad = 28;
+    const drawMarker = (tx, ty, color, label) => {
+      const sx = (tx - camX) * z + w / 2;
+      const sy = (ty - camY) * z + h / 2;
+      if (sx > 18 && sx < w - 18 && sy > 18 && sy < h - 18) return;
+      const ang = Math.atan2(sy - h / 2, sx - w / 2);
+      const ex = clamp(sx, pad, w - pad);
+      const ey = clamp(sy, pad + 38, h - pad - 48);
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(ang);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = "#020617";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.lineTo(-7, -7);
+      ctx.lineTo(-4, 0);
+      ctx.lineTo(-7, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      if (label) {
+        ctx.save();
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = color;
+        ctx.fillText(label, ex, ey + 17);
+        ctx.restore();
+      }
+    };
+
+    if (run.bossIdRef) {
+      const b = run.enemies.find((e) => e.id === run.bossIdRef);
+      if (b) drawMarker(b.x, b.y, "#fb7185", "首領");
+    }
+    for (const gb of run.goblins) drawMarker(gb.x, gb.y, "#facc15", "哥布林");
+    for (const sh of run.shrines) {
+      if (!sh.used) drawMarker(sh.x, sh.y, sh.color, sh.shortLabel);
+    }
+    for (const d of run.worldDrops) {
+      if (d.type === "equipment" && d.item?.rarity === "mythic") {
+        drawMarker(d.x, d.y, data.treasure.rarities.mythic.color, "神話");
+      }
     }
   }
 
   _renderProjectiles(ctx, run) {
     for (const p of run.enemyProjectiles) {
+      ctx.save();
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
@@ -1430,6 +1970,7 @@ export class CombatEngine {
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1.2;
       ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -1450,9 +1991,9 @@ export class CombatEngine {
     ctx.textAlign = "center";
     for (const ft of run.floatingTexts) {
       ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
-      ctx.font = ft.isCrit ? "bold 16px system-ui, sans-serif" : "bold 13px system-ui, sans-serif";
+      ctx.font = ft.isCrit ? "900 17px system-ui, sans-serif" : "bold 13px system-ui, sans-serif";
       ctx.fillStyle = "#020617";
-      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillText(ft.text, ft.x + 1.2, ft.y + 1.2);
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, ft.x, ft.y);
     }

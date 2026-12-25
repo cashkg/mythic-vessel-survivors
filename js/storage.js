@@ -126,6 +126,24 @@ export function sanitizePersistentState(raw, data) {
     }
   }
 
+  const altarRanks = {};
+  const rawAltar = raw.altarRanks && typeof raw.altarRanks === "object" ? raw.altarRanks : {};
+  for (const up of data.vessels.altarUpgrades || []) {
+    const r = Number(rawAltar[up.id]);
+    if (Number.isFinite(r) && r > 0) {
+      altarRanks[up.id] = Math.min(up.maxRank, Math.round(r));
+    }
+  }
+
+  const audioDefaults = data.vessels.audioDefaults || { muted: false, volume: 0.45 };
+  const rawAudio = raw.audio && typeof raw.audio === "object" ? raw.audio : {};
+  const audio = {
+    muted: typeof rawAudio.muted === "boolean" ? rawAudio.muted : Boolean(audioDefaults.muted),
+    volume: Number.isFinite(Number(rawAudio.volume))
+      ? Math.min(1, Math.max(0, Number(rawAudio.volume)))
+      : Number(audioDefaults.volume ?? 0.45),
+  };
+
   return {
     version: 1,
     protagonistId: data.vessels.protagonist.id,
@@ -138,6 +156,8 @@ export function sanitizePersistentState(raw, data) {
     filter,
     bot,
     loadoutSkills,
+    altarRanks,
+    audio,
     stats,
     updatedAt: Date.now(),
   };

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "eliteConfig": {
     "hpMultiplier": 3.8,
     "damageMultiplier": 1.35,
@@ -8,11 +8,110 @@
     "xpMultiplier": 3.5,
     "auraColor": "#facc15"
   },
+  "eliteAffixes": [
+    {
+      "id": "haste",
+      "label": "疾速",
+      "color": "#38bdf8",
+      "speedMult": 1.38
+    },
+    {
+      "id": "arcane_shield",
+      "label": "奧術護盾",
+      "color": "#60a5fa",
+      "shieldPct": 0.45
+    },
+    {
+      "id": "frost_nova",
+      "label": "寒冰環",
+      "color": "#67e8f9",
+      "cooldown": 4.4,
+      "windup": 0.9,
+      "radius": 105,
+      "damageMult": 1.15,
+      "slowPct": 0.35,
+      "slowDuration": 2.0
+    },
+    {
+      "id": "vampiric",
+      "label": "嗜血",
+      "color": "#fb7185",
+      "lifestealPct": 0.16
+    },
+    {
+      "id": "storm_caller",
+      "label": "召雷",
+      "color": "#facc15",
+      "cooldown": 4.8,
+      "windup": 0.95,
+      "radius": 72,
+      "damageMult": 1.25
+    }
+  ],
+  "worldEvents": {
+    "shrines": {
+      "spawnInterval": 22,
+      "initialDelay": 8,
+      "maxActive": 2,
+      "activateRadius": 48,
+      "sprite": "./assets/sprites/shrine_altar.png",
+      "types": [
+        {
+          "id": "frenzy",
+          "label": "狂雷神龕",
+          "shortLabel": "狂雷",
+          "color": "#f97316",
+          "duration": 14,
+          "bonuses": { "damagePct": 0.38, "attackSpeedPct": 0.25 }
+        },
+        {
+          "id": "swiftness",
+          "label": "疾風神龕",
+          "shortLabel": "疾風",
+          "color": "#38bdf8",
+          "duration": 14,
+          "bonuses": { "moveSpeed": 85, "cooldownReduction": 0.18 }
+        },
+        {
+          "id": "fortune",
+          "label": "聚財神龕",
+          "shortLabel": "聚財",
+          "color": "#facc15",
+          "duration": 18,
+          "bonuses": { "magicFind": 0.65, "goldGainPct": 0.55 }
+        },
+        {
+          "id": "vitality",
+          "label": "生機神龕",
+          "shortLabel": "生機",
+          "color": "#4ade80",
+          "duration": 12,
+          "instantHealPct": 0.35,
+          "bonuses": { "hpRegen": 10, "armor": 22 }
+        }
+      ]
+    },
+    "treasureGoblin": {
+      "spawnInterval": 34,
+      "initialDelay": 14,
+      "maxActive": 1,
+      "escapeSeconds": 20,
+      "hpBase": 260,
+      "speed": 175,
+      "radius": 18,
+      "sprite": "./assets/sprites/treasure_goblin.png",
+      "tcId": "tc_goblin",
+      "trailGoldInterval": 0.65,
+      "trailGoldMin": 6,
+      "trailGoldMax": 14
+    }
+  },
   "enemies": {
     "frost_thrall": {
       "id": "frost_thrall",
       "name": "霜骸奴僕",
       "ai": "chase",
+      "sprite": "./assets/sprites/frost_thrall.png",
       "hp": 42,
       "speed": 98,
       "damage": 12,
@@ -26,6 +125,7 @@
       "id": "draugr_archer",
       "name": "屍鬼弓手",
       "ai": "ranged",
+      "sprite": "./assets/sprites/draugr_archer.png",
       "hp": 54,
       "speed": 84,
       "damage": 15,
@@ -44,6 +144,7 @@
       "id": "berserker_charger",
       "name": "狂戰衝鋒者",
       "ai": "charger",
+      "sprite": "./assets/sprites/berserker_charger.png",
       "hp": 72,
       "speed": 106,
       "damage": 20,
@@ -62,6 +163,7 @@
       "id": "jotun_brute",
       "name": "霜巨力士",
       "ai": "chase",
+      "sprite": "./assets/sprites/jotun_brute.png",
       "hp": 145,
       "speed": 74,
       "damage": 26,
@@ -75,6 +177,7 @@
       "id": "boss_ymir_echo",
       "name": "尤彌爾殘響",
       "ai": "boss",
+      "sprite": "./assets/sprites/boss_ymir_echo.png",
       "hp": 1650,
       "speed": 72,
       "damage": 30,
@@ -97,6 +200,7 @@
       "id": "spirit_imp",
       "name": "赤符鬼童",
       "ai": "chase",
+      "sprite": "./assets/sprites/spirit_imp.png",
       "hp": 68,
       "speed": 116,
       "damage": 17,
@@ -110,6 +214,7 @@
       "id": "talisman_acolyte",
       "name": "劫火符修",
       "ai": "ranged",
+      "sprite": "./assets/sprites/talisman_acolyte.png",
       "hp": 88,
       "speed": 90,
       "damage": 21,
@@ -128,6 +233,7 @@
       "id": "ember_wraith",
       "name": "流火遊魂",
       "ai": "charger",
+      "sprite": "./assets/sprites/ember_wraith.png",
       "hp": 112,
       "speed": 120,
       "damage": 26,
@@ -146,6 +252,7 @@
       "id": "jade_golem",
       "name": "玄玉俑衛",
       "ai": "chase",
+      "sprite": "./assets/sprites/jade_golem.png",
       "hp": 220,
       "speed": 80,
       "damage": 31,
@@ -159,6 +266,7 @@
       "id": "boss_xingtian_avatar",
       "name": "刑天戰相",
       "ai": "boss",
+      "sprite": "./assets/sprites/boss_xingtian_avatar.png",
       "hp": 2850,
       "speed": 82,
       "damage": 38,
@@ -186,9 +294,11 @@
       "enabled": true,
       "theme": {
         "bgColor": "#0b1322",
-        "gridColor": "rgba(56, 189, 248, 0.11)",
+        "floorTile": "./assets/tiles/floor_midgard.png",
+        "ambientType": "snow",
+        "gridColor": "rgba(56, 189, 248, 0.08)",
         "runeColor": "rgba(186, 230, 253, 0.16)",
-        "vignetteColor": "rgba(2, 6, 23, 0.65)"
+        "vignetteColor": "rgba(2, 6, 23, 0.7)"
       },
       "stages": [
         {
@@ -201,7 +311,7 @@
           "spawnIntervalStart": 1.25,
           "spawnIntervalEnd": 0.58,
           "maxActiveEnemies": 55,
-          "eliteChance": 0.08,
+          "eliteChance": 0.09,
           "eliteTcId": "tc_elite_t1",
           "clearTcId": "tc_stage_clear_t1",
           "enemyPool": [
@@ -221,7 +331,7 @@
           "spawnIntervalStart": 1.05,
           "spawnIntervalEnd": 0.48,
           "maxActiveEnemies": 68,
-          "eliteChance": 0.12,
+          "eliteChance": 0.13,
           "eliteTcId": "tc_elite_t1",
           "clearTcId": "tc_stage_clear_t1",
           "enemyPool": [
@@ -241,9 +351,11 @@
       "enabled": true,
       "theme": {
         "bgColor": "#160f12",
-        "gridColor": "rgba(245, 158, 11, 0.12)",
+        "floorTile": "./assets/tiles/floor_kunlun.png",
+        "ambientType": "ember",
+        "gridColor": "rgba(245, 158, 11, 0.08)",
         "runeColor": "rgba(253, 230, 138, 0.15)",
-        "vignetteColor": "rgba(12, 6, 8, 0.68)"
+        "vignetteColor": "rgba(12, 6, 8, 0.72)"
       },
       "stages": [
         {
@@ -256,7 +368,7 @@
           "spawnIntervalStart": 1.0,
           "spawnIntervalEnd": 0.46,
           "maxActiveEnemies": 72,
-          "eliteChance": 0.14,
+          "eliteChance": 0.15,
           "eliteTcId": "tc_elite_t2",
           "clearTcId": "tc_stage_clear_t2",
           "enemyPool": [
@@ -277,7 +389,7 @@
           "spawnIntervalStart": 0.9,
           "spawnIntervalEnd": 0.4,
           "maxActiveEnemies": 85,
-          "eliteChance": 0.18,
+          "eliteChance": 0.19,
           "eliteTcId": "tc_elite_t2",
           "clearTcId": "tc_stage_clear_t2",
           "enemyPool": [

@@ -1,6 +1,6 @@
 /**
  * 原生掛機控制器（不覆寫 requestAnimationFrame / performance.now / Date.now）：
- * - 自動走位（避開敵人、彈幕、紅圈預警，兼顧環繞走位與拾取晶體/戰利品）
+ * - 自動走位（避開敵人、彈幕、紅圈與精英預警，兼顧神龕啟動、追擊寶藏哥布林與拾取）
  * - 依血量門檻自動喝水
  * - 升級自動選技（考量偏好神系、共鳴層數、神力型態互補）
  * - 通關自動接關、死亡自動重開
@@ -67,20 +67,59 @@ export function createBotController() {
       }
     }
 
-    // 3. 閃避首領紅圈預警
+    // 3. 閃避首領與精英紅圈/冰環/落雷預警
+    let insideDangerTelegraph = false;
     for (const tg of run.telegraphs) {
       const safeR = tg.radius + cfg.telegraphAvoidMargin;
       const dx = player.x - tg.x;
       const dy = player.y - tg.y;
       const d = Math.hypot(dx, dy) || 1;
       if (d < safeR) {
-        const urgency = 1.6 + (safeR - d) / Math.max(1, safeR);
-        fx += (dx / d) * urgency * cfg.repulsionWeight * 1.8;
-        fy += (dy / d) * urgency * cfg.repulsionWeight * 1.8;
+        insideDangerTelegraph = true;
+        const urgency = 1.7 + (safeR - d) / Math.max(1, safeR);
+        fx += (dx / d) * urgency * cfg.repulsionWeight * 1.9;
+        fy += (dy / d) * urgency * cfg.repulsionWeight * 1.9;
       }
     }
 
-    // 4. 吸引安全距離內的掉落與經驗晶體
+    // 4. 吸引神龕與寶藏哥布林（若非處於致命危險）
+    const eventSeek = cfg.eventSeekRadius ?? 540;
+    const eventSeekSq = eventSeek * eventSeek;
+    if (!insideDangerTelegraph && (!nearestEnemy || nearestDist > cfg.kiteMinDistance * 0.72)) {
+      let bestEvent = null;
+      let bestEvScore = -Infinity;
+      for (const sh of run.shrines || []) {
+        if (sh.used) continue;
+        const dx = sh.x - player.x;
+        const dy = sh.y - player.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > eventSeekSq || dSq < 10) continue;
+        const d = Math.sqrt(dSq);
+        const sc = (cfg.shrineWeight ?? 1.65) * 180 / (d + 50);
+        if (sc > bestEvScore) {
+          bestEvScore = sc;
+          bestEvent = { dx, dy, d, w: cfg.shrineWeight ?? 1.65 };
+        }
+      }
+      for (const gb of run.goblins || []) {
+        const dx = gb.x - player.x;
+        const dy = gb.y - player.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > eventSeekSq || dSq < 16) continue;
+        const d = Math.sqrt(dSq);
+        const sc = (cfg.goblinWeight ?? 1.35) * 155 / (d + 60);
+        if (sc > bestEvScore) {
+          bestEvScore = sc;
+          bestEvent = { dx, dy, d, w: cfg.goblinWeight ?? 1.35 };
+        }
+      }
+      if (bestEvent) {
+        fx += (bestEvent.dx / bestEvent.d) * bestEvent.w;
+        fy += (bestEvent.dy / bestEvent.d) * bestEvent.w;
+      }
+    }
+
+    // 5. 吸引安全距離內的掉落與經驗晶體
     let bestTarget = null;
     let bestTargetScore = -Infinity;
     const seekSq = cfg.lootSeekRadius * cfg.lootSeekRadius;
@@ -108,20 +147,19 @@ export function createBotController() {
       fy += (bestTarget.dy / bestTarget.d) * cfg.lootWeight;
     }
 
-    // 5. 場地邊界回拉
+    // 6. 場地邊界回拉
     const margin = cfg.boundaryMargin;
     if (player.x < margin) fx += ((margin - player.x) / margin) * cfg.centerWeight * 3;
     if (player.x > rules.arenaWidth - margin) fx -= ((player.x - (rules.arenaWidth - margin)) / margin) * cfg.centerWeight * 3;
     if (player.y < margin) fy += ((margin - player.y) / margin) * cfg.centerWeight * 3;
     if (player.y > rules.arenaHeight - margin) fy -= ((player.y - (rules.arenaHeight - margin)) / margin) * cfg.centerWeight * 3;
 
-    // 避免長時間貼近邊界
     const len = Math.hypot(fx, fy);
     if (len < 0.05) {
       const cx = rules.arenaWidth / 2 - player.x;
       const cy = rules.arenaHeight / 2 - player.y;
       const cLen = Math.hypot(cx, cy) || 1;
-      return { x: cx / cLen * 0.35, y: cy / cLen * 0.35 };
+      return { x: (cx / cLen) * 0.35, y: (cy / cLen) * 0.35 };
     }
     return { x: fx / len, y: fy / len };
   }
@@ -153,7 +191,6 @@ export function createBotController() {
         if (c.pattern === "orbit") score += 1.6;
         const pKey = `${c.pattern}:${c.orbitLayer || ""}`;
         if (!ownedPatterns.has(pKey)) score += 2.2;
-        // 若接近共鳴門檻（1->2 或 2->3），提高權重
         const curStacks = stacks[c.pantheon] || 0;
         if (c.type === "new" && (curStacks === 1 || curStacks === 2)) {
           score += 3.0;

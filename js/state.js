@@ -61,6 +61,11 @@ export function createInitialPersistentState(data) {
     filter: JSON.parse(JSON.stringify(data.treasure.defaultFilter)),
     bot: JSON.parse(JSON.stringify(data.vessels.botDefaults)),
     loadoutSkills: [...(data.vessels.protagonist.startingSkillIds || [])],
+    altarRanks: {},
+    audio: {
+      muted: Boolean(data.vessels.audioDefaults?.muted),
+      volume: Number(data.vessels.audioDefaults?.volume ?? 0.45),
+    },
     stats: {
       runsStarted: 0,
       runsCleared: 0,
@@ -119,6 +124,7 @@ export function computeHeroStats(persistent, run, data) {
     areaPct: base.areaPct,
     magicFind: base.magicFind,
     attackSpeedPct: base.attackSpeedPct,
+    goldGainPct: base.goldGainPct || 0,
     extraOrbitCount: 0,
     orbitSpeedBonus: 0,
     burstEchoChance: 0,
@@ -143,6 +149,12 @@ export function computeHeroStats(persistent, run, data) {
     }
   };
 
+  // 神格祭壇永久強化
+  for (const up of data.vessels.altarUpgrades || []) {
+    const rank = Math.min(up.maxRank, Math.max(0, Math.round(Number(persistent.altarRanks?.[up.id]) || 0)));
+    if (rank > 0) addStat(up.stat, up.perRank * rank);
+  }
+
   for (const item of Object.values(persistent.equipped || {})) {
     if (!item) continue;
     if (item.implicit) addStat(item.implicit.stat, item.implicit.value);
@@ -155,6 +167,17 @@ export function computeHeroStats(persistent, run, data) {
       if (item.uniqueEffect.pantheonDamageBonus) {
         for (const [pId, bonus] of Object.entries(item.uniqueEffect.pantheonDamageBonus)) {
           stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
+        }
+      }
+    }
+  }
+
+  // 局內神龕臨時增益
+  if (run?.shrineBuffs) {
+    for (const buff of run.shrineBuffs) {
+      if (buff.remaining > 0 && buff.bonuses) {
+        for (const [key, val] of Object.entries(buff.bonuses)) {
+          addStat(key, val);
         }
       }
     }
@@ -194,6 +217,11 @@ export function computeHeroStats(persistent, run, data) {
       tiers: res.tiers,
       unlockedTiers,
     });
+  }
+
+  // 寒冰減速異常狀態
+  if (run?.player?.slowTimer > 0 && run.player.slowPct > 0) {
+    stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct);
   }
 
   stats.maxHp = Math.max(1, Math.round(stats.maxHp));
@@ -294,8 +322,10 @@ export function createRunState(persistent, stageId, data) {
     channelTickTimer: 0,
     channelTargetAngle: 0,
     hitTimestamps: new Map(),
+    trails: [],
   }));
 
+  const eventsCfg = data.realms.worldEvents || {};
   const run = {
     stageId: stage.id,
     stage,
@@ -312,6 +342,9 @@ export function createRunState(persistent, stageId, data) {
       hp: 0,
       invulnTimer: 0,
       contactCooldown: 0,
+      slowTimer: 0,
+      slowPct: 0,
+      walkPhase: 0,
     },
     potion: {
       charges: data.vessels.potion.startCharges,
@@ -328,6 +361,13 @@ export function createRunState(persistent, stageId, data) {
     worldDrops: [],
     particles: [],
     floatingTexts: [],
+    decals: [],
+    shrines: [],
+    shrineBuffs: [],
+    goblins: [],
+    shrineTimer: eventsCfg.shrines?.initialDelay ?? 10,
+    goblinTimer: eventsCfg.treasureGoblin?.initialDelay ?? 16,
+    shakeMag: 0,
     spawnTimer: 0.25,
     bossSpawned: false,
     bossDefeated: false,
@@ -336,6 +376,8 @@ export function createRunState(persistent, stageId, data) {
     pendingLevelUps: 0,
     kills: 0,
     elitesKilled: 0,
+    goblinsKilled: 0,
+    shrinesUsed: 0,
     damageDealt: 0,
     goldEarned: 0,
     itemsKept: 0,
@@ -488,3 +530,95 @@ export function transitionState(appState, nextState, meta = {}) {
   }
   return nextState;
 }
+
+export function getAltarUpgradeCost(def, currentRank) {
+  return Math.round(def.baseCost * Math.pow(def.costGrowth, Math.max(0, currentRank)));
+}
+
+export function getAltarTotalSpent(persistent, data) {
+  let total = 0;
+  for (const def of data.vessels.altarUpgrades || []) {
+    const rank = Math.min(def.maxRank, Math.max(0, Math.round(Number(persistent.altarRanks?.[def.id]) || 0)));
+    for (let r = 0; r < rank; r++) {
+      total += getAltarUpgradeCost(def, r);
+    }
+  }
+  return total;
+}
+
+export function upgradeAltarRank(persistent, upgradeId, data) {
+  const def = (data.vessels.altarUpgrades || []).find((u) => u.id === upgradeId);
+  if (!def) return { ok: false, message: "找不到祭壇強化項目。" };
+  if (!persistent.altarRanks) persistent.altarRanks = {};
+  const rank = Math.min(def.maxRank, Math.max(0, Math.round(Number(persistent.altarRanks[upgradeId]) || 0)));
+  if (rank >= def.maxRank) return { ok: false, message: `「${def.name}」已達滿級。` };
+  const cost = getAltarUpgradeCost(def, rank);
+  const gold = persistent.currencies.gold || 0;
+  if (gold < cost) return { ok: false, message: `金幣不足（需要 ${cost}，目前 ${gold}）。` };
+  persistent.currencies.gold = gold - cost;
+  persistent.altarRanks[upgradeId] = rank + 1;
+  return { ok: true, def, rank: rank + 1, cost, message: `已強化「${def.name}」至 Lv.${rank + 1}！` };
+}
+
+export function resetAltarRanks(persistent, data) {
+  const refund = getAltarTotalSpent(persistent, data);
+  persistent.altarRanks = {};
+  persistent.currencies.gold = (persistent.currencies.gold || 0) + refund;
+  return { ok: true, refund, message: refund > 0 ? `已重置神格祭壇並全額退還金幣 ${refund}！` : "目前尚未投資任何祭壇點數。" };
+}
+
+export function collectItemStats(item) {
+  const map = {};
+  if (!item) return map;
+  const add = (stat, val) => {
+    map[stat] = (map[stat] || 0) + (Number(val) || 0);
+  };
+  if (item.implicit) add(item.implicit.stat, item.implicit.value);
+  for (const af of item.affixes || []) add(af.stat, af.value);
+  if (item.corruption) add(item.corruption.stat, item.corruption.value);
+  return map;
+}
+
+export function computeItemComparison(candidateItem, equippedItem, data) {
+  if (!candidateItem) return { powerDelta: 0, statDiffs: [] };
+  const cPower = candidateItem.powerScore || 0;
+  const ePower = equippedItem?.powerScore || 0;
+  const cStats = collectItemStats(candidateItem);
+  const eStats = collectItemStats(equippedItem);
+  const keys = [...new Set([...Object.keys(cStats), ...Object.keys(eStats)])];
+  const statDiffs = keys
+    .map((stat) => {
+      const candidateVal = cStats[stat] || 0;
+      const equippedVal = eStats[stat] || 0;
+      const delta = candidateVal - equippedVal;
+      const meta = data.affixes.statLabels[stat] || { label: stat, format: "flat" };
+      return { stat, label: meta.label, format: meta.format, candidateVal, equippedVal, delta };
+    })
+    .filter((entry) => Math.abs(entry.delta) > 0.0005)
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  return { powerDelta: cPower - ePower, statDiffs };
+}
+
+export function autoEquipBestFromBag(persistent, data) {
+  const swappedSlots = [];
+  for (const slot of data.vessels.equipmentSlots) {
+    let bestIdx = -1;
+    let bestScore = persistent.equipped[slot.id]?.powerScore ?? -1;
+    for (let i = 0; i < persistent.bag.length; i++) {
+      const item = persistent.bag[i];
+      if (item && item.slot === slot.id && (item.powerScore || 0) > bestScore) {
+        bestScore = item.powerScore || 0;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx !== -1) {
+      const chosen = persistent.bag.splice(bestIdx, 1)[0];
+      const prev = persistent.equipped[slot.id];
+      persistent.equipped[slot.id] = chosen;
+      if (prev) persistent.bag.push(prev);
+      swappedSlots.push({ slot: slot.id, name: chosen.name });
+    }
+  }
+  return { changedCount: swappedSlots.length, swappedSlots };
+}
+
