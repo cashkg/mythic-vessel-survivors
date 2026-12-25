@@ -1,0 +1,165 @@
+/**
+ * D2-MPQ 風格資料載入器：統一載入 data/*.json 並建立索引表。
+ * 所有路徑皆使用相對路徑，確保 GitHub Pages 子路徑可正常運作。
+ */
+
+export const DATA_FILES = Object.freeze({
+  vessels: "vessels.json",
+  pantheons: "pantheons.json",
+  skills: "skills.json",
+  bases: "bases.json",
+  affixes: "affixes.json",
+  mythics: "mythics.json",
+  sets: "sets.json",
+  treasure: "treasure.json",
+  forgeRules: "forge_rules.json",
+  realms: "realms.json",
+});
+
+const REQUIRED_KEYS = Object.freeze({
+  vessels: ["protagonist", "equipmentSlots", "progression", "potion", "combatRules", "botDefaults"],
+  pantheons: ["pantheons"],
+  skills: ["skills"],
+  bases: ["bases"],
+  affixes: ["statLabels", "prefixes", "suffixes", "hellforgeCorruptions"],
+  mythics: ["mythics"],
+  sets: ["resonances"],
+  treasure: ["rarities", "treasureClasses", "defaultFilter"],
+  forgeRules: ["currencies", "salvageYields", "recipes"],
+  realms: ["enemies", "eliteConfig", "realms"],
+});
+
+export function buildDataMaps(raw) {
+  for (const [dataset, keys] of Object.entries(REQUIRED_KEYS)) {
+    const table = raw[dataset];
+    if (!table || typeof table !== "object") {
+      throw new Error(`缺少必要資料表：${DATA_FILES[dataset]}`);
+    }
+    for (const key of keys) {
+      if (!(key in table)) {
+        throw new Error(`資料表 ${DATA_FILES[dataset]} 缺少必要欄位：${key}`);
+      }
+    }
+  }
+
+  const pantheons = new Map();
+  const activePantheons = [];
+  for (const p of raw.pantheons.pantheons) {
+    pantheons.set(p.id, p);
+    if (p.enabled) activePantheons.push(p);
+  }
+
+  const skills = new Map();
+  const activeSkills = [];
+  for (const s of raw.skills.skills) {
+    skills.set(s.id, s);
+    if (s.enabled) activeSkills.push(s);
+  }
+
+  const bases = new Map();
+  for (const b of raw.bases.bases) {
+    bases.set(b.id, b);
+  }
+
+  const slots = new Map();
+  for (const slot of raw.vessels.equipmentSlots) {
+    slots.set(slot.id, slot);
+  }
+
+  const affixesById = new Map();
+  for (const a of raw.affixes.prefixes) affixesById.set(a.id, { ...a, kind: "prefix" });
+  for (const a of raw.affixes.suffixes) affixesById.set(a.id, { ...a, kind: "suffix" });
+
+  const mythics = new Map();
+  const activeMythics = [];
+  for (const m of raw.mythics.mythics) {
+    mythics.set(m.id, m);
+    if (m.enabled) activeMythics.push(m);
+  }
+
+  const resonances = new Map();
+  const activeResonances = [];
+  for (const r of raw.sets.resonances) {
+    resonances.set(r.id, r);
+    if (r.enabled) activeResonances.push(r);
+  }
+
+  const currencies = new Map();
+  for (const c of raw.forgeRules.currencies) {
+    currencies.set(c.id, c);
+  }
+
+  const enemies = new Map();
+  for (const [id, e] of Object.entries(raw.realms.enemies)) {
+    enemies.set(id, e);
+  }
+
+  const realms = new Map();
+  const activeRealms = [];
+  const stages = new Map();
+  const stageOrder = [];
+  for (const realm of raw.realms.realms) {
+    realms.set(realm.id, realm);
+    if (realm.enabled) {
+      activeRealms.push(realm);
+      for (const stage of realm.stages || []) {
+        const enriched = { ...stage, realmId: realm.id, realmName: realm.name, pantheon: realm.pantheon, theme: realm.theme };
+        stages.set(stage.id, enriched);
+        stageOrder.push(enriched);
+      }
+    }
+  }
+
+  return {
+    ...raw,
+    maps: {
+      pantheons,
+      activePantheons,
+      skills,
+      activeSkills,
+      bases,
+      slots,
+      affixesById,
+      mythics,
+      activeMythics,
+      resonances,
+      activeResonances,
+      currencies,
+      enemies,
+      realms,
+      activeRealms,
+      stages,
+      stageOrder,
+    },
+  };
+}
+
+export async function loadGameData(fetchFn = globalThis.fetch, baseUrl = "./data") {
+  if (typeof fetchFn !== "function") {
+    throw new Error("目前環境不支援 fetch，無法載入資料表。");
+  }
+  const normalizedBase = baseUrl.replace(/\/+$/, "");
+  const entries = Object.entries(DATA_FILES);
+
+  const results = await Promise.all(
+    entries.map(async ([key, filename]) => {
+      const url = `${normalizedBase}/${filename}`;
+      let res;
+      try {
+        res = await fetchFn(url, { cache: "no-cache" });
+      } catch (err) {
+        throw new Error(
+          `無法載入 ${url}。若直接以 file:// 開啟，請改用本機靜態伺服器（如 python3 -m http.server）。原因：${err.message}`
+        );
+      }
+      if (!res.ok) {
+        throw new Error(`載入資料表失敗 (${res.status})：${url}`);
+      }
+      const json = await res.json();
+      return [key, json];
+    })
+  );
+
+  const raw = Object.fromEntries(results);
+  return buildDataMaps(raw);
+}

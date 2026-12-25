@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "resonances": [
+    {
+      "id": "res_norse_ragnarok",
+      "name": "諸神黃昏共鳴",
+      "pantheon": "norse",
+      "enabled": true,
+      "color": "#38bdf8",
+      "stackRule": "裝備中的北歐技能數 + 已穿戴的北歐神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：雷霆增幅",
+          "description": "北歐神力傷害 +18%，冷卻縮減 +6%。",
+          "bonuses": {
+            "pantheonDamageBonus": { "norse": 0.18 },
+            "cooldownReduction": 0.06
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：黃昏迴響",
+          "description": "爆發迴響機率 +20%，暴擊傷害 +35%，北歐技能等級 +1。",
+          "bonuses": {
+            "burstEchoChance": 0.2,
+            "critDamage": 0.35,
+            "norseSkillLevel": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_eastern_taiji",
+      "name": "太極兩儀共鳴",
+      "pantheon": "eastern",
+      "enabled": true,
+      "color": "#f59e0b",
+      "stackRule": "裝備中的東方技能數 + 已穿戴的東方神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：周天運轉",
+          "description": "東方神力傷害 +18%，環繞轉速 +15%。",
+          "bonuses": {
+            "pantheonDamageBonus": { "eastern": 0.18 },
+            "orbitSpeedBonus": 0.15
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：萬法歸一",
+          "description": "額外環繞物 +1，範圍擴大 +16%，東方技能等級 +1。",
+          "bonuses": {
+            "extraOrbitCount": 1,
+            "areaPct": 0.16,
+            "easternSkillLevel": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_greek_olympus",
+      "name": "奧林匹斯共鳴（預留）",
+      "pantheon": "greek",
+      "enabled": false,
+      "color": "#a78bfa",
+      "stackRule": "預留欄位：後續版本開放希臘神系共鳴。",
+      "tiers": []
+    },
+    {
+      "id": "res_egyptian_duat",
+      "name": "杜阿特冥秤共鳴（預留）",
+      "pantheon": "egyptian",
+      "enabled": false,
+      "color": "#eab308",
+      "stackRule": "預留欄位：後續版本開放埃及神系共鳴。",
+      "tiers": []
+    }
+  ]
+}

@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "eliteConfig": {
+    "hpMultiplier": 3.8,
+    "damageMultiplier": 1.35,
+    "speedMultiplier": 1.08,
+    "radiusMultiplier": 1.24,
+    "xpMultiplier": 3.5,
+    "auraColor": "#facc15"
+  },
+  "enemies": {
+    "frost_thrall": {
+      "id": "frost_thrall",
+      "name": "霜骸奴僕",
+      "ai": "chase",
+      "hp": 42,
+      "speed": 98,
+      "damage": 12,
+      "radius": 14,
+      "xp": 6,
+      "color": "#64748b",
+      "outlineColor": "#bae6fd",
+      "tcId": "tc_trash_t1"
+    },
+    "draugr_archer": {
+      "id": "draugr_archer",
+      "name": "屍鬼弓手",
+      "ai": "ranged",
+      "hp": 54,
+      "speed": 84,
+      "damage": 15,
+      "radius": 15,
+      "xp": 9,
+      "color": "#475569",
+      "outlineColor": "#38bdf8",
+      "preferredRange": 255,
+      "fireCooldown": 2.6,
+      "projectileSpeed": 225,
+      "projectileRadius": 6,
+      "projectileColor": "#7dd3fc",
+      "tcId": "tc_trash_t1"
+    },
+    "berserker_charger": {
+      "id": "berserker_charger",
+      "name": "狂戰衝鋒者",
+      "ai": "charger",
+      "hp": 72,
+      "speed": 106,
+      "damage": 20,
+      "radius": 17,
+      "xp": 12,
+      "color": "#1e3a5f",
+      "outlineColor": "#f43f5e",
+      "chargeTriggerRange": 270,
+      "chargeWindup": 0.65,
+      "chargeDuration": 0.52,
+      "chargeSpeed": 330,
+      "chargeCooldown": 3.8,
+      "tcId": "tc_trash_t1"
+    },
+    "jotun_brute": {
+      "id": "jotun_brute",
+      "name": "霜巨力士",
+      "ai": "chase",
+      "hp": 145,
+      "speed": 74,
+      "damage": 26,
+      "radius": 22,
+      "xp": 18,
+      "color": "#334155",
+      "outlineColor": "#60a5fa",
+      "tcId": "tc_trash_t1"
+    },
+    "boss_ymir_echo": {
+      "id": "boss_ymir_echo",
+      "name": "尤彌爾殘響",
+      "ai": "boss",
+      "hp": 1650,
+      "speed": 72,
+      "damage": 30,
+      "radius": 38,
+      "xp": 95,
+      "color": "#0c4a6e",
+      "outlineColor": "#38bdf8",
+      "slamCooldown": 4.2,
+      "slamWindup": 1.05,
+      "slamRadius": 125,
+      "slamDamage": 42,
+      "novaCooldown": 5.5,
+      "novaCount": 10,
+      "projectileSpeed": 205,
+      "projectileRadius": 8,
+      "projectileColor": "#38bdf8",
+      "tcId": "tc_boss_t1"
+    },
+    "spirit_imp": {
+      "id": "spirit_imp",
+      "name": "赤符鬼童",
+      "ai": "chase",
+      "hp": 68,
+      "speed": 116,
+      "damage": 17,
+      "radius": 14,
+      "xp": 9,
+      "color": "#7c2d12",
+      "outlineColor": "#fb923c",
+      "tcId": "tc_trash_t2"
+    },
+    "talisman_acolyte": {
+      "id": "talisman_acolyte",
+      "name": "劫火符修",
+      "ai": "ranged",
+      "hp": 88,
+      "speed": 90,
+      "damage": 21,
+      "radius": 16,
+      "xp": 13,
+      "color": "#991b1b",
+      "outlineColor": "#facc15",
+      "preferredRange": 270,
+      "fireCooldown": 2.2,
+      "projectileSpeed": 255,
+      "projectileRadius": 6,
+      "projectileColor": "#fbbf24",
+      "tcId": "tc_trash_t2"
+    },
+    "ember_wraith": {
+      "id": "ember_wraith",
+      "name": "流火遊魂",
+      "ai": "charger",
+      "hp": 112,
+      "speed": 120,
+      "damage": 26,
+      "radius": 17,
+      "xp": 16,
+      "color": "#9a3412",
+      "outlineColor": "#fde047",
+      "chargeTriggerRange": 290,
+      "chargeWindup": 0.58,
+      "chargeDuration": 0.52,
+      "chargeSpeed": 355,
+      "chargeCooldown": 3.4,
+      "tcId": "tc_trash_t2"
+    },
+    "jade_golem": {
+      "id": "jade_golem",
+      "name": "玄玉俑衛",
+      "ai": "chase",
+      "hp": 220,
+      "speed": 80,
+      "damage": 31,
+      "radius": 23,
+      "xp": 24,
+      "color": "#065f46",
+      "outlineColor": "#6ee7b7",
+      "tcId": "tc_trash_t2"
+    },
+    "boss_xingtian_avatar": {
+      "id": "boss_xingtian_avatar",
+      "name": "刑天戰相",
+      "ai": "boss",
+      "hp": 2850,
+      "speed": 82,
+      "damage": 38,
+      "radius": 40,
+      "xp": 135,
+      "color": "#7f1d1d",
+      "outlineColor": "#f59e0b",
+      "slamCooldown": 3.6,
+      "slamWindup": 0.92,
+      "slamRadius": 140,
+      "slamDamage": 52,
+      "novaCooldown": 4.8,
+      "novaCount": 14,
+      "projectileSpeed": 235,
+      "projectileRadius": 8,
+      "projectileColor": "#fb923c",
+      "tcId": "tc_boss_t2"
+    }
+  },
+  "realms": [
+    {
+      "id": "midgard",
+      "name": "米德加爾特・霜原",
+      "pantheon": "norse",
+      "enabled": true,
+      "theme": {
+        "bgColor": "#0b1322",
+        "gridColor": "rgba(56, 189, 248, 0.11)",
+        "runeColor": "rgba(186, 230, 253, 0.16)",
+        "vignetteColor": "rgba(2, 6, 23, 0.65)"
+      },
+      "stages": [
+        {
+          "id": "midgard_1",
+          "name": "寒霜邊境",
+          "tier": 1,
+          "durationSeconds": 60,
+          "ilvl": 3,
+          "enemyScale": 1.0,
+          "spawnIntervalStart": 1.25,
+          "spawnIntervalEnd": 0.58,
+          "maxActiveEnemies": 55,
+          "eliteChance": 0.08,
+          "eliteTcId": "tc_elite_t1",
+          "clearTcId": "tc_stage_clear_t1",
+          "enemyPool": [
+            { "id": "frost_thrall", "weight": 68 },
+            { "id": "draugr_archer", "weight": 22 },
+            { "id": "berserker_charger", "weight": 10 }
+          ],
+          "bossId": "boss_ymir_echo"
+        },
+        {
+          "id": "midgard_2",
+          "name": "雷暴裂谷",
+          "tier": 1,
+          "durationSeconds": 75,
+          "ilvl": 7,
+          "enemyScale": 1.45,
+          "spawnIntervalStart": 1.05,
+          "spawnIntervalEnd": 0.48,
+          "maxActiveEnemies": 68,
+          "eliteChance": 0.12,
+          "eliteTcId": "tc_elite_t1",
+          "clearTcId": "tc_stage_clear_t1",
+          "enemyPool": [
+            { "id": "frost_thrall", "weight": 42 },
+            { "id": "draugr_archer", "weight": 25 },
+            { "id": "berserker_charger", "weight": 18 },
+            { "id": "jotun_brute", "weight": 15 }
+          ],
+          "bossId": "boss_ymir_echo"
+        }
+      ]
+    },
+    {
+      "id": "kunlun",
+      "name": "崑崙・劫火台",
+      "pantheon": "eastern",
+      "enabled": true,
+      "theme": {
+        "bgColor": "#160f12",
+        "gridColor": "rgba(245, 158, 11, 0.12)",
+        "runeColor": "rgba(253, 230, 138, 0.15)",
+        "vignetteColor": "rgba(12, 6, 8, 0.68)"
+      },
+      "stages": [
+        {
+          "id": "kunlun_1",
+          "name": "赤符外壇",
+          "tier": 2,
+          "durationSeconds": 75,
+          "ilvl": 11,
+          "enemyScale": 1.05,
+          "spawnIntervalStart": 1.0,
+          "spawnIntervalEnd": 0.46,
+          "maxActiveEnemies": 72,
+          "eliteChance": 0.14,
+          "eliteTcId": "tc_elite_t2",
+          "clearTcId": "tc_stage_clear_t2",
+          "enemyPool": [
+            { "id": "spirit_imp", "weight": 50 },
+            { "id": "talisman_acolyte", "weight": 24 },
+            { "id": "ember_wraith", "weight": 16 },
+            { "id": "jade_golem", "weight": 10 }
+          ],
+          "bossId": "boss_xingtian_avatar"
+        },
+        {
+          "id": "kunlun_2",
+          "name": "九天祭臺",
+          "tier": 2,
+          "durationSeconds": 90,
+          "ilvl": 15,
+          "enemyScale": 1.48,
+          "spawnIntervalStart": 0.9,
+          "spawnIntervalEnd": 0.4,
+          "maxActiveEnemies": 85,
+          "eliteChance": 0.18,
+          "eliteTcId": "tc_elite_t2",
+          "clearTcId": "tc_stage_clear_t2",
+          "enemyPool": [
+            { "id": "spirit_imp", "weight": 35 },
+            { "id": "talisman_acolyte", "weight": 25 },
+            { "id": "ember_wraith", "weight": 22 },
+            { "id": "jade_golem", "weight": 18 }
+          ],
+          "bossId": "boss_xingtian_avatar"
+        }
+      ]
+    },
+    {
+      "id": "olympus",
+      "name": "奧林匹斯・雷庭（預留）",
+      "pantheon": "greek",
+      "enabled": false,
+      "theme": {
+        "bgColor": "#141024",
+        "gridColor": "rgba(167, 139, 250, 0.12)",
+        "runeColor": "rgba(221, 214, 254, 0.15)",
+        "vignetteColor": "rgba(8, 5, 18, 0.68)"
+      },
+      "stages": []
+    },
+    {
+      "id": "duat",
+      "name": "杜阿特・沙海（預留）",
+      "pantheon": "egyptian",
+      "enabled": false,
+      "theme": {
+        "bgColor": "#1c160c",
+        "gridColor": "rgba(234, 179, 8, 0.12)",
+        "runeColor": "rgba(254, 240, 138, 0.15)",
+        "vignetteColor": "rgba(12, 9, 4, 0.68)"
+      },
+      "stages": []
+    }
+  ]
+}

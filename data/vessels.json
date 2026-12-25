@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "protagonist": {
+    "id": "mortal_conduit",
+    "name": "凡人導體",
+    "title": "降神容器",
+    "race": null,
+    "raceNote": "主角固定為無種族設定之人類導體，僅能透過神力槽與裝備承載各神系力量。",
+    "maxSkillSlots": 6,
+    "startingSkillIds": ["norse_mjolnir_orbit"],
+    "hitboxRadius": 16,
+    "invulnSeconds": 0.45,
+    "visual": {
+      "bodyColor": "#e2e8f0",
+      "cloakColor": "#334155",
+      "accentColor": "#eab308",
+      "haloRadius": 24,
+      "coreRadius": 9
+    },
+    "baseStats": {
+      "maxHp": 160,
+      "hpRegen": 1.2,
+      "moveSpeed": 225,
+      "armor": 14,
+      "pickupRadius": 96,
+      "damagePct": 0,
+      "critChance": 0.1,
+      "critDamage": 1.75,
+      "cooldownReduction": 0,
+      "areaPct": 0,
+      "magicFind": 0,
+      "attackSpeedPct": 0
+    },
+    "perLevelStats": {
+      "maxHp": 16,
+      "damagePct": 0.03,
+      "armor": 1.5
+    }
+  },
+  "equipmentSlots": [
+    { "id": "weapon", "name": "武器", "icon": "⚔" },
+    { "id": "offhand", "name": "副手", "icon": "◈" },
+    { "id": "helm", "name": "頭冠", "icon": "♛" },
+    { "id": "armor", "name": "法衣", "icon": "⛨" },
+    { "id": "boots", "name": "戰靴", "icon": "➶" },
+    { "id": "ring", "name": "指環", "icon": "◎" }
+  ],
+  "starterItems": [
+    { "type": "base", "baseId": "vessel_blade", "rarity": "normal", "ilvl": 1, "equip": true },
+    { "type": "base", "baseId": "conduit_signet", "rarity": "magic", "ilvl": 2, "equip": false }
+  ],
+  "progression": {
+    "baseXpToLevel": 22,
+    "xpGrowthFactor": 1.22,
+    "xpFlatIncrement": 12,
+    "levelUpChoiceCount": 3,
+    "maxSkillLevel": 8,
+    "bagCapacity": 40,
+    "maxBagHistory": 40
+  },
+  "potion": {
+    "maxCharges": 4,
+    "startCharges": 4,
+    "healPct": 0.42,
+    "flatHeal": 28,
+    "cooldownSeconds": 1.8,
+    "refillOnStageStart": true,
+    "dropHealPct": 0.12
+  },
+  "combatRules": {
+    "arenaWidth": 2200,
+    "arenaHeight": 2200,
+    "maxFrameDt": 0.05,
+    "armorConstant": 100,
+    "maxArmorReduction": 0.72,
+    "maxCooldownReduction": 0.55,
+    "maxCritChance": 0.85,
+    "minSkillCooldown": 0.18,
+    "contactDamageInterval": 0.5,
+    "xpGemMagnetSpeed": 520,
+    "xpGemPickupDistance": 22,
+    "orbitLayerRadii": {
+      "inner": 64,
+      "mid": 116,
+      "outer": 178
+    },
+    "orbitHitCooldownBase": 0.42,
+    "enemyProjectileCap": 140,
+    "particleCap": 220,
+    "floatingTextCap": 90,
+    "dropCap": 90,
+    "burnTickInterval": 0.5,
+    "echoDelaySeconds": 0.28,
+    "echoDamageMultiplier": 0.65,
+    "bossXpBonus": 90,
+    "lootPickupDistance": 36
+  },
+  "botDefaults": {
+    "enabled": false,
+    "potionHpThreshold": 0.48,
+    "autoPickDelayMs": 1200,
+    "autoAdvanceDelayMs": 2200,
+    "autoRestartDelayMs": 2200,
+    "autoAdvanceEnabled": true,
+    "repeatCurrentStage": true,
+    "preferredPantheon": "norse",
+    "dangerRadius": 170,
+    "kiteMinDistance": 95,
+    "lootSeekRadius": 360,
+    "boundaryMargin": 120,
+    "projectileAvoidRadius": 135,
+    "telegraphAvoidMargin": 28,
+    "repulsionWeight": 2.4,
+    "kiteOrbitWeight": 0.72,
+    "lootWeight": 0.9,
+    "centerWeight": 0.55
+  },
+  "ui": {
+    "hudUpdateIntervalMs": 100,
+    "toastDurationMs": 3200,
+    "maxLootLogEntries": 30,
+    "defaultFabPosition": {
+      "xPct": 0.94,
+      "yPct": 0.86
+    },
+    "fabClickThresholdPx": 6,
+    "fabMarginPx": 10
+  }
+}

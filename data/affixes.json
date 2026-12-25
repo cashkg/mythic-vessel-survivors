@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "statLabels": {
+    "maxHp": { "label": "最大生命", "format": "flat", "powerWeight": 0.55, "filterable": true },
+    "hpRegen": { "label": "生命回復", "format": "flat", "powerWeight": 3.2, "filterable": true },
+    "moveSpeed": { "label": "移動速度", "format": "flat", "powerWeight": 0.85, "filterable": true },
+    "armor": { "label": "護甲", "format": "flat", "powerWeight": 1.25, "filterable": true },
+    "pickupRadius": { "label": "拾取範圍", "format": "flat", "powerWeight": 0.35, "filterable": false },
+    "damagePct": { "label": "神力傷害", "format": "pct", "powerWeight": 140, "filterable": true },
+    "critChance": { "label": "暴擊率", "format": "pct", "powerWeight": 190, "filterable": true },
+    "critDamage": { "label": "暴擊傷害", "format": "pct", "powerWeight": 65, "filterable": true },
+    "cooldownReduction": { "label": "冷卻縮減", "format": "pct", "powerWeight": 210, "filterable": true },
+    "areaPct": { "label": "範圍擴大", "format": "pct", "powerWeight": 120, "filterable": true },
+    "magicFind": { "label": "尋寶率 (MF)", "format": "pct", "powerWeight": 75, "filterable": true },
+    "attackSpeedPct": { "label": "引導/攻速", "format": "pct", "powerWeight": 110, "filterable": true },
+    "norseSkillLevel": { "label": "北歐技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "norse" },
+    "easternSkillLevel": { "label": "東方技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "eastern" },
+    "greekSkillLevel": { "label": "希臘技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "greek" },
+    "egyptianSkillLevel": { "label": "埃及技能等級", "format": "int", "powerWeight": 48, "filterable": false, "pantheonTag": "egyptian" }
+  },
+  "rareTitlePrefixes": ["轟雷", "太虛", "劫火", "霜魂", "穹蒼", "不朽", "星隕", "玄微", "英靈", "乾坤"],
+  "rareTitleSuffixes": ["之誓", "之印", "之冠", "之詠", "之裂", "之紋", "之鏡", "之鋒", "之護", "之核"],
+  "prefixes": [
+    { "id": "pre_dmg_t3", "group": "damagePct", "tier": 3, "name": "鋒利", "stat": "damagePct", "min": 0.06, "max": 0.11, "minIlvl": 1, "weight": 100, "slots": ["weapon", "offhand", "helm", "ring"], "enabled": true },
+    { "id": "pre_dmg_t2", "group": "damagePct", "tier": 2, "name": "破界", "stat": "damagePct", "min": 0.12, "max": 0.18, "minIlvl": 5, "weight": 68, "slots": ["weapon", "offhand", "helm", "ring"], "enabled": true },
+    { "id": "pre_dmg_t1", "group": "damagePct", "tier": 1, "name": "滅神", "stat": "damagePct", "min": 0.19, "max": 0.28, "minIlvl": 11, "weight": 42, "slots": ["weapon", "offhand", "helm", "ring"], "enabled": true },
+
+    { "id": "pre_hp_t3", "group": "maxHp", "tier": 3, "name": "堅韌", "stat": "maxHp", "min": 24, "max": 45, "minIlvl": 1, "weight": 100, "slots": ["helm", "armor", "boots", "offhand", "ring"], "enabled": true },
+    { "id": "pre_hp_t2", "group": "maxHp", "tier": 2, "name": "巨靈", "stat": "maxHp", "min": 48, "max": 82, "minIlvl": 5, "weight": 65, "slots": ["helm", "armor", "boots", "offhand", "ring"], "enabled": true },
+    { "id": "pre_hp_t1", "group": "maxHp", "tier": 1, "name": "不滅", "stat": "maxHp", "min": 85, "max": 135, "minIlvl": 11, "weight": 38, "slots": ["helm", "armor", "boots", "offhand", "ring"], "enabled": true },
+
+    { "id": "pre_armor_t3", "group": "armor", "tier": 3, "name": "鐵壁", "stat": "armor", "min": 6, "max": 12, "minIlvl": 1, "weight": 85, "slots": ["helm", "armor", "boots", "offhand"], "enabled": true },
+    { "id": "pre_armor_t2", "group": "armor", "tier": 2, "name": "金剛", "stat": "armor", "min": 13, "max": 22, "minIlvl": 5, "weight": 58, "slots": ["helm", "armor", "boots", "offhand"], "enabled": true },
+    { "id": "pre_armor_t1", "group": "armor", "tier": 1, "name": "神盾", "stat": "armor", "min": 23, "max": 36, "minIlvl": 11, "weight": 34, "slots": ["helm", "armor", "boots", "offhand"], "enabled": true },
+
+    { "id": "pre_area_t3", "group": "areaPct", "tier": 3, "name": "延展", "stat": "areaPct", "min": 0.06, "max": 0.11, "minIlvl": 1, "weight": 78, "slots": ["weapon", "offhand", "helm", "armor"], "enabled": true },
+    { "id": "pre_area_t2", "group": "areaPct", "tier": 2, "name": "遼闊", "stat": "areaPct", "min": 0.12, "max": 0.18, "minIlvl": 6, "weight": 50, "slots": ["weapon", "offhand", "helm", "armor"], "enabled": true },
+    { "id": "pre_area_t1", "group": "areaPct", "tier": 1, "name": "穹宇", "stat": "areaPct", "min": 0.19, "max": 0.27, "minIlvl": 11, "weight": 28, "slots": ["weapon", "offhand", "helm", "armor"], "enabled": true },
+
+    { "id": "pre_norse_t2", "group": "norseSkillLevel", "tier": 2, "name": "北境符師", "stat": "norseSkillLevel", "min": 1, "max": 1, "minIlvl": 2, "weight": 46, "slots": ["weapon", "offhand", "helm", "ring"], "pantheonTag": "norse", "enabled": true },
+    { "id": "pre_norse_t1", "group": "norseSkillLevel", "tier": 1, "name": "奧丁神諭", "stat": "norseSkillLevel", "min": 2, "max": 2, "minIlvl": 10, "weight": 20, "slots": ["weapon", "offhand", "helm"], "pantheonTag": "norse", "enabled": true },
+
+    { "id": "pre_eastern_t2", "group": "easternSkillLevel", "tier": 2, "name": "崑崙道紋", "stat": "easternSkillLevel", "min": 1, "max": 1, "minIlvl": 2, "weight": 46, "slots": ["weapon", "offhand", "helm", "ring"], "pantheonTag": "eastern", "enabled": true },
+    { "id": "pre_eastern_t1", "group": "easternSkillLevel", "tier": 1, "name": "太乙真傳", "stat": "easternSkillLevel", "min": 2, "max": 2, "minIlvl": 10, "weight": 20, "slots": ["weapon", "offhand", "helm"], "pantheonTag": "eastern", "enabled": true },
+
+    { "id": "pre_greek_reserved", "group": "greekSkillLevel", "tier": 2, "name": "奧林匹斯（預留）", "stat": "greekSkillLevel", "min": 1, "max": 1, "minIlvl": 99, "weight": 0, "slots": ["weapon", "offhand", "helm", "ring"], "pantheonTag": "greek", "enabled": false },
+    { "id": "pre_egyptian_reserved", "group": "egyptianSkillLevel", "tier": 2, "name": "太陽神諭（預留）", "stat": "egyptianSkillLevel", "min": 1, "max": 1, "minIlvl": 99, "weight": 0, "slots": ["weapon", "offhand", "helm", "ring"], "pantheonTag": "egyptian", "enabled": false }
+  ],
+  "suffixes": [
+    { "id": "suf_crit_t3", "group": "critChance", "tier": 3, "name": "精準", "stat": "critChance", "min": 0.03, "max": 0.06, "minIlvl": 1, "weight": 92, "slots": ["weapon", "offhand", "helm", "ring"], "enabled": true },
+    { "id": "suf_crit_t2", "group": "critChance", "tier": 2, "name": "鷹眼", "stat": "critChance", "min": 0.07, "max": 0.1, "minIlvl": 5, "weight": 60, "slots": ["weapon", "offhand", "helm", "ring"], "enabled": true },
+    { "id": "suf_crit_t1", "group": "critChance", "tier": 1, "name": "天命", "stat": "critChance", "min": 0.11, "max": 0.15, "minIlvl": 11, "weight": 34, "slots": ["weapon", "offhand", "helm", "ring"], "enabled": true },
+
+    { "id": "suf_critdmg_t3", "group": "critDamage", "tier": 3, "name": "破綻", "stat": "critDamage", "min": 0.12, "max": 0.22, "minIlvl": 1, "weight": 78, "slots": ["weapon", "offhand", "ring"], "enabled": true },
+    { "id": "suf_critdmg_t2", "group": "critDamage", "tier": 2, "name": "誅伐", "stat": "critDamage", "min": 0.24, "max": 0.36, "minIlvl": 6, "weight": 48, "slots": ["weapon", "offhand", "ring"], "enabled": true },
+
+    { "id": "suf_cdr_t3", "group": "cooldownReduction", "tier": 3, "name": "迅捷", "stat": "cooldownReduction", "min": 0.04, "max": 0.07, "minIlvl": 1, "weight": 82, "slots": ["offhand", "helm", "armor", "boots", "ring"], "enabled": true },
+    { "id": "suf_cdr_t2", "group": "cooldownReduction", "tier": 2, "name": "疾流", "stat": "cooldownReduction", "min": 0.08, "max": 0.12, "minIlvl": 5, "weight": 54, "slots": ["offhand", "helm", "armor", "boots", "ring"], "enabled": true },
+    { "id": "suf_cdr_t1", "group": "cooldownReduction", "tier": 1, "name": "永轉", "stat": "cooldownReduction", "min": 0.13, "max": 0.17, "minIlvl": 11, "weight": 30, "slots": ["offhand", "helm", "armor", "boots", "ring"], "enabled": true },
+
+    { "id": "suf_spd_t3", "group": "moveSpeed", "tier": 3, "name": "輕靈", "stat": "moveSpeed", "min": 10, "max": 18, "minIlvl": 1, "weight": 85, "slots": ["boots", "armor", "ring"], "enabled": true },
+    { "id": "suf_spd_t2", "group": "moveSpeed", "tier": 2, "name": "追風", "stat": "moveSpeed", "min": 19, "max": 30, "minIlvl": 5, "weight": 55, "slots": ["boots", "armor", "ring"], "enabled": true },
+
+    { "id": "suf_regen_t3", "group": "hpRegen", "tier": 3, "name": "生機", "stat": "hpRegen", "min": 1.2, "max": 2.4, "minIlvl": 1, "weight": 76, "slots": ["helm", "armor", "boots", "ring"], "enabled": true },
+    { "id": "suf_regen_t2", "group": "hpRegen", "tier": 2, "name": "長青", "stat": "hpRegen", "min": 2.6, "max": 4.5, "minIlvl": 6, "weight": 48, "slots": ["helm", "armor", "boots", "ring"], "enabled": true },
+
+    { "id": "suf_mf_t3", "group": "magicFind", "tier": 3, "name": "幸運", "stat": "magicFind", "min": 0.1, "max": 0.18, "minIlvl": 1, "weight": 70, "slots": ["helm", "boots", "ring", "offhand"], "enabled": true },
+    { "id": "suf_mf_t2", "group": "magicFind", "tier": 2, "name": "尋寶", "stat": "magicFind", "min": 0.2, "max": 0.34, "minIlvl": 6, "weight": 44, "slots": ["helm", "boots", "ring", "offhand"], "enabled": true },
+
+    { "id": "suf_aspd_t2", "group": "attackSpeedPct", "tier": 2, "name": "連環", "stat": "attackSpeedPct", "min": 0.08, "max": 0.16, "minIlvl": 3, "weight": 62, "slots": ["weapon", "offhand", "ring"], "enabled": true }
+  ],
+  "hellforgeCorruptions": [
+    { "id": "cor_dmg", "label": "獄火侵蝕：神力傷害", "stat": "damagePct", "min": 0.14, "max": 0.24 },
+    { "id": "cor_crit", "label": "獄火侵蝕：暴擊率", "stat": "critChance", "min": 0.06, "max": 0.11 },
+    { "id": "cor_cdr", "label": "獄火侵蝕：冷卻縮減", "stat": "cooldownReduction", "min": 0.06, "max": 0.1 },
+    { "id": "cor_norse", "label": "獄火侵蝕：北歐技能等級", "stat": "norseSkillLevel", "min": 1, "max": 1 },
+    { "id": "cor_eastern", "label": "獄火侵蝕：東方技能等級", "stat": "easternSkillLevel", "min": 1, "max": 1 }
+  ]
+}

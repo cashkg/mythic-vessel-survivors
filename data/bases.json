@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "bases": [
+    {
+      "id": "vessel_blade",
+      "name": "導神符刃",
+      "slot": "weapon",
+      "icon": "⚔",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.08,
+        "max": 0.14,
+        "perIlvl": 0.006
+      }
+    },
+    {
+      "id": "aegis_talisman",
+      "name": "鎮靈符印",
+      "slot": "offhand",
+      "icon": "◈",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "cooldownReduction",
+        "min": 0.04,
+        "max": 0.08,
+        "perIlvl": 0.003
+      }
+    },
+    {
+      "id": "crown_circlet",
+      "name": "承神冕冠",
+      "slot": "helm",
+      "icon": "♛",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 22,
+        "max": 36,
+        "perIlvl": 3.5
+      }
+    },
+    {
+      "id": "shroud_vestment",
+      "name": "星紋法衣",
+      "slot": "armor",
+      "icon": "⛨",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "armor",
+        "min": 8,
+        "max": 14,
+        "perIlvl": 1.3
+      }
+    },
+    {
+      "id": "stride_greaves",
+      "name": "馭風戰靴",
+      "slot": "boots",
+      "icon": "➶",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "moveSpeed",
+        "min": 14,
+        "max": 24,
+        "perIlvl": 1.1
+      }
+    },
+    {
+      "id": "conduit_signet",
+      "name": "導體指環",
+      "slot": "ring",
+      "icon": "◎",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "critChance",
+        "min": 0.03,
+        "max": 0.06,
+        "perIlvl": 0.002
+      }
+    }
+  ]
+}

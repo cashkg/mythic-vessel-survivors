@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "pantheons": [
+    {
+      "id": "norse",
+      "name": "北歐神系",
+      "shortName": "北歐",
+      "enabled": true,
+      "status": "active",
+      "color": "#38bdf8",
+      "accentColor": "#bae6fd",
+      "icon": "ᛉ",
+      "skillLevelStat": "norseSkillLevel",
+      "resonanceId": "res_norse_ragnarok",
+      "description": "雷霆、冰霜與英靈戰意，擅長中距環鎚、天雷爆發與貫星神槍。"
+    },
+    {
+      "id": "eastern",
+      "name": "東方神系",
+      "shortName": "東方",
+      "enabled": true,
+      "status": "active",
+      "color": "#f59e0b",
+      "accentColor": "#fde68a",
+      "icon": "☯",
+      "skillLevelStat": "easternSkillLevel",
+      "resonanceId": "res_eastern_taiji",
+      "description": "八卦玄鏡、飛劍陣列與九天劫火，兼具內圈護體與外圈暴擊。"
+    },
+    {
+      "id": "greek",
+      "name": "希臘神系",
+      "shortName": "希臘",
+      "enabled": false,
+      "status": "reserved",
+      "color": "#a78bfa",
+      "accentColor": "#ddd6fe",
+      "icon": "Ω",
+      "skillLevelStat": "greekSkillLevel",
+      "resonanceId": "res_greek_olympus",
+      "description": "預留欄位：奧林匹斯雷火、星辰長弓與冥府結界（後續版本開放）。"
+    },
+    {
+      "id": "egyptian",
+      "name": "埃及神系",
+      "shortName": "埃及",
+      "enabled": false,
+      "status": "reserved",
+      "color": "#eab308",
+      "accentColor": "#fef08a",
+      "icon": "☥",
+      "skillLevelStat": "egyptianSkillLevel",
+      "resonanceId": "res_egyptian_duat",
+      "description": "預留欄位：太陽神耀斑、聖甲蟲護盾與冥秤審判（後續版本開放）。"
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "currencies": [
+    { "id": "gold", "name": "金幣", "shortName": "金", "color": "#fbbf24", "starter": 180 },
+    { "id": "essence", "name": "分解精華", "shortName": "精", "color": "#38bdf8", "starter": 16 },
+    { "id": "chaosOrb", "name": "重鑄混沌石", "shortName": "混", "color": "#c084fc", "starter": 4 },
+    { "id": "hellfireShard", "name": "獄火碎片", "shortName": "獄", "color": "#fb7185", "starter": 2 }
+  ],
+  "salvageYields": {
+    "normal": {
+      "gold": { "base": 8, "perIlvl": 2 },
+      "essence": { "base": 1, "perIlvl": 0.25 }
+    },
+    "magic": {
+      "gold": { "base": 18, "perIlvl": 4 },
+      "essence": { "base": 3, "perIlvl": 0.55 }
+    },
+    "rare": {
+      "gold": { "base": 40, "perIlvl": 8 },
+      "essence": { "base": 7, "perIlvl": 1.0 },
+      "chaosOrb": { "base": 1, "perIlvl": 0 }
+    },
+    "mythic": {
+      "gold": { "base": 120, "perIlvl": 16 },
+      "essence": { "base": 18, "perIlvl": 2.0 },
+      "hellfireShard": { "base": 2, "perIlvl": 0 }
+    }
+  },
+  "recipes": {
+    "clean": {
+      "id": "clean",
+      "name": "淨化重鑄 (Clean)",
+      "shortName": "Clean",
+      "description": "安全重擲詞條，不損毀裝備。白/藍裝將穩定升階至少藍裝或黃裝，黃裝保留 3–4 條高品質詞條。",
+      "confirmWindowMs": 5000,
+      "allowedRarities": ["normal", "magic", "rare"],
+      "allowCorrupted": false,
+      "costs": {
+        "gold": 45,
+        "essence": 6,
+        "chaosOrb": 1
+      },
+      "minAffixCount": 2,
+      "promoteRarityMap": {
+        "normal": "magic",
+        "magic": "rare",
+        "rare": "rare"
+      },
+      "tierFloorBonus": 2
+    },
+    "hellforge": {
+      "id": "hellforge",
+      "name": "獄火鍛造 (Hellforge)",
+      "shortName": "Hellforge",
+      "description": "高風險高回報禁忌重鑄！可能賦予神級詞條、獄火侵蝕或昇華神話裝，亦有 15% 機率碎裂損毀詞條。",
+      "confirmWindowMs": 5000,
+      "allowedRarities": ["magic", "rare"],
+      "allowCorrupted": false,
+      "costs": {
+        "gold": 90,
+        "essence": 10,
+        "hellfireShard": 1
+      },
+      "outcomes": [
+        {
+          "id": "exalted_reroll",
+          "label": "極品重塑",
+          "weight": 45,
+          "targetRarity": "rare",
+          "minAffixCount": 4,
+          "tierFloorBonus": 6,
+          "message": "獄火淬鍊成功！裝備升為 4 條高階詞條的稀有裝。"
+        },
+        {
+          "id": "corrupted_imprint",
+          "label": "獄火侵蝕",
+          "weight": 30,
+          "addCorruption": true,
+          "message": "成功烙印「獄火侵蝕」固有詞條！此裝備已鎖定，無法再次鍛造。"
+        },
+        {
+          "id": "mythic_ascension",
+          "label": "神話昇華",
+          "weight": 10,
+          "ascendToMythic": true,
+          "message": "奇蹟降臨！獄火喚醒了裝備中的神性，昇華為神話裝備！"
+        },
+        {
+          "id": "fracture_brick",
+          "label": "裂變損毀",
+          "weight": 15,
+          "targetRarity": "normal",
+          "setCorrupted": true,
+          "brickLabel": "裂變殘骸",
+          "message": "獄火失控！詞條碎裂剝離並化為鎖定的裂變殘骸。"
+        }
+      ]
+    }
+  }
+}

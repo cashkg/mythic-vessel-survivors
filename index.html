@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1020">
+  <title>凡人降神倖存者 | Mythic Vessel Survivors</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1322'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23eab308' stroke-width='4'/%3E%3Cpath d='M32 10 L38 26 L54 32 L38 38 L32 54 L26 38 L10 32 L26 26 Z' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app-root">
+    <canvas id="game-canvas" aria-label="凡人降神倖存者戰鬥畫布"></canvas>
+
+    <div id="boot-loading" class="overlay active">
+      <div class="modal-card glass-panel">
+        <div class="eyebrow">LOADING DATA</div>
+        <h2>載入神系資料表中…</h2>
+      </div>
+    </div>
+
+    <div id="boot-error" class="overlay" hidden></div>
+
+    <section id="title-overlay" class="overlay" aria-label="標題畫面"></section>
+
+    <section id="hud-overlay" class="hud-layer" aria-label="戰鬥資訊"></section>
+
+    <section id="levelup-overlay" class="overlay" aria-label="升級選技"></section>
+
+    <section id="stageclear-overlay" class="overlay" aria-label="通關結算"></section>
+
+    <section id="gameover-overlay" class="overlay" aria-label="戰敗結算"></section>
+
+    <section id="town-overlay" class="overlay overlay-scroll" aria-label="降神城鎮"></section>
+
+    <aside id="management-drawer" class="drawer" aria-label="裝備與系統管理">
+      <header class="drawer-header">
+        <strong>降神管理</strong>
+        <button class="btn btn-sm btn-ghost" data-action="close-drawer">✕ 關閉</button>
+      </header>
+      <nav class="tab-row" aria-label="管理分頁">
+        <button class="tab-btn active" data-action="switch-tab" data-tab="skills">神力槽/技能</button>
+        <button class="tab-btn" data-action="switch-tab" data-tab="gear">裝備</button>
+        <button class="tab-btn" data-action="switch-tab" data-tab="filter">過濾</button>
+        <button class="tab-btn" data-action="switch-tab" data-tab="forge">重鑄</button>
+      </nav>
+      <div id="drawer-body" class="drawer-body"></div>
+    </aside>
+
+    <div id="save-modal" class="overlay modal-top" aria-label="存檔管理"></div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <button id="bot-fab" class="bot-fab" type="button" aria-label="切換原生掛機（可拖曳移動）" aria-pressed="false">
+      <span class="fab-icon">◈</span>
+      <span class="fab-label">掛機</span>
+      <span class="fab-state">OFF</span>
+    </button>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

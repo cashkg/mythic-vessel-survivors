@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "rarities": {
+    "normal": {
+      "id": "normal",
+      "label": "普通",
+      "shortLabel": "白",
+      "color": "#cbd5e1",
+      "bg": "rgba(148, 163, 184, 0.16)",
+      "affixMin": 0,
+      "affixMax": 0,
+      "ilvlScale": 1.0
+    },
+    "magic": {
+      "id": "magic",
+      "label": "魔法",
+      "shortLabel": "藍",
+      "color": "#60a5fa",
+      "bg": "rgba(59, 130, 246, 0.18)",
+      "affixMin": 1,
+      "affixMax": 2,
+      "ilvlScale": 1.05
+    },
+    "rare": {
+      "id": "rare",
+      "label": "稀有",
+      "shortLabel": "黃",
+      "color": "#facc15",
+      "bg": "rgba(250, 204, 21, 0.16)",
+      "affixMin": 3,
+      "affixMax": 4,
+      "ilvlScale": 1.12
+    },
+    "mythic": {
+      "id": "mythic",
+      "label": "神話",
+      "shortLabel": "橙",
+      "color": "#ff8c24",
+      "bg": "rgba(255, 140, 36, 0.2)",
+      "affixMin": 4,
+      "affixMax": 4,
+      "ilvlScale": 1.2
+    }
+  },
+  "magicFindFormula": {
+    "multiplier": 250,
+    "offset": 250,
+    "rareFactor": 0.9,
+    "mythicFactor": 0.65,
+    "magicFactor": 1.0
+  },
+  "treasureClasses": {
+    "tc_trash_t1": {
+      "picks": 1,
+      "noDropWeight": 68,
+      "entries": [
+        { "type": "gold", "weight": 22, "min": 6, "max": 14 },
+        { "type": "potion", "weight": 5, "charges": 1 },
+        { "type": "currency", "currencyId": "essence", "weight": 4, "min": 1, "max": 2 },
+        { "type": "equipment", "weight": 7, "ilvlOffset": 0, "rarityWeights": { "normal": 54, "magic": 34, "rare": 11, "mythic": 1 } }
+      ]
+    },
+    "tc_elite_t1": {
+      "picks": 2,
+      "noDropWeight": 8,
+      "entries": [
+        { "type": "gold", "weight": 24, "min": 18, "max": 36 },
+        { "type": "currency", "currencyId": "essence", "weight": 18, "min": 2, "max": 5 },
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 8, "min": 1, "max": 1 },
+        { "type": "equipment", "weight": 42, "ilvlOffset": 1, "rarityWeights": { "normal": 16, "magic": 44, "rare": 35, "mythic": 5 } }
+      ]
+    },
+    "tc_boss_t1": {
+      "picks": 4,
+      "noDropWeight": 0,
+      "entries": [
+        { "type": "gold", "weight": 20, "min": 65, "max": 120 },
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 18, "min": 1, "max": 2 },
+        { "type": "currency", "currencyId": "hellfireShard", "weight": 16, "min": 1, "max": 2 },
+        { "type": "equipment", "weight": 40, "ilvlOffset": 2, "rarityWeights": { "normal": 0, "magic": 26, "rare": 58, "mythic": 16 } },
+        { "type": "tc", "tcId": "tc_elite_t1", "weight": 10 }
+      ]
+    },
+    "tc_trash_t2": {
+      "picks": 1,
+      "noDropWeight": 60,
+      "entries": [
+        { "type": "gold", "weight": 24, "min": 12, "max": 24 },
+        { "type": "potion", "weight": 5, "charges": 1 },
+        { "type": "currency", "currencyId": "essence", "weight": 6, "min": 1, "max": 3 },
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 2, "min": 1, "max": 1 },
+        { "type": "equipment", "weight": 10, "ilvlOffset": 0, "rarityWeights": { "normal": 36, "magic": 42, "rare": 19, "mythic": 3 } }
+      ]
+    },
+    "tc_elite_t2": {
+      "picks": 2,
+      "noDropWeight": 5,
+      "entries": [
+        { "type": "gold", "weight": 22, "min": 28, "max": 52 },
+        { "type": "currency", "currencyId": "essence", "weight": 16, "min": 3, "max": 7 },
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 12, "min": 1, "max": 2 },
+        { "type": "currency", "currencyId": "hellfireShard", "weight": 6, "min": 1, "max": 1 },
+        { "type": "equipment", "weight": 48, "ilvlOffset": 1, "rarityWeights": { "normal": 8, "magic": 36, "rare": 47, "mythic": 9 } }
+      ]
+    },
+    "tc_boss_t2": {
+      "picks": 5,
+      "noDropWeight": 0,
+      "entries": [
+        { "type": "gold", "weight": 18, "min": 110, "max": 190 },
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 18, "min": 2, "max": 3 },
+        { "type": "currency", "currencyId": "hellfireShard", "weight": 20, "min": 1, "max": 3 },
+        { "type": "equipment", "weight": 46, "ilvlOffset": 2, "rarityWeights": { "normal": 0, "magic": 18, "rare": 58, "mythic": 24 } },
+        { "type": "tc", "tcId": "tc_elite_t2", "weight": 12 }
+      ]
+    },
+    "tc_stage_clear_t1": {
+      "picks": 2,
+      "noDropWeight": 0,
+      "entries": [
+        { "type": "currency", "currencyId": "essence", "weight": 26, "min": 4, "max": 8 },
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 18, "min": 1, "max": 2 },
+        { "type": "currency", "currencyId": "hellfireShard", "weight": 14, "min": 1, "max": 1 },
+        { "type": "equipment", "weight": 42, "ilvlOffset": 2, "rarityWeights": { "normal": 0, "magic": 28, "rare": 56, "mythic": 16 } }
+      ]
+    },
+    "tc_stage_clear_t2": {
+      "picks": 3,
+      "noDropWeight": 0,
+      "entries": [
+        { "type": "currency", "currencyId": "chaosOrb", "weight": 22, "min": 2, "max": 3 },
+        { "type": "currency", "currencyId": "hellfireShard", "weight": 22, "min": 1, "max": 2 },
+        { "type": "equipment", "weight": 56, "ilvlOffset": 3, "rarityWeights": { "normal": 0, "magic": 14, "rare": 58, "mythic": 28 } }
+      ]
+    }
+  },
+  "defaultFilter": {
+    "autoSalvageNormal": true,
+    "autoSalvageMagic": true,
+    "autoSalvageUnmatchedRare": true,
+    "alwaysKeepMythic": true,
+    "rareMinMatches": 1,
+    "rareAffixWhitelist": [
+      "damagePct",
+      "critChance",
+      "cooldownReduction",
+      "maxHp",
+      "areaPct"
+    ],
+    "rarePantheonSkillWhitelist": [
+      "norse",
+      "eastern"
+    ]
+  }
+}

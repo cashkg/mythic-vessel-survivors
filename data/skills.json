@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 1,
+  "skills": [
+    {
+      "id": "norse_mjolnir_orbit",
+      "name": "妙爾尼爾環鎚",
+      "pantheon": "norse",
+      "enabled": true,
+      "pattern": "orbit",
+      "orbitLayer": "mid",
+      "icon": "⚡",
+      "color": "#38bdf8",
+      "secondaryColor": "#e0f2fe",
+      "description": "召喚雷神之鎚於中圈環繞，擊中時迸發電弧並推開敵群。",
+      "base": {
+        "damage": 26,
+        "count": 2,
+        "angularSpeed": 2.45,
+        "radiusScale": 1.0,
+        "hitRadius": 22,
+        "knockback": 150,
+        "hitCooldown": 0.44,
+        "critBonus": 0.05
+      },
+      "perLevel": {
+        "damage": 9,
+        "countEvery": 2,
+        "maxCount": 6,
+        "angularSpeed": 0.14,
+        "hitRadius": 1.6,
+        "knockback": 10
+      }
+    },
+    {
+      "id": "norse_bifrost_burst",
+      "name": "彩虹橋天雷劫",
+      "pantheon": "norse",
+      "enabled": true,
+      "pattern": "burst",
+      "orbitLayer": null,
+      "icon": "✦",
+      "color": "#60a5fa",
+      "secondaryColor": "#f472b6",
+      "description": "週期性釋放虹光衝擊環並降下多道天雷，造成大範圍爆發傷害。",
+      "base": {
+        "damage": 48,
+        "cooldown": 3.0,
+        "radius": 185,
+        "bolts": 4,
+        "boltRadius": 54,
+        "knockback": 210,
+        "critBonus": 0.08
+      },
+      "perLevel": {
+        "damage": 18,
+        "cooldown": -0.18,
+        "radius": 14,
+        "bolts": 1,
+        "maxBolts": 9
+      }
+    },
+    {
+      "id": "norse_gungnir_channel",
+      "name": "岡格尼爾貫星束",
+      "pantheon": "norse",
+      "enabled": true,
+      "pattern": "channel",
+      "orbitLayer": null,
+      "icon": "⟿",
+      "color": "#7dd3fc",
+      "secondaryColor": "#ffffff",
+      "description": "鎖定最近強敵持續引導神槍雷束，貫穿直線上所有魔物。",
+      "base": {
+        "damagePerTick": 18,
+        "tickInterval": 0.16,
+        "range": 380,
+        "width": 20,
+        "duration": 2.4,
+        "cooldown": 3.8,
+        "critBonus": 0.04,
+        "knockback": 35
+      },
+      "perLevel": {
+        "damagePerTick": 7,
+        "range": 22,
+        "width": 3,
+        "duration": 0.25,
+        "cooldown": -0.18
+      }
+    },
+    {
+      "id": "eastern_bagua_inner",
+      "name": "八卦護身玄鏡",
+      "pantheon": "eastern",
+      "enabled": true,
+      "pattern": "orbit",
+      "orbitLayer": "inner",
+      "icon": "八卦",
+      "color": "#10b981",
+      "secondaryColor": "#fef08a",
+      "description": "內圈高速旋轉的玄玉鏡陣，高頻率擊退貼身敵人並穩定控場。",
+      "base": {
+        "damage": 18,
+        "count": 3,
+        "angularSpeed": -3.15,
+        "radiusScale": 1.0,
+        "hitRadius": 19,
+        "knockback": 240,
+        "hitCooldown": 0.34,
+        "critBonus": 0.02
+      },
+      "perLevel": {
+        "damage": 6.5,
+        "countEvery": 2,
+        "maxCount": 6,
+        "angularSpeed": -0.18,
+        "hitRadius": 1.4,
+        "knockback": 18
+      }
+    },
+    {
+      "id": "eastern_feijian_outer",
+      "name": "萬劍歸宗外環",
+      "pantheon": "eastern",
+      "enabled": true,
+      "pattern": "orbit",
+      "orbitLayer": "outer",
+      "icon": "🗡",
+      "color": "#f59e0b",
+      "secondaryColor": "#fef3c7",
+      "description": "外圈御劍奔行形成劍幕，具備高額暴擊與寬闊覆蓋範圍。",
+      "base": {
+        "damage": 31,
+        "count": 3,
+        "angularSpeed": 1.95,
+        "radiusScale": 1.0,
+        "hitRadius": 24,
+        "knockback": 115,
+        "hitCooldown": 0.48,
+        "critBonus": 0.16
+      },
+      "perLevel": {
+        "damage": 11,
+        "countEvery": 2,
+        "maxCount": 8,
+        "angularSpeed": 0.12,
+        "hitRadius": 1.8,
+        "critBonus": 0.02
+      }
+    },
+    {
+      "id": "eastern_zhuxian_burst",
+      "name": "九天劫火陣",
+      "pantheon": "eastern",
+      "enabled": true,
+      "pattern": "burst",
+      "orbitLayer": null,
+      "icon": "火",
+      "color": "#f97316",
+      "secondaryColor": "#fde047",
+      "description": "於腳下綻放朱雀火蓮，爆裂灼傷周圍敵軍並附加持續燃燒。",
+      "base": {
+        "damage": 42,
+        "cooldown": 2.7,
+        "radius": 168,
+        "petals": 6,
+        "burnDamagePerTick": 10,
+        "burnDuration": 3.0,
+        "knockback": 165,
+        "critBonus": 0.1
+      },
+      "perLevel": {
+        "damage": 15,
+        "cooldown": -0.16,
+        "radius": 13,
+        "petals": 1,
+        "burnDamagePerTick": 4.5
+      }
+    }
+  ],
+  "reservedPantheonSlots": [
+    {
+      "pantheon": "greek",
+      "enabled": false,
+      "plannedSkills": ["greek_aegis_inner", "greek_zeus_burst", "greek_apollo_channel"]
+    },
+    {
+      "pantheon": "egyptian",
+      "enabled": false,
+      "plannedSkills": ["egyptian_ra_channel", "egyptian_scarab_orbit", "egyptian_anubis_burst"]
+    }
+  ]
+}

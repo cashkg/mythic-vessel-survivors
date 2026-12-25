@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "mythics": [
+    {
+      "id": "mythic_valhalla_heart",
+      "name": "英靈殿雷心",
+      "baseId": "vessel_blade",
+      "slot": "weapon",
+      "pantheon": "norse",
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 50,
+      "flavor": "雷神戰吼鑄入導神符刃，每次天雷爆發皆有概率引發英靈迴響。",
+      "fixedAffixes": [
+        { "id": "myth_vh_skill", "name": "英靈統御", "stat": "norseSkillLevel", "value": 2, "pantheonTag": "norse", "tier": 0 },
+        { "id": "myth_vh_dmg", "name": "雷心共振", "stat": "damagePct", "value": 0.28, "tier": 0 },
+        { "id": "myth_vh_crit", "name": "戰神凝視", "stat": "critChance", "value": 0.09, "tier": 0 },
+        { "id": "myth_vh_cdr", "name": "號角餘韻", "stat": "cooldownReduction", "value": 0.08, "tier": 0 }
+      ],
+      "uniqueEffect": {
+        "id": "valhalla_echo",
+        "label": "爆發技能有 35% 機率觸發迴響重擊，且北歐神力傷害 +30%。",
+        "burstEchoChance": 0.35,
+        "pantheonDamageBonus": { "norse": 0.3 }
+      }
+    },
+    {
+      "id": "mythic_kunlun_mirror",
+      "name": "崑崙太虛鏡",
+      "baseId": "aegis_talisman",
+      "slot": "offhand",
+      "pantheon": "eastern",
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 50,
+      "flavor": "鏡映乾坤萬象，周身環繞神兵皆增一分玄機與靈速。",
+      "fixedAffixes": [
+        { "id": "myth_km_skill", "name": "太虛道果", "stat": "easternSkillLevel", "value": 2, "pantheonTag": "eastern", "tier": 0 },
+        { "id": "myth_km_cdr", "name": "兩儀流轉", "stat": "cooldownReduction", "value": 0.1, "tier": 0 },
+        { "id": "myth_km_area", "name": "乾坤延展", "stat": "areaPct", "value": 0.18, "tier": 0 },
+        { "id": "myth_km_hp", "name": "玉虛護脈", "stat": "maxHp", "value": 55, "tier": 0 }
+      ],
+      "uniqueEffect": {
+        "id": "kunlun_orbit",
+        "label": "所有環繞神力數量 +1、轉速 +25%，且東方神力傷害 +30%。",
+        "extraOrbitCount": 1,
+        "orbitSpeedBonus": 0.25,
+        "pantheonDamageBonus": { "eastern": 0.3 }
+      }
+    }
+  ],
+  "reservedMythics": [
+    { "id": "mythic_greek_reserved", "pantheon": "greek", "enabled": false, "name": "奧林匹斯預留神話裝" },
+    { "id": "mythic_egyptian_reserved", "pantheon": "egyptian", "enabled": false, "name": "冥河日盤預留神話裝" }
+  ]
+}
