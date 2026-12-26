@@ -1,5 +1,6 @@
 /**
- * 主程式進入點（v1.0）：串接 assets / audio / dataLoader / state / combat / loot / filter / forge / bot / storage / ui。
+ * 主程式進入點（v2.0 Phase 1）：
+ * 串接多角色分身、共享倉庫、城鎮三分支神格樹、10 格紙娃娃、未鑑定/神諭鑑定、硬派顏色過濾器與原生存檔遷移。
  * 使用原生 requestAnimationFrame 迴圈，不覆寫 RAF 或 performance 時間戳。
  */
 
@@ -8,17 +9,26 @@ import { createAudioEngine } from "./audio.js";
 import { createBotController } from "./bot.js";
 import { CombatEngine, tryDrinkPotion } from "./combat.js";
 import { loadGameData } from "./dataLoader.js";
-import { applyLootToInventory, grantCurrency } from "./filter.js";
+import { applyLootToInventory, grantCurrency, identifyAllInList } from "./filter.js";
 import { createForgeController } from "./forge.js";
-import { rollTreasureClass } from "./loot.js";
+import { identifyItem, rollTreasureClass } from "./loot.js";
 import {
   GAME_STATES,
+  addCharacter,
   applyLevelUpChoice,
   computeHeroStats,
   createAppState,
   createInitialPersistentState,
   createRunState,
+  deleteCharacter,
+  getActiveCharacter,
+  getInvestedActiveSkillIds,
   getNextStageId,
+  investDivinityNode,
+  moveItemBagToStash,
+  moveItemStashToBag,
+  respecDivinityTree,
+  switchCharacter,
   transitionState,
 } from "./state.js";
 import { clearSave, importSaveJson, loadGame, saveGame } from "./storage.js";
@@ -49,11 +59,15 @@ async function bootstrap() {
 
   const assets = createAssetManager();
   const persistent = loadGame(data);
-  const audio = createAudioEngine(persistent.audio || data.vessels.audioDefaults);
-  const appState = createAppState(persistent, data);
-  appState.selectedGearItemId = null;
+  const migratedNotice = Boolean(persistent.migratedFromV1);
+  if (migratedNotice) {
+    delete persistent.migratedFromV1;
+    saveGame(persistent);
+  }
 
-  // 非阻塞預載所有美術資源（大多數數百 KB 內秒完成）
+  const audio = createAudioEngine(persistent.shared.audio || data.vessels.audioDefaults);
+  const appState = createAppState(persistent, data);
+
   const preloadPromise = assets.preloadAll(data);
 
   const canvas = document.getElementById("game-canvas");
@@ -63,7 +77,6 @@ async function bootstrap() {
 
   let ui;
 
-  // 首次點擊或按鍵解鎖 Web Audio
   const unlockOnce = () => audio.unlock();
   window.addEventListener("pointerdown", unlockOnce, { passive: true });
   window.addEventListener("keydown", unlockOnce, { passive: true });
@@ -102,27 +115,45 @@ async function bootstrap() {
       audio.playLootDrop(drop.item.rarity);
       if (outcome.action === "kept") {
         run.itemsKept += 1;
+        if (drop.item.identified === false) run.unidentifiedFound += 1;
         if (drop.item.rarity === "mythic") {
           run.mythicsFound += 1;
-          ui.showMythicBanner(drop.item);
+          ui.showMythicBanner(drop.item, "mythic");
+        } else if (drop.item.rarity === "set") {
+          run.setsFound += 1;
+          ui.showMythicBanner(drop.item, "set");
         }
-        recordLootEvent(`保留：${drop.item.name}`, drop.item.rarity);
+        const disp = drop.item.identified === false ? `未鑑定${drop.item.baseName}` : drop.item.name;
+        recordLootEvent(`保留：${disp}`, drop.item.rarity);
       } else {
         run.itemsSalvaged += 1;
         for (const [cid, amt] of Object.entries(outcome.yields || {})) {
           run.currenciesEarned[cid] = (run.currenciesEarned[cid] || 0) + amt;
         }
-        recordLootEvent(`拆解：${drop.item.name}`, drop.item.rarity);
+        recordLootEvent(`拆解：${drop.item.baseName}`, drop.item.rarity);
       }
       persist();
     }
   }
 
-  function startRun(stageId = appState.persistent.selectedStageId) {
+  function startRun(stageId) {
     audio.unlock();
-    const chosenId = data.maps.stages.has(stageId) ? stageId : data.maps.stageOrder[0].id;
-    appState.persistent.selectedStageId = chosenId;
-    appState.persistent.stats.runsStarted = (appState.persistent.stats.runsStarted || 0) + 1;
+    const char = getActiveCharacter(appState.persistent);
+    if (!char) return;
+    if (getInvestedActiveSkillIds(char, data).length === 0) {
+      appState.drawerTab = "tree";
+      appState.drawerOpen = true;
+      ui.showToast("請先在「神格樹」投入至少 1 點主動神明再出擊！", "warn");
+      ui.renderAll(true);
+      return;
+    }
+    const chosenId = data.maps.stages.has(stageId)
+      ? stageId
+      : data.maps.stages.has(char.selectedStageId)
+      ? char.selectedStageId
+      : data.maps.stageOrder[0].id;
+    char.selectedStageId = chosenId;
+    appState.persistent.shared.stats.runsStarted = (appState.persistent.shared.stats.runsStarted || 0) + 1;
     appState.run = createRunState(appState.persistent, chosenId, data);
     bot.resetTimers();
     forge.cancelPending();
@@ -133,15 +164,16 @@ async function bootstrap() {
 
   function finishStageClear() {
     const run = appState.run;
-    if (!run) return;
-    if (!appState.persistent.clearedStageIds.includes(run.stageId)) {
-      appState.persistent.clearedStageIds.push(run.stageId);
+    const char = getActiveCharacter(appState.persistent);
+    if (!run || !char) return;
+    if (!char.clearedStageIds.includes(run.stageId)) {
+      char.clearedStageIds.push(run.stageId);
     }
     const nextId = getNextStageId(run.stageId, data);
-    if (nextId && !appState.persistent.unlockedStageIds.includes(nextId)) {
-      appState.persistent.unlockedStageIds.push(nextId);
+    if (nextId && !char.unlockedStageIds.includes(nextId)) {
+      char.unlockedStageIds.push(nextId);
     }
-    appState.persistent.stats.runsCleared = (appState.persistent.stats.runsCleared || 0) + 1;
+    appState.persistent.shared.stats.runsCleared = (appState.persistent.shared.stats.runsCleared || 0) + 1;
 
     const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: run.heroStats.magicFind }, data);
     for (const drop of clearDrops) {
@@ -175,7 +207,7 @@ async function bootstrap() {
     if (!run) return;
     const nextId = getNextStageId(run.stageId, data);
     if (nextId) startRun(nextId);
-    else if (appState.persistent.bot.repeatCurrentStage) startRun(run.stageId);
+    else if (appState.persistent.shared.bot.repeatCurrentStage) startRun(run.stageId);
     else {
       transitionState(appState, GAME_STATES.TOWN);
       ui.renderAll(true);
@@ -204,6 +236,7 @@ async function bootstrap() {
     onBackTitle: () => {
       forge.cancelPending();
       appState.run = null;
+      appState.pendingDeleteCharId = null;
       transitionState(appState, GAME_STATES.TITLE);
       ui.renderAll(true);
     },
@@ -212,20 +245,20 @@ async function bootstrap() {
     },
     onSelectLevelUp: (idx) => selectLevelUp(idx),
     onNextStage: () => autoNextStage(),
-    onRestartStage: () => startRun(appState.run?.stageId || appState.persistent.selectedStageId),
+    onRestartStage: () => startRun(appState.run?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId),
     onToggleBot: () => {
       audio.unlock();
-      appState.persistent.bot.enabled = !appState.persistent.bot.enabled;
+      appState.persistent.shared.bot.enabled = !appState.persistent.shared.bot.enabled;
       bot.resetTimers();
       persist();
       ui.updateFabVisual();
-      ui.showToast(appState.persistent.bot.enabled ? "原生掛機已開啟（手動輸入優先）" : "原生掛機已關閉", "info");
+      ui.showToast(appState.persistent.shared.bot.enabled ? "原生掛機已開啟（手動輸入優先）" : "原生掛機已關閉", "info");
     },
     onToggleMute: () => {
       audio.unlock();
       const next = !audio.isMuted();
       audio.setMuted(next);
-      appState.persistent.audio.muted = next;
+      appState.persistent.shared.audio.muted = next;
       persist();
       ui.renderAll(false);
       ui.showToast(next ? "音效已靜音" : "音效已開啟", "info");
@@ -233,8 +266,87 @@ async function bootstrap() {
     onSetVolume: (vol) => {
       audio.unlock();
       audio.setVolume(vol);
-      appState.persistent.audio.volume = vol;
+      appState.persistent.shared.audio.volume = vol;
       persist();
+    },
+    onCreateCharacter: (bloodlineId, customName) => {
+      const res = addCharacter(appState.persistent, bloodlineId, customName, data);
+      if (res.ok) {
+        appState.run = null;
+        appState.selectedGearItemId = null;
+        appState.selectedForgeItemId = null;
+        appState.createCharOpen = false;
+        persist();
+      }
+      return res;
+    },
+    onSwitchCharacter: (charId) => {
+      const res = switchCharacter(appState.persistent, charId);
+      if (res.ok) {
+        appState.run = null;
+        appState.selectedGearItemId = null;
+        appState.selectedForgeItemId = null;
+        appState.pendingDeleteCharId = null;
+        persist();
+      }
+      return res;
+    },
+    onDeleteCharacter: (charId) => {
+      const res = deleteCharacter(appState.persistent, charId);
+      if (res.ok) {
+        appState.run = null;
+        appState.selectedGearItemId = null;
+        appState.selectedForgeItemId = null;
+        appState.pendingDeleteCharId = null;
+        persist();
+      }
+      return res;
+    },
+    onInvestNode: (nodeId) => {
+      const res = investDivinityNode(appState.persistent, nodeId, data);
+      if (res.ok) {
+        audio.playShrine();
+        recalculateStats();
+      }
+      return res;
+    },
+    onRespecTree: () => {
+      const res = respecDivinityTree(appState.persistent, data);
+      if (res.ok) {
+        audio.playForge("clean");
+        recalculateStats();
+      }
+      return res;
+    },
+    onIdentifyItem: (item) => {
+      if (identifyItem(item)) {
+        appState.persistent.shared.stats.itemsIdentified =
+          (appState.persistent.shared.stats.itemsIdentified || 0) + 1;
+        audio.playIdentify();
+        persist();
+        return true;
+      }
+      return false;
+    },
+    onIdentifyAll: () => {
+      const char = getActiveCharacter(appState.persistent);
+      const list = appState.inventoryMode === "stash" ? appState.persistent.shared.stash : char?.bag || [];
+      const res = identifyAllInList(list, appState.persistent);
+      if (res.count > 0) {
+        audio.playIdentify();
+        persist();
+      }
+      return res;
+    },
+    onMoveToStash: (itemId) => {
+      const res = moveItemBagToStash(appState.persistent, itemId, data);
+      if (res.ok) persist();
+      return res;
+    },
+    onMoveToBag: (itemId) => {
+      const res = moveItemStashToBag(appState.persistent, itemId, data);
+      if (res.ok) persist();
+      return res;
     },
     onSave: () => persist(),
     onStatsChanged: () => recalculateStats(),
@@ -242,8 +354,10 @@ async function bootstrap() {
       const res = importSaveJson(rawText, data);
       if (res.ok) {
         appState.persistent = res.persistent;
-        audio.setMuted(appState.persistent.audio.muted);
-        audio.setVolume(appState.persistent.audio.volume);
+        audio.setMuted(appState.persistent.shared.audio.muted);
+        audio.setVolume(appState.persistent.shared.audio.volume);
+        appState.selectedGearItemId = null;
+        appState.selectedForgeItemId = null;
         forge.cancelPending();
         bot.resetTimers();
         persist();
@@ -255,8 +369,10 @@ async function bootstrap() {
       clearSave();
       appState.persistent = createInitialPersistentState(data);
       appState.run = null;
-      audio.setMuted(appState.persistent.audio.muted);
-      audio.setVolume(appState.persistent.audio.volume);
+      appState.selectedGearItemId = null;
+      appState.selectedForgeItemId = null;
+      audio.setMuted(appState.persistent.shared.audio.muted);
+      audio.setVolume(appState.persistent.shared.audio.volume);
       forge.cancelPending();
       bot.resetTimers();
       persist();
@@ -272,6 +388,10 @@ async function bootstrap() {
   await Promise.race([preloadPromise, new Promise((r) => setTimeout(r, 2500))]);
   ui.renderAll(true);
 
+  if (migratedNotice) {
+    ui.showToast("已自動將舊版 v1.0 存檔無痛遷移至 v2.0 共享倉庫！", "mythic");
+  }
+
   const bootLoading = document.getElementById("boot-loading");
   if (bootLoading) bootLoading.remove();
 
@@ -279,10 +399,32 @@ async function bootstrap() {
   window.__MVS_DEBUG__ = {
     getState: () => appState.state,
     getAssets: () => assets.getSummary(),
+    getCharacterSummary: () => {
+      const c = getActiveCharacter(appState.persistent);
+      return c
+        ? {
+            id: c.id,
+            name: c.name,
+            bloodlineId: c.bloodlineId,
+            pantheonId: c.pantheonId,
+            level: c.level,
+            unspentPoints: c.unspentPoints,
+            bagCount: c.bag.length,
+            equippedCount: Object.values(c.equipped).filter(Boolean).length,
+          }
+        : null;
+    },
+    getSharedSummary: () => ({
+      characters: appState.persistent.characters.length,
+      stashCount: appState.persistent.shared.stash.length,
+      gold: appState.persistent.shared.currencies.gold,
+      filter: { ...appState.persistent.shared.filter },
+    }),
     getRunSummary: () =>
       appState.run
         ? {
             stageId: appState.run.stageId,
+            pantheonId: appState.run.pantheonId,
             elapsed: appState.run.elapsed,
             kills: appState.run.kills,
             elitesKilled: appState.run.elitesKilled,
@@ -290,6 +432,7 @@ async function bootstrap() {
             shrinesUsed: appState.run.shrinesUsed,
             hp: appState.run.player.hp,
             skills: appState.run.skills.length,
+            unidentifiedFound: appState.run.unidentifiedFound,
           }
         : null,
   };
@@ -304,13 +447,17 @@ async function bootstrap() {
       drinkPotion: () => tryDrinkPotion(appState, audio),
       selectLevelUp: (idx) => selectLevelUp(idx),
       autoNextStage: () => autoNextStage(),
-      restartCurrentStage: () => startRun(appState.run?.stageId || appState.persistent.selectedStageId),
+      restartCurrentStage: () => startRun(appState.run?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId),
     });
 
     combat.update(appState, safeDt, botMove, {
       onLevelUp: () => {
         transitionState(appState, GAME_STATES.LEVEL_UP);
         ui.renderAll(true);
+      },
+      onCharLevelUp: (res) => {
+        audio.playLevelUp();
+        ui.showToast(`神格等級提升至 Lv.${res.newLevel}！獲得 +${res.levelsGained} 神格點數！`, "mythic");
       },
       onStageClear: () => finishStageClear(),
       onGameOver: () => finishGameOver(),

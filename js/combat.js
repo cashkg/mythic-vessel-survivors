@@ -7,7 +7,7 @@
  */
 
 import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
-import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getEffectiveSkillParams } from "./state.js";
+import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getActiveCharacter, getEffectiveSkillParams, grantCharacterXp } from "./state.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -266,7 +266,7 @@ export class CombatEngine {
     this.ambientTime += dt;
 
     // Update ambient snow / ember motes even on title screen
-    const stageRef = appState.run?.stage || appState.data.maps.stages.get(appState.persistent.selectedStageId) || appState.data.maps.stageOrder[0];
+    const stageRef = appState.run?.stage || appState.data.maps.stages.get(getActiveCharacter(appState.persistent)?.selectedStageId) || appState.data.maps.stageOrder[0];
     const isEmber = stageRef?.theme?.ambientType === "ember";
     for (const m of this.ambientMotes) {
       m.y += (isEmber ? -m.speed * 1.1 : m.speed) * dt;
@@ -357,7 +357,7 @@ export class CombatEngine {
     // 檢查升級
     if (run.pendingLevelUps > 0 && appState.state === "PLAYING") {
       run.pendingLevelUps -= 1;
-      run.levelUpChoices = buildLevelUpChoices(run, appState.data);
+      run.levelUpChoices = buildLevelUpChoices(run, appState.data, Math.random, appState.persistent);
       this.audio?.playLevelUp();
       callbacks.onLevelUp?.();
       return;
@@ -594,10 +594,12 @@ export class CombatEngine {
     const player = run.player;
     const heroStats = run.heroStats;
 
+    const treeRanks = getActiveCharacter(appState.persistent)?.treeRanks || null;
+
     for (const skillState of run.skills) {
       const def = data.maps.skills.get(skillState.id);
       if (!def) continue;
-      const params = getEffectiveSkillParams(def, skillState.level, heroStats, data);
+      const params = getEffectiveSkillParams(def, skillState.level, heroStats, data, treeRanks);
 
       if (def.pattern === "orbit") {
         skillState.angle += params.angularSpeed * dt;
@@ -622,6 +624,10 @@ export class CombatEngine {
               if (run.elapsed - lastHit >= params.hitCooldown) {
                 skillState.hitTimestamps.set(enemy.id, run.elapsed);
                 this._dealDamage(appState, enemy, params.damage, params.critChance, ox, oy, params.knockback, def.color, callbacks);
+                if (params.burnDamagePerTick > 0 && enemy.hp > 0) {
+                  enemy.burnTimer = params.burnDuration;
+                  enemy.burnDmg = Math.max(enemy.burnDmg, params.burnDamagePerTick);
+                }
               }
             }
           }
@@ -702,6 +708,7 @@ export class CombatEngine {
     const run = appState.run;
     const data = appState.data;
     const echoMult = data.vessels.combatRules.echoDamageMultiplier;
+    const treeRanks = getActiveCharacter(appState.persistent)?.treeRanks || null;
     for (let i = run.echoQueue.length - 1; i >= 0; i--) {
       const entry = run.echoQueue[i];
       entry.delay -= dt;
@@ -709,7 +716,7 @@ export class CombatEngine {
         run.echoQueue.splice(i, 1);
         const def = data.maps.skills.get(entry.skillId);
         if (!def) continue;
-        const params = getEffectiveSkillParams(def, entry.level, run.heroStats, data);
+        const params = getEffectiveSkillParams(def, entry.level, run.heroStats, data, treeRanks);
         params.damage *= echoMult;
         this._triggerBurst(appState, def, params, true, callbacks);
       }
@@ -827,9 +834,14 @@ export class CombatEngine {
       }
     }
 
+    const dealt = Math.min(rem, Math.max(0, target.hp));
     target.hp -= rem;
     target.hitFlash = 0.11;
     run.damageDealt += dmg;
+    if (dealt > 0 && run.heroStats.lifeLeechPct > 0 && run.player.hp > 0 && run.player.hp < run.heroStats.maxHp) {
+      const leech = dealt * run.heroStats.lifeLeechPct;
+      run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + leech);
+    }
     this.audio?.playHit(isCrit);
     if (isCrit) this.addShake(run, 2.8);
 
@@ -875,8 +887,24 @@ export class CombatEngine {
     if (idx !== -1) run.enemies.splice(idx, 1);
 
     run.kills += 1;
-    appState.persistent.stats.totalKills = (appState.persistent.stats.totalKills || 0) + 1;
+    appState.persistent.shared.stats.totalKills = (appState.persistent.shared.stats.totalKills || 0) + 1;
     if (enemy.isElite) run.elitesKilled += 1;
+
+    if (run.heroStats.lifeOnKill > 0 && run.player.hp > 0 && run.player.hp < run.heroStats.maxHp) {
+      run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + run.heroStats.lifeOnKill);
+    }
+
+    const activeChar = getActiveCharacter(appState.persistent);
+    if (activeChar && (enemy.isBoss || enemy.isElite)) {
+      const charXpBonus = Math.max(1, Math.round(enemy.xp * (enemy.isBoss ? 1.5 : 0.35)));
+      const res = grantCharacterXp(activeChar, charXpBonus, data);
+      run.charXpEarned = (run.charXpEarned || 0) + charXpBonus;
+      if (res.leveledUp) {
+        run.charLevelsGained = (run.charLevelsGained || 0) + res.levelsGained;
+        pushFloatingText(run, run.player.x, run.player.y - 54, `神格 LV.${res.newLevel} (+${res.levelsGained}點)`, "#fde047", true, data);
+        callbacks.onCharLevelUp?.(res);
+      }
+    }
 
     spawnRingParticles(run, enemy.x, enemy.y, enemy.isBoss ? 34 : enemy.isElite ? 18 : 9, enemy.outlineColor, enemy.isBoss ? 220 : 110, data);
     if (enemy.isBoss) {
@@ -898,8 +926,8 @@ export class CombatEngine {
       if (run.worldDrops.length >= dropCap && drop.type !== "equipment") continue;
       const offsetAng = randomFloat(0, Math.PI * 2);
       const offsetDist = randomFloat(8, enemy.isBoss ? 48 : 22);
-      if (drop.type === "equipment" && drop.item?.rarity === "mythic") {
-        this.audio?.playLootDrop("mythic");
+      if (drop.type === "equipment" && (drop.item?.rarity === "mythic" || drop.item?.rarity === "set")) {
+        this.audio?.playLootDrop(drop.item.rarity);
       }
       run.worldDrops.push({
         id: generateUid("drp"),
@@ -1219,6 +1247,17 @@ export class CombatEngine {
         run.xp += gem.value;
         this.audio?.playXp();
         run.xpGems.splice(i, 1);
+        const activeChar = getActiveCharacter(appState.persistent);
+        if (activeChar) {
+          const charGain = Math.max(1, Math.round(gem.value * 0.85));
+          const res = grantCharacterXp(activeChar, charGain, data);
+          run.charXpEarned = (run.charXpEarned || 0) + charGain;
+          if (res.leveledUp) {
+            run.charLevelsGained = (run.charLevelsGained || 0) + res.levelsGained;
+            pushFloatingText(run, player.x, player.y - 54, `神格 LV.${res.newLevel} (+${res.levelsGained}點)`, "#fde047", true, data);
+            callbacks.onCharLevelUp?.(res);
+          }
+        }
         while (run.xp >= run.xpToNext) {
           run.xp -= run.xpToNext;
           run.level += 1;
@@ -1285,7 +1324,12 @@ export class CombatEngine {
     const run = appState.run;
     const z = this.zoom;
 
-    const stage = run?.stage || data.maps.stages.get(appState.persistent.selectedStageId) || data.maps.stageOrder[0];
+    const activeChar = getActiveCharacter(appState.persistent);
+    const bloodline = activeChar ? data.maps.bloodlines.get(activeChar.bloodlineId) : null;
+    const haloColor = bloodline?.haloColor || "rgba(234, 179, 8, 0.65)";
+    const treeRanks = activeChar?.treeRanks || null;
+
+    const stage = run?.stage || data.maps.stages.get(activeChar?.selectedStageId) || data.maps.stageOrder[0];
     const theme = stage?.theme || { bgColor: "#0b1322", gridColor: "rgba(56,189,248,0.08)", runeColor: "rgba(186,230,253,0.16)", vignetteColor: "rgba(2,6,23,0.7)" };
 
     const arenaW = data.vessels.combatRules.arenaWidth;
@@ -1316,14 +1360,14 @@ export class CombatEngine {
       this._renderEffectsUnder(ctx, run);
       this._renderGoblins(ctx, run);
       this._renderEnemies(ctx, run);
-      this._renderActiveSkills(ctx, run, data, "channel");
-      this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data);
-      this._renderActiveSkills(ctx, run, data, "orbit");
+      this._renderActiveSkills(ctx, run, data, "channel", treeRanks);
+      this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data, haloColor);
+      this._renderActiveSkills(ctx, run, data, "orbit", treeRanks);
       this._renderProjectiles(ctx, run);
       this._renderParticles(ctx, run);
       this._renderFloatingTexts(ctx, run);
     } else {
-      this._renderAmbientPreview(ctx, arenaW / 2, arenaH / 2 - 42, data);
+      this._renderAmbientPreview(ctx, arenaW / 2, arenaH / 2 - 42, data, haloColor);
     }
 
     ctx.restore();
@@ -1435,7 +1479,7 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderAmbientPreview(ctx, cx, cy, data) {
+  _renderAmbientPreview(ctx, cx, cy, data, haloColor = "rgba(234, 179, 8, 0.65)") {
     const radii = data.vessels.combatRules.orbitLayerRadii;
     const t = this.ambientTime;
     ctx.save();
@@ -1470,7 +1514,7 @@ export class CombatEngine {
         this._drawOrbitGlyph(ctx, outerDef, cx + Math.cos(a) * radii.outer, cy + Math.sin(a) * radii.outer, a, 26);
       }
     }
-    this._renderProtagonist(ctx, cx, cy, t * 0.25, false, t * 4, false, data);
+    this._renderProtagonist(ctx, cx, cy, t * 0.25, false, t * 4, false, data, haloColor);
   }
 
   _renderOrbitGuides(ctx, run, data) {
@@ -1494,7 +1538,7 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderProtagonist(ctx, x, y, facing, invuln, walkPhase, slowed, data) {
+  _renderProtagonist(ctx, x, y, facing, invuln, walkPhase, slowed, data, haloColor = "rgba(234, 179, 8, 0.65)") {
     const img = this.assets?.get(data.vessels.protagonist.sprite);
     ctx.save();
     ctx.translate(x, y);
@@ -1505,7 +1549,7 @@ export class CombatEngine {
     ctx.ellipse(0, 20, 20, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = slowed ? "#67e8f9" : "rgba(234, 179, 8, 0.65)";
+    ctx.strokeStyle = slowed ? "#67e8f9" : haloColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(0, 18, 24, 11, 0, 0, Math.PI * 2);
@@ -1613,13 +1657,13 @@ export class CombatEngine {
     }
   }
 
-  _renderActiveSkills(ctx, run, data, onlyPattern = null) {
+  _renderActiveSkills(ctx, run, data, onlyPattern = null, treeRanks = null) {
     const player = run.player;
     for (const s of run.skills) {
       const def = data.maps.skills.get(s.id);
       if (!def) continue;
       if (onlyPattern && def.pattern !== onlyPattern) continue;
-      const params = getEffectiveSkillParams(def, s.level, run.heroStats, data);
+      const params = getEffectiveSkillParams(def, s.level, run.heroStats, data, treeRanks);
 
       if (def.pattern === "orbit") {
         // 殘影軌跡
@@ -1887,7 +1931,12 @@ export class CombatEngine {
         pillarHeight = 30;
       } else if (d.type === "equipment") {
         color = data.treasure.rarities[d.item.rarity]?.color || "#cbd5e1";
-        pillarHeight = d.item.rarity === "mythic" ? 130 : d.item.rarity === "rare" ? 76 : d.item.rarity === "magic" ? 44 : 22;
+        pillarHeight =
+          d.item.rarity === "mythic" ? 130 :
+          d.item.rarity === "set" ? 108 :
+          d.item.rarity === "crafted" ? 92 :
+          d.item.rarity === "rare" ? 76 :
+          d.item.rarity === "magic" ? 44 : 22;
       }
 
       if (pillarHeight > 0) {
@@ -1896,9 +1945,11 @@ export class CombatEngine {
         g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.save();
         const isM = d.type === "equipment" && d.item.rarity === "mythic";
-        ctx.globalAlpha = isM ? 0.9 : 0.52;
+        const isS = d.type === "equipment" && d.item.rarity === "set";
+        ctx.globalAlpha = isM ? 0.9 : isS ? 0.78 : 0.52;
         ctx.fillStyle = g;
-        ctx.fillRect(d.x - (isM ? 6 : 3), d.y - pillarHeight, isM ? 12 : 6, pillarHeight);
+        const pw = isM ? 12 : isS ? 9 : 6;
+        ctx.fillRect(d.x - pw / 2, d.y - pillarHeight, pw, pillarHeight);
         ctx.restore();
       }
 
@@ -1954,6 +2005,8 @@ export class CombatEngine {
     for (const d of run.worldDrops) {
       if (d.type === "equipment" && d.item?.rarity === "mythic") {
         drawMarker(d.x, d.y, data.treasure.rarities.mythic.color, "神話");
+      } else if (d.type === "equipment" && d.item?.rarity === "set") {
+        drawMarker(d.x, d.y, data.treasure.rarities.set?.color || "#4ade80", "套裝");
       }
     }
   }

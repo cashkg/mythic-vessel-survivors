@@ -1,10 +1,15 @@
 /**
- * 原生掛機控制器（不覆寫 requestAnimationFrame / performance.now / Date.now）：
+ * 原生掛機控制器（v2.0）：不覆寫 requestAnimationFrame / performance.now / Date.now
+ * - 讀取 appState.persistent.shared.bot
  * - 自動走位（避開敵人、彈幕、紅圈與精英預警，兼顧神龕啟動、追擊寶藏哥布林與拾取）
- * - 依血量門檻自動喝水
- * - 升級自動選技（考量偏好神系、共鳴層數、神力型態互補）
- * - 通關自動接關、死亡自動重開
+ * - 依血量門檻自動喝水、同系升級自動選技、通關自動接關、死亡自動重開
  */
+
+import { getActiveCharacter } from "./state.js";
+
+function getBotConfig(appState) {
+  return appState.persistent?.shared?.bot || appState.data.vessels.botDefaults;
+}
 
 export function createBotController() {
   let pickTimerMs = 0;
@@ -21,14 +26,13 @@ export function createBotController() {
   function computeMovement(appState) {
     const run = appState.run;
     if (!run) return { x: 0, y: 0 };
-    const cfg = appState.persistent.bot;
+    const cfg = getBotConfig(appState);
     const rules = appState.data.vessels.combatRules;
     const player = run.player;
 
     let fx = 0;
     let fy = 0;
 
-    // 1. 閃避敵人 + 切線風箏（讓環繞神力持續命中）
     let nearestEnemy = null;
     let nearestDist = Infinity;
     for (const e of run.enemies) {
@@ -55,7 +59,6 @@ export function createBotController() {
       fy += ty * cfg.kiteOrbitWeight;
     }
 
-    // 2. 閃避敵方投射物
     for (const p of run.enemyProjectiles) {
       const dx = player.x - p.x;
       const dy = player.y - p.y;
@@ -67,7 +70,6 @@ export function createBotController() {
       }
     }
 
-    // 3. 閃避首領與精英紅圈/冰環/落雷預警
     let insideDangerTelegraph = false;
     for (const tg of run.telegraphs) {
       const safeR = tg.radius + cfg.telegraphAvoidMargin;
@@ -82,7 +84,6 @@ export function createBotController() {
       }
     }
 
-    // 4. 吸引神龕與寶藏哥布林（若非處於致命危險）
     const eventSeek = cfg.eventSeekRadius ?? 540;
     const eventSeekSq = eventSeek * eventSeek;
     if (!insideDangerTelegraph && (!nearestEnemy || nearestDist > cfg.kiteMinDistance * 0.72)) {
@@ -95,7 +96,7 @@ export function createBotController() {
         const dSq = dx * dx + dy * dy;
         if (dSq > eventSeekSq || dSq < 10) continue;
         const d = Math.sqrt(dSq);
-        const sc = (cfg.shrineWeight ?? 1.65) * 180 / (d + 50);
+        const sc = ((cfg.shrineWeight ?? 1.65) * 180) / (d + 50);
         if (sc > bestEvScore) {
           bestEvScore = sc;
           bestEvent = { dx, dy, d, w: cfg.shrineWeight ?? 1.65 };
@@ -107,7 +108,7 @@ export function createBotController() {
         const dSq = dx * dx + dy * dy;
         if (dSq > eventSeekSq || dSq < 16) continue;
         const d = Math.sqrt(dSq);
-        const sc = (cfg.goblinWeight ?? 1.35) * 155 / (d + 60);
+        const sc = ((cfg.goblinWeight ?? 1.35) * 155) / (d + 60);
         if (sc > bestEvScore) {
           bestEvScore = sc;
           bestEvent = { dx, dy, d, w: cfg.goblinWeight ?? 1.35 };
@@ -119,7 +120,6 @@ export function createBotController() {
       }
     }
 
-    // 5. 吸引安全距離內的掉落與經驗晶體
     let bestTarget = null;
     let bestTargetScore = -Infinity;
     const seekSq = cfg.lootSeekRadius * cfg.lootSeekRadius;
@@ -136,7 +136,13 @@ export function createBotController() {
       }
     };
     for (const drop of run.worldDrops) {
-      const priority = drop.type === "equipment" ? (drop.item.rarity === "mythic" ? 9 : drop.item.rarity === "rare" ? 6 : 3) : drop.type === "currency" ? 4.5 : 2.2;
+      let priority = 2.2;
+      if (drop.type === "equipment") {
+        const r = drop.item?.rarity;
+        priority = r === "mythic" ? 10 : r === "set" ? 8.5 : r === "rare" ? 6 : 3.2;
+      } else if (drop.type === "currency") {
+        priority = 4.5;
+      }
       inspectTarget(drop.x, drop.y, priority);
     }
     for (const gem of run.xpGems) {
@@ -147,7 +153,6 @@ export function createBotController() {
       fy += (bestTarget.dy / bestTarget.d) * cfg.lootWeight;
     }
 
-    // 6. 場地邊界回拉
     const margin = cfg.boundaryMargin;
     if (player.x < margin) fx += ((margin - player.x) / margin) * cfg.centerWeight * 3;
     if (player.x > rules.arenaWidth - margin) fx -= ((player.x - (rules.arenaWidth - margin)) / margin) * cfg.centerWeight * 3;
@@ -166,8 +171,9 @@ export function createBotController() {
 
   function chooseLevelUpIndex(appState, choices) {
     if (!Array.isArray(choices) || choices.length === 0) return -1;
-    const cfg = appState.persistent.bot;
     const run = appState.run;
+    const char = getActiveCharacter(appState.persistent);
+    const treeRanks = char?.treeRanks || {};
     const ownedPatterns = new Set();
     if (run) {
       for (const s of run.skills) {
@@ -175,7 +181,6 @@ export function createBotController() {
         if (def) ownedPatterns.add(`${def.pattern}:${def.orbitLayer || ""}`);
       }
     }
-    const stacks = run?.heroStats?.pantheonStacks || {};
 
     let bestIdx = 0;
     let bestScore = -Infinity;
@@ -184,17 +189,17 @@ export function createBotController() {
       const c = choices[i];
       let score = 0;
       if (c.type === "boon_heal") {
-        score = run && run.player.hp / run.heroStats.maxHp < 0.55 ? 10 : 1;
+        score = run && run.player.hp / Math.max(1, run.heroStats.maxHp) < 0.55 ? 10 : 1.5;
+      } else if (c.type === "boon_pantheon_dmg") {
+        score = 3.8;
+      } else if (c.type === "boon_haste") {
+        score = 3.4;
       } else {
-        if (c.pantheon === cfg.preferredPantheon) score += 4.5;
-        if (c.type === "new") score += 3.2;
-        if (c.pattern === "orbit") score += 1.6;
+        if (c.type === "new") score += 4.2;
+        if (c.pattern === "orbit") score += 1.4;
         const pKey = `${c.pattern}:${c.orbitLayer || ""}`;
         if (!ownedPatterns.has(pKey)) score += 2.2;
-        const curStacks = stacks[c.pantheon] || 0;
-        if (c.type === "new" && (curStacks === 1 || curStacks === 2)) {
-          score += 3.0;
-        }
+        score += (treeRanks[c.skillId] || 0) * 0.55;
         score += (c.currentLevel || 0) * 0.35;
       }
       if (score > bestScore) {
@@ -207,7 +212,7 @@ export function createBotController() {
 
   function update(appState, rawDt, actions = {}) {
     const dtMs = Math.max(0, Math.min(100, rawDt * 1000));
-    const botCfg = appState.persistent.bot;
+    const botCfg = getBotConfig(appState);
 
     if (appState.state !== lastState) {
       resetTimers();
@@ -259,7 +264,7 @@ export function createBotController() {
   }
 
   function getCountdownInfo(appState) {
-    const botCfg = appState.persistent.bot;
+    const botCfg = getBotConfig(appState);
     if (!botCfg.enabled) return null;
     if (appState.state === "LEVEL_UP") {
       return {

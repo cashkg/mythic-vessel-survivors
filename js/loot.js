@@ -1,6 +1,9 @@
 /**
- * 掉落與裝備生成系統：依 treasure.json / bases.json / affixes.json / mythics.json 生成裝備與通貨。
- * 支援 D2 風格遞迴 Treasure Class 與遞減尋寶率（MF）。
+ * 掉落與裝備生成系統（v2.0）：
+ * - 6 層品質（白/灰底材、秘法藍、珍稀黃、鍛造手工橙、神系套裝綠、暗金神話）
+ * - 三階底材（凡品/靈品/聖品）、虛質（無耐久，固有數值 x1.5 且不可常規打孔）、原生鑲孔
+ * - 藍裝獨享 magicOnly 頂尖單詞綴（如 +3 單神系技能 / +38% 神力傷害 / +48% MF）
+ * - 未鑑定掉落機制（藍/黃/綠/暗金預設 unidentified，回城一鍵神諭鑑定揭曉）
  */
 
 let uidCounter = 0;
@@ -37,6 +40,27 @@ export function weightedPick(list, weightFn = (x) => x.weight, rng = Math.random
   return list[list.length - 1] || null;
 }
 
+export function isSlotCompatible(itemSlot, equipSlotId) {
+  if (!itemSlot || !equipSlotId) return false;
+  if (itemSlot === equipSlotId) return true;
+  if (itemSlot === "ring" && (equipSlotId === "ring1" || equipSlotId === "ring2")) return true;
+  return false;
+}
+
+export function isGrayBaseItem(item) {
+  return Boolean(item && item.rarity === "normal" && ((item.sockets || 0) > 0 || item.ethereal));
+}
+
+export function isHighTierItem(item) {
+  return Boolean(item && (item.rarity === "set" || item.rarity === "mythic" || item.rarity === "crafted"));
+}
+
+export function identifyItem(item) {
+  if (!item || item.identified) return false;
+  item.identified = true;
+  return true;
+}
+
 export function getStatMeta(statKey, data) {
   return data.affixes.statLabels[statKey] || { label: statKey, format: "flat", powerWeight: 1 };
 }
@@ -49,7 +73,7 @@ export function formatStatValue(statKey, value, data) {
   const meta = getStatMeta(statKey, data);
   const num = Number(value) || 0;
   if (meta.format === "pct") {
-    return `${num >= 0 ? "+" : ""}${(num * 100).toFixed(num % 0.01 === 0 ? 0 : 1)}%`;
+    return `${num >= 0 ? "+" : ""}${(num * 100).toFixed(Math.abs(num % 0.01) < 0.0005 ? 0 : 1)}%`;
   }
   if (meta.format === "int") {
     return `${num >= 0 ? "+" : ""}${Math.round(num)}`;
@@ -80,6 +104,7 @@ export function computeItemPower(item, data) {
   if (item.implicit) add(item.implicit.stat, item.implicit.value);
   for (const af of item.affixes || []) add(af.stat, af.value);
   if (item.corruption) add(item.corruption.stat, item.corruption.value);
+  if (item.sockets > 0 && item.rarity === "normal") score += item.sockets * 6;
   if (item.uniqueEffect) {
     if (item.uniqueEffect.burstEchoChance) score += item.uniqueEffect.burstEchoChance * 120;
     if (item.uniqueEffect.extraOrbitCount) score += item.uniqueEffect.extraOrbitCount * 80;
@@ -93,23 +118,47 @@ export function computeItemPower(item, data) {
   return Math.max(0, Math.round(score));
 }
 
-function rollImplicit(base, ilvl, ilvlScale, data, rng) {
+function getSocketCapForIlvl(base, ilvl, data) {
+  const baseMax = Math.max(0, Math.round(base.maxSockets || 0));
+  if (baseMax <= 0) return 0;
+  const caps = data.treasure.ilvlSocketCaps || [{ maxIlvl: 999, cap: baseMax }];
+  let ilvlCap = baseMax;
+  for (const rule of caps) {
+    if (ilvl <= rule.maxIlvl) {
+      ilvlCap = rule.cap;
+      break;
+    }
+  }
+  return Math.max(0, Math.min(baseMax, ilvlCap));
+}
+
+export function rollBaseSockets(base, ilvl, ethereal, data, rng = Math.random) {
+  const maxSock = getSocketCapForIlvl(base, ilvl, data);
+  if (maxSock <= 0) return 0;
+  const cfg = data.treasure.socketDropConfig || { normalSocketChance: 0.35, etherealSocketChance: 0.45 };
+  const chance = ethereal ? cfg.etherealSocketChance : cfg.normalSocketChance;
+  if (rng() >= chance) return 0;
+  return randomInt(1, maxSock, rng);
+}
+
+function rollImplicit(base, ilvl, ilvlScale, etherealMult, data, rng) {
   const imp = base.implicit;
   const raw = randomFloat(imp.min, imp.max, rng) + (imp.perIlvl || 0) * Math.max(0, ilvl - 1);
   return {
     stat: imp.stat,
-    value: roundStatValue(imp.stat, raw * ilvlScale, data),
+    value: roundStatValue(imp.stat, raw * ilvlScale * etherealMult, data),
   };
 }
 
-function pickAffixFromPool(pool, slot, effectiveIlvl, usedGroups, rng) {
+function pickAffixFromPool(pool, slot, effectiveIlvl, usedGroups, rarity, rng) {
   const eligible = pool.filter(
     (af) =>
       af.enabled !== false &&
       af.weight > 0 &&
       af.minIlvl <= effectiveIlvl &&
       af.slots.includes(slot) &&
-      !usedGroups.has(af.group)
+      !usedGroups.has(af.group) &&
+      (!af.magicOnly || rarity === "magic")
   );
   if (eligible.length === 0) return null;
   return weightedPick(eligible, (a) => a.weight, rng);
@@ -127,6 +176,7 @@ function buildAffixInstance(def, kind, ilvlScale, data, rng) {
     value: roundStatValue(def.stat, raw, data),
   };
   if (def.pantheonTag) inst.pantheonTag = def.pantheonTag;
+  if (def.magicOnly) inst.magicOnly = true;
   return inst;
 }
 
@@ -140,6 +190,23 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
   const rarityDef = data.treasure.rarities[rarity] || data.treasure.rarities.normal;
   const ilvlScale = rarityDef.ilvlScale ?? 1.0;
 
+  const ethCfg = data.treasure.etherealConfig || { dropChance: 0.055, implicitMultiplier: 1.5, reqLevelReduction: 3, canSocketCube: false };
+  const ethereal =
+    options.ethereal !== undefined
+      ? Boolean(options.ethereal)
+      : rarity !== "crafted" && options.allowEthereal !== false && rng() < ethCfg.dropChance;
+  const etherealMult = ethereal ? ethCfg.implicitMultiplier : 1.0;
+  const reqLevel = Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0));
+
+  const maxSockets = Math.max(0, Math.round(base.maxSockets || 0));
+  let sockets = 0;
+  if (options.sockets !== undefined) {
+    sockets = Math.max(0, Math.min(maxSockets, Math.round(options.sockets)));
+  } else if (rarityDef.id === "normal") {
+    sockets = rollBaseSockets(base, safeIlvl, ethereal, data, rng);
+  }
+  const canSocketCube = options.canSocketCube !== undefined ? Boolean(options.canSocketCube) : rarityDef.id === "normal" && !ethereal && sockets === 0 && maxSockets > 0;
+
   const minAffixes = options.minAffixCount ?? rarityDef.affixMin;
   const maxAffixes = Math.max(minAffixes, options.maxAffixCount ?? rarityDef.affixMax);
   const affixTarget = maxAffixes <= 0 ? 0 : randomInt(minAffixes, maxAffixes, rng);
@@ -149,11 +216,13 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
   const affixes = [];
   let prefixCount = 0;
   let suffixCount = 0;
-  const maxPerKind = rarity === "magic" ? 1 : 2;
+  const maxPrefix = rarityDef.maxPrefix ?? (rarity === "magic" ? 1 : 3);
+  const maxSuffix = rarityDef.maxSuffix ?? (rarity === "magic" ? 1 : 3);
 
   for (let i = 0; i < affixTarget; i++) {
-    const canPre = prefixCount < maxPerKind;
-    const canSuf = suffixCount < maxPerKind;
+    const canPre = prefixCount < maxPrefix;
+    const canSuf = suffixCount < maxSuffix;
+    if (!canPre && !canSuf) break;
     let tryPrefixFirst = rng() < 0.5;
     if (canPre && !canSuf) tryPrefixFirst = true;
     if (!canPre && canSuf) tryPrefixFirst = false;
@@ -165,11 +234,11 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     let chosenKind = firstKind;
 
     const firstPool = firstKind === "prefix" ? data.affixes.prefixes : data.affixes.suffixes;
-    picked = pickAffixFromPool(firstPool, base.slot, effectiveIlvl, usedGroups, rng);
+    picked = pickAffixFromPool(firstPool, base.slot, effectiveIlvl, usedGroups, rarityDef.id, rng);
 
     if (!picked && ((secondKind === "prefix" && canPre) || (secondKind === "suffix" && canSuf))) {
       const secondPool = secondKind === "prefix" ? data.affixes.prefixes : data.affixes.suffixes;
-      picked = pickAffixFromPool(secondPool, base.slot, effectiveIlvl, usedGroups, rng);
+      picked = pickAffixFromPool(secondPool, base.slot, effectiveIlvl, usedGroups, rarityDef.id, rng);
       chosenKind = secondKind;
     }
 
@@ -181,11 +250,11 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
   }
 
   let name = base.name;
-  if (rarity === "magic") {
+  if (rarityDef.id === "magic") {
     const pre = affixes.find((a) => a.kind === "prefix");
     const suf = affixes.find((a) => a.kind === "suffix");
     name = `${pre ? pre.name + "之" : ""}${base.name}${suf ? "・" + suf.name : ""}`;
-  } else if (rarity === "rare") {
+  } else if (rarityDef.id === "rare") {
     const tp = data.affixes.rareTitlePrefixes;
     const ts = data.affixes.rareTitleSuffixes;
     const pName = tp[randomInt(0, tp.length - 1, rng)];
@@ -193,24 +262,92 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     name = `${pName}${sName}`;
   }
 
+  const identified = options.identified !== undefined ? Boolean(options.identified) : !rarityDef.needsIdentify;
+
   const item = {
     id: options.preserveId || generateUid("itm"),
     baseId: base.id,
     baseName: base.name,
+    baseTier: base.baseTier || "normal",
+    tierLabel: base.tierLabel || "凡品",
     name,
     slot: base.slot,
     icon: base.icon,
     sprite: base.sprite || null,
     rarity: rarityDef.id,
     ilvl: safeIlvl,
-    implicit: rollImplicit(base, safeIlvl, ilvlScale, data, rng),
+    reqLevel,
+    ethereal,
+    sockets,
+    maxSockets,
+    canSocketCube,
+    identified,
+    implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng),
     affixes,
     corrupted: false,
     corruption: null,
     mythicId: null,
+    setId: null,
+    setPieceId: null,
+    setName: null,
     pantheon: null,
     uniqueEffect: null,
     flavor: null,
+  };
+  item.powerScore = computeItemPower(item, data);
+  return item;
+}
+
+export function createSetItem(pieceId, ilvl, data, options = {}) {
+  const rng = options.rng || Math.random;
+  const piece = data.maps.setPiecesById.get(pieceId);
+  if (!piece) throw new Error(`找不到套裝部位：${pieceId}`);
+  const base = data.maps.bases.get(piece.baseId);
+  if (!base) throw new Error(`套裝部位 ${pieceId} 參照不存在底材：${piece.baseId}`);
+
+  const safeIlvl = Math.max(piece.minIlvl || 1, Math.round(ilvl || 1));
+  const rarityDef = data.treasure.rarities.set;
+  const ilvlScale = rarityDef?.ilvlScale ?? 1.16;
+  const ethCfg = data.treasure.etherealConfig || { dropChance: 0.055, implicitMultiplier: 1.5, reqLevelReduction: 3 };
+  const ethereal =
+    options.ethereal !== undefined
+      ? Boolean(options.ethereal)
+      : options.allowEthereal !== false && rng() < ethCfg.dropChance;
+  const etherealMult = ethereal ? ethCfg.implicitMultiplier : 1.0;
+
+  const item = {
+    id: options.preserveId || generateUid("set"),
+    baseId: base.id,
+    baseName: base.name,
+    baseTier: base.baseTier || "normal",
+    tierLabel: base.tierLabel || "凡品",
+    name: piece.name,
+    slot: piece.slot || base.slot,
+    icon: base.icon,
+    sprite: piece.sprite || base.sprite || null,
+    rarity: "set",
+    ilvl: safeIlvl,
+    reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
+    ethereal,
+    sockets: 0,
+    maxSockets: base.maxSockets || 0,
+    canSocketCube: false,
+    identified: options.identified !== undefined ? Boolean(options.identified) : !rarityDef?.needsIdentify,
+    implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng),
+    affixes: (piece.fixedAffixes || []).map((af) => ({
+      ...af,
+      kind: "set",
+      group: af.stat,
+    })),
+    corrupted: false,
+    corruption: null,
+    mythicId: null,
+    setId: piece.setId,
+    setPieceId: piece.id,
+    setName: piece.setName,
+    pantheon: piece.pantheon || null,
+    uniqueEffect: null,
+    flavor: piece.flavor || "",
   };
   item.powerScore = computeItemPower(item, data);
   return item;
@@ -224,19 +361,34 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
   if (!base) throw new Error(`神話裝備 ${mythicId} 參照不存在底材：${mythic.baseId}`);
 
   const safeIlvl = Math.max(mythic.minIlvl || 1, Math.round(ilvl || 1));
-  const ilvlScale = data.treasure.rarities.mythic.ilvlScale ?? 1.2;
+  const rarityDef = data.treasure.rarities.mythic;
+  const ilvlScale = rarityDef?.ilvlScale ?? 1.22;
+  const ethCfg = data.treasure.etherealConfig || { dropChance: 0.055, implicitMultiplier: 1.5, reqLevelReduction: 3 };
+  const ethereal =
+    options.ethereal !== undefined
+      ? Boolean(options.ethereal)
+      : options.allowEthereal !== false && rng() < ethCfg.dropChance;
+  const etherealMult = ethereal ? ethCfg.implicitMultiplier : 1.0;
 
   const item = {
     id: options.preserveId || generateUid("myt"),
     baseId: base.id,
     baseName: base.name,
+    baseTier: base.baseTier || "normal",
+    tierLabel: base.tierLabel || "凡品",
     name: mythic.name,
     slot: mythic.slot,
     icon: base.icon,
     sprite: mythic.sprite || base.sprite || null,
     rarity: "mythic",
     ilvl: safeIlvl,
-    implicit: rollImplicit(base, safeIlvl, ilvlScale, data, rng),
+    reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
+    ethereal,
+    sockets: 0,
+    maxSockets: base.maxSockets || 0,
+    canSocketCube: false,
+    identified: options.identified !== undefined ? Boolean(options.identified) : !rarityDef?.needsIdentify,
+    implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng),
     affixes: mythic.fixedAffixes.map((af) => ({
       ...af,
       kind: "mythic",
@@ -245,6 +397,9 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
     corrupted: false,
     corruption: null,
     mythicId: mythic.id,
+    setId: null,
+    setPieceId: null,
+    setName: null,
     pantheon: mythic.pantheon,
     uniqueEffect: JSON.parse(JSON.stringify(mythic.uniqueEffect)),
     flavor: mythic.flavor || "",
@@ -268,6 +423,7 @@ function rollRarity(rarityWeights, magicFind, data, rng) {
     if (w <= 0) continue;
     let mult = 1;
     if (rarity === "mythic") mult = getEffectiveMf(magicFind, formula.mythicFactor, formula);
+    else if (rarity === "set") mult = getEffectiveMf(magicFind, formula.setFactor ?? 0.78, formula);
     else if (rarity === "rare") mult = getEffectiveMf(magicFind, formula.rareFactor, formula);
     else if (rarity === "magic") mult = getEffectiveMf(magicFind, formula.magicFactor, formula);
     weighted.push({ rarity, weight: w * mult });
@@ -282,12 +438,27 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
     const pool = data.maps.activeMythics.filter((m) => m.minIlvl <= ilvl);
     const chosen = weightedPick(pool.length > 0 ? pool : data.maps.activeMythics, (m) => m.weight, rng);
     if (chosen) {
-      return createMythicItem(chosen.id, ilvl, data, { rng });
+      return createMythicItem(chosen.id, ilvl, data, { rng, identified: false });
     }
   }
-  const bases = data.bases.bases.filter((b) => b.minIlvl <= ilvl);
-  const chosenBase = bases[randomInt(0, bases.length - 1, rng)] || data.bases.bases[0];
-  return createItemFromBase(chosenBase.id, ilvl, rarity === "mythic" ? "rare" : rarity, data, { rng });
+  if (rarity === "set") {
+    const pool = data.maps.activeSetPieces.filter((p) => (p.minIlvl || 1) <= ilvl);
+    const chosen = weightedPick(pool.length > 0 ? pool : data.maps.activeSetPieces, (p) => p.weight || 50, rng);
+    if (chosen) {
+      return createSetItem(chosen.id, ilvl, data, { rng, identified: false });
+    }
+  }
+
+  const eligibleBases = data.bases.bases.filter((b) => (b.minIlvl || 1) <= ilvl);
+  const chosenBase =
+    weightedPick(
+      eligibleBases.length > 0 ? eligibleBases : data.bases.bases,
+      (b) => (b.baseTier === "elite" ? 1.35 : b.baseTier === "exceptional" ? 1.15 : 1.0),
+      rng
+    ) || data.bases.bases[0];
+
+  const finalRarity = rarity === "mythic" || rarity === "set" ? "rare" : rarity;
+  return createItemFromBase(chosenBase.id, ilvl, finalRarity, data, { rng });
 }
 
 export function rollTreasureClass(tcId, context, data, depth = 0) {
@@ -361,6 +532,7 @@ export function sanitizeItem(rawItem, data) {
           stat: af.stat,
           value: Number(af.value),
           ...(af.pantheonTag ? { pantheonTag: String(af.pantheonTag) } : {}),
+          ...(af.magicOnly ? { magicOnly: true } : {}),
         }))
     : [];
 
@@ -375,7 +547,7 @@ export function sanitizeItem(rawItem, data) {
     Number.isFinite(Number(rawItem.corruption.value))
       ? {
           id: String(rawItem.corruption.id || "cor"),
-          label: String(rawItem.corruption.label || "獄火侵蝕"),
+          label: String(rawItem.corruption.label || "神火侵蝕"),
           stat: rawItem.corruption.stat,
           value: Number(rawItem.corruption.value),
         }
@@ -384,30 +556,71 @@ export function sanitizeItem(rawItem, data) {
   let mythicId = null;
   let pantheon = null;
   let uniqueEffect = null;
+  let setId = null;
+  let setPieceId = null;
+  let setName = null;
   let flavor = rawItem.flavor ? String(rawItem.flavor) : null;
+  let sprite = base.sprite || null;
+
   if (rawItem.mythicId && data.maps.mythics.has(rawItem.mythicId)) {
     const mDef = data.maps.mythics.get(rawItem.mythicId);
     mythicId = mDef.id;
     pantheon = mDef.pantheon;
     uniqueEffect = JSON.parse(JSON.stringify(mDef.uniqueEffect));
     flavor = mDef.flavor || flavor;
+    sprite = mDef.sprite || sprite;
   }
+
+  if (rawItem.setPieceId && data.maps.setPiecesById.has(rawItem.setPieceId)) {
+    const sDef = data.maps.setPiecesById.get(rawItem.setPieceId);
+    setId = sDef.setId;
+    setPieceId = sDef.id;
+    setName = sDef.setName;
+    pantheon = sDef.pantheon || pantheon;
+    flavor = sDef.flavor || flavor;
+    sprite = sDef.sprite || sprite;
+  }
+
+  const maxSockets = Math.max(0, Math.round(base.maxSockets || 0));
+  const sockets = Math.max(0, Math.min(maxSockets, Math.round(Number(rawItem.sockets) || 0)));
+  const ethereal = Boolean(rawItem.ethereal);
+  const canSocketCube =
+    typeof rawItem.canSocketCube === "boolean"
+      ? rawItem.canSocketCube
+      : validRarity === "normal" && !ethereal && sockets === 0 && maxSockets > 0;
+  // 舊存檔沒有 identified 欄位時預設視為已鑑定，避免升級後突然不能穿
+  const identified = typeof rawItem.identified === "boolean" ? rawItem.identified : true;
+  const ethCfg = data.treasure.etherealConfig || { reqLevelReduction: 3 };
+  const reqLevel = Number.isFinite(Number(rawItem.reqLevel))
+    ? Math.max(1, Math.round(Number(rawItem.reqLevel)))
+    : Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0));
 
   const item = {
     id: typeof rawItem.id === "string" && rawItem.id ? rawItem.id : generateUid("itm"),
     baseId: base.id,
     baseName: base.name,
+    baseTier: base.baseTier || "normal",
+    tierLabel: base.tierLabel || "凡品",
     name: typeof rawItem.name === "string" && rawItem.name ? rawItem.name : base.name,
     slot: base.slot,
     icon: base.icon,
-    sprite: (mythicId && data.maps.mythics.get(mythicId)?.sprite) || base.sprite || null,
+    sprite,
     rarity: validRarity,
     ilvl: safeIlvl,
+    reqLevel,
+    ethereal,
+    sockets,
+    maxSockets,
+    canSocketCube,
+    identified,
     implicit,
     affixes: cleanAffixes,
     corrupted: Boolean(rawItem.corrupted),
     corruption,
     mythicId,
+    setId,
+    setPieceId,
+    setName,
     pantheon,
     uniqueEffect,
     flavor,

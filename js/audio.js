@@ -151,21 +151,33 @@ export function createAudioEngine(initialPrefs = {}) {
   }
 
   function playLootDrop(rarity = "normal") {
-    const key = rarity === "mythic" ? "loot_mythic" : "loot";
-    if (!canPlay(key, rarity === "mythic" ? 180 : 100)) return;
+    const key = rarity === "mythic" ? "loot_mythic" : rarity === "set" ? "loot_set" : "loot";
+    if (!canPlay(key, rarity === "mythic" || rarity === "set" ? 180 : 100)) return;
     if (rarity === "mythic") {
-      // Iconic Diablo-style heroic chime
+      // Iconic heroic dark-gold chime
       tone(523.25, 523.25, 0.55, "triangle", 0.26, 0);
       tone(659.25, 659.25, 0.55, "triangle", 0.24, 0.08);
       tone(783.99, 783.99, 0.65, "sine", 0.26, 0.16);
       tone(1046.5, 1046.5, 0.85, "sine", 0.28, 0.24);
       noiseBurst(0.32, 2400, 0.08, 0.2);
+    } else if (rarity === "set") {
+      // Distinct emerald set chime
+      tone(440, 440, 0.42, "triangle", 0.22, 0);
+      tone(554.37, 554.37, 0.46, "triangle", 0.22, 0.08);
+      tone(659.25, 659.25, 0.56, "sine", 0.24, 0.16);
+      tone(880, 880, 0.7, "sine", 0.24, 0.24);
     } else if (rarity === "rare") {
       tone(680, 680, 0.16, "triangle", 0.16, 0);
       tone(960, 960, 0.22, "sine", 0.14, 0.06);
     } else if (rarity === "magic") {
       tone(560, 720, 0.11, "sine", 0.1);
     }
+  }
+
+  function playIdentify() {
+    if (!canPlay("identify", 120)) return;
+    tone(784, 1175, 0.14, "sine", 0.15, 0);
+    tone(1046.5, 1568, 0.22, "triangle", 0.14, 0.06);
   }
 
   function playForge(outcome = "clean") {
@@ -229,6 +241,7 @@ export function createAudioEngine(initialPrefs = {}) {
     playXp,
     playLevelUp,
     playLootDrop,
+    playIdentify,
     playForge,
     playShrine,
     playGoblin,

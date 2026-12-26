@@ -1,14 +1,16 @@
 /**
- * 存檔與設定持久化：
- * - localStorage 自動存讀檔
- * - JSON 匯出與匯入（含欄位檢核與失效參照消毒）
+ * 存檔與設定持久化（v2.0）：
+ * - localStorage 自動存讀檔（mvs_save_v2）
+ * - 自動無痛遷移 v1.0 存檔（mvs_save_v1 -> mvs_save_v2）
+ * - JSON 匯出與匯入（相容 v1 / v2 格式，含欄位檢核與失效參照消毒）
  * - 浮動掛機按鈕正規化座標記憶
  */
 
-import { sanitizeItem } from "./loot.js";
-import { createInitialPersistentState } from "./state.js";
+import { isSlotCompatible, sanitizeItem } from "./loot.js";
+import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState } from "./state.js";
 
-export const SAVE_KEY = "mvs_save_v1";
+export const SAVE_KEY = "mvs_save_v2";
+export const LEGACY_SAVE_KEY = "mvs_save_v1";
 export const FAB_KEY = "mvs_fab_v1";
 
 function getSafeStorage(storageObj) {
@@ -20,50 +22,143 @@ function getSafeStorage(storageObj) {
   }
 }
 
-export function sanitizePersistentState(raw, data) {
-  const base = createInitialPersistentState(data);
-  if (!raw || typeof raw !== "object") return base;
+function sanitizeColorFilter(rawFilter, data) {
+  const defaults = data.treasure.defaultFilter;
+  const f = rawFilter && typeof rawFilter === "object" ? rawFilter : {};
+  return {
+    autoSalvageWhite:
+      typeof f.autoSalvageWhite === "boolean"
+        ? f.autoSalvageWhite
+        : typeof f.autoSalvageNormal === "boolean"
+        ? f.autoSalvageNormal
+        : defaults.autoSalvageWhite,
+    autoSalvageGray: typeof f.autoSalvageGray === "boolean" ? f.autoSalvageGray : defaults.autoSalvageGray,
+    autoSalvageMagic: typeof f.autoSalvageMagic === "boolean" ? f.autoSalvageMagic : defaults.autoSalvageMagic,
+    autoSalvageRare:
+      typeof f.autoSalvageRare === "boolean"
+        ? f.autoSalvageRare
+        : typeof f.autoSalvageUnmatchedRare === "boolean"
+        ? f.autoSalvageUnmatchedRare
+        : defaults.autoSalvageRare,
+    // 高階保障（綠套裝/暗金神話/鍛造手工）硬性鎖定開啟
+    protectHighTier: true,
+  };
+}
 
-  const validStageIds = new Set(data.maps.stageOrder.map((s) => s.id));
-  const unlocked = Array.isArray(raw.unlockedStageIds)
-    ? [...new Set(raw.unlockedStageIds.filter((id) => validStageIds.has(id)))]
-    : [];
-  const firstId = data.maps.stageOrder[0]?.id;
-  if (firstId && !unlocked.includes(firstId)) unlocked.unshift(firstId);
+function sanitizeBot(rawBot, data) {
+  const defaults = data.vessels.botDefaults;
+  const b = rawBot && typeof rawBot === "object" ? rawBot : {};
+  const validPantheons = new Set(data.maps.activePantheons.map((p) => p.id));
+  return {
+    ...defaults,
+    enabled: typeof b.enabled === "boolean" ? b.enabled : defaults.enabled,
+    potionHpThreshold: Number.isFinite(Number(b.potionHpThreshold))
+      ? Math.min(0.95, Math.max(0.1, Number(b.potionHpThreshold)))
+      : defaults.potionHpThreshold,
+    autoAdvanceEnabled: typeof b.autoAdvanceEnabled === "boolean" ? b.autoAdvanceEnabled : defaults.autoAdvanceEnabled,
+    repeatCurrentStage: typeof b.repeatCurrentStage === "boolean" ? b.repeatCurrentStage : defaults.repeatCurrentStage,
+    preferredPantheon: validPantheons.has(b.preferredPantheon) ? b.preferredPantheon : defaults.preferredPantheon,
+  };
+}
 
-  const cleared = Array.isArray(raw.clearedStageIds)
-    ? [...new Set(raw.clearedStageIds.filter((id) => validStageIds.has(id)))]
-    : [];
+function sanitizeAudio(rawAudio, data) {
+  const defaults = data.vessels.audioDefaults || { muted: false, volume: 0.45 };
+  const a = rawAudio && typeof rawAudio === "object" ? rawAudio : {};
+  return {
+    muted: typeof a.muted === "boolean" ? a.muted : Boolean(defaults.muted),
+    volume: Number.isFinite(Number(a.volume)) ? Math.min(1, Math.max(0, Number(a.volume))) : Number(defaults.volume ?? 0.45),
+  };
+}
 
-  const selectedStageId = validStageIds.has(raw.selectedStageId) ? raw.selectedStageId : firstId;
+function sanitizeShared(rawShared, data, usedIds) {
+  const base = createInitialSharedState(data);
+  if (!rawShared || typeof rawShared !== "object") return base;
 
   const currencies = { ...base.currencies };
-  if (raw.currencies && typeof raw.currencies === "object") {
+  if (rawShared.currencies && typeof rawShared.currencies === "object") {
     for (const c of data.forgeRules.currencies) {
-      if (Number.isFinite(Number(raw.currencies[c.id]))) {
-        currencies[c.id] = Math.max(0, Math.round(Number(raw.currencies[c.id])));
+      if (Number.isFinite(Number(rawShared.currencies[c.id]))) {
+        currencies[c.id] = Math.max(0, Math.round(Number(rawShared.currencies[c.id])));
       }
     }
   }
 
-  const equipped = {};
-  for (const slot of data.vessels.equipmentSlots) {
-    equipped[slot.id] = null;
+  const stash = [];
+  if (Array.isArray(rawShared.stash)) {
+    for (const rawItem of rawShared.stash) {
+      const cleaned = sanitizeItem(rawItem, data);
+      if (cleaned && !usedIds.has(cleaned.id)) {
+        stash.push(cleaned);
+        usedIds.add(cleaned.id);
+      }
+    }
   }
-  const usedIds = new Set();
-  if (raw.equipped && typeof raw.equipped === "object") {
-    for (const slot of data.vessels.equipmentSlots) {
-      const cleaned = sanitizeItem(raw.equipped[slot.id], data);
-      if (cleaned && cleaned.slot === slot.id && !usedIds.has(cleaned.id)) {
-        equipped[slot.id] = cleaned;
+
+  const altarRanks = {};
+  const rawAltar = rawShared.altarRanks && typeof rawShared.altarRanks === "object" ? rawShared.altarRanks : {};
+  for (const up of data.vessels.altarUpgrades || []) {
+    const r = Number(rawAltar[up.id]);
+    if (Number.isFinite(r) && r > 0) {
+      altarRanks[up.id] = Math.min(up.maxRank, Math.round(r));
+    }
+  }
+
+  const stats = { ...base.stats };
+  if (rawShared.stats && typeof rawShared.stats === "object") {
+    for (const k of Object.keys(stats)) {
+      if (Number.isFinite(Number(rawShared.stats[k]))) {
+        stats[k] = Math.max(0, Math.round(Number(rawShared.stats[k])));
+      }
+    }
+  }
+
+  return {
+    currencies,
+    stash,
+    altarRanks,
+    filter: sanitizeColorFilter(rawShared.filter, data),
+    bot: sanitizeBot(rawShared.bot, data),
+    audio: sanitizeAudio(rawShared.audio, data),
+    stats,
+  };
+}
+
+function sanitizeCharacter(rawChar, data, usedIds) {
+  if (!rawChar || typeof rawChar !== "object") return null;
+  const fallbackBl = data.maps.activeBloodlines[0];
+  const bl = data.maps.bloodlines.get(rawChar.bloodlineId);
+  const chosenBl = bl && bl.enabled ? bl : fallbackBl;
+  if (!chosenBl) return null;
+  const pantheon = data.maps.pantheons.get(chosenBl.pantheonId);
+  if (!pantheon) return null;
+
+  const validStageIds = new Set(data.maps.stageOrder.map((s) => s.id));
+  const firstId = data.maps.stageOrder[0]?.id || null;
+  const unlockedStageIds = Array.isArray(rawChar.unlockedStageIds)
+    ? [...new Set(rawChar.unlockedStageIds.filter((id) => validStageIds.has(id)))]
+    : [];
+  if (firstId && !unlockedStageIds.includes(firstId)) unlockedStageIds.unshift(firstId);
+
+  const clearedStageIds = Array.isArray(rawChar.clearedStageIds)
+    ? [...new Set(rawChar.clearedStageIds.filter((id) => validStageIds.has(id)))]
+    : [];
+
+  const selectedStageId = validStageIds.has(rawChar.selectedStageId) ? rawChar.selectedStageId : firstId;
+
+  const equipped = createEmptyEquipped(data);
+  if (rawChar.equipped && typeof rawChar.equipped === "object") {
+    for (const slotDef of data.vessels.equipmentSlots) {
+      const cleaned = sanitizeItem(rawChar.equipped[slotDef.id], data);
+      if (cleaned && isSlotCompatible(cleaned.slot, slotDef.id) && !usedIds.has(cleaned.id)) {
+        equipped[slotDef.id] = cleaned;
         usedIds.add(cleaned.id);
       }
     }
   }
 
   const bag = [];
-  if (Array.isArray(raw.bag)) {
-    for (const rawItem of raw.bag) {
+  if (Array.isArray(rawChar.bag)) {
+    for (const rawItem of rawChar.bag) {
       const cleaned = sanitizeItem(rawItem, data);
       if (cleaned && !usedIds.has(cleaned.id)) {
         bag.push(cleaned);
@@ -72,93 +167,169 @@ export function sanitizePersistentState(raw, data) {
     }
   }
 
-  const filterDefaults = data.treasure.defaultFilter;
-  const rawFilter = raw.filter && typeof raw.filter === "object" ? raw.filter : {};
-  const validFilterStats = new Set(Object.keys(data.affixes.statLabels));
-  const validPantheons = new Set(data.maps.activePantheons.map((p) => p.id));
+  const maxLvl = data.vessels.characterProgression?.maxCharacterLevel ?? 99;
+  const level = Math.max(1, Math.min(maxLvl, Math.round(Number(rawChar.level) || 1)));
+  const xp = Math.max(0, Math.round(Number(rawChar.xp) || 0));
 
-  const filter = {
-    autoSalvageNormal: typeof rawFilter.autoSalvageNormal === "boolean" ? rawFilter.autoSalvageNormal : filterDefaults.autoSalvageNormal,
-    autoSalvageMagic: typeof rawFilter.autoSalvageMagic === "boolean" ? rawFilter.autoSalvageMagic : filterDefaults.autoSalvageMagic,
-    autoSalvageUnmatchedRare:
-      typeof rawFilter.autoSalvageUnmatchedRare === "boolean"
-        ? rawFilter.autoSalvageUnmatchedRare
-        : filterDefaults.autoSalvageUnmatchedRare,
-    alwaysKeepMythic: typeof rawFilter.alwaysKeepMythic === "boolean" ? rawFilter.alwaysKeepMythic : filterDefaults.alwaysKeepMythic,
-    rareMinMatches: Number.isFinite(Number(rawFilter.rareMinMatches))
-      ? Math.max(0, Math.min(4, Math.round(Number(rawFilter.rareMinMatches))))
-      : filterDefaults.rareMinMatches,
-    rareAffixWhitelist: Array.isArray(rawFilter.rareAffixWhitelist)
-      ? [...new Set(rawFilter.rareAffixWhitelist.filter((s) => validFilterStats.has(s)))]
-      : [...filterDefaults.rareAffixWhitelist],
-    rarePantheonSkillWhitelist: Array.isArray(rawFilter.rarePantheonSkillWhitelist)
-      ? [...new Set(rawFilter.rarePantheonSkillWhitelist.filter((p) => validPantheons.has(p)))]
-      : [...filterDefaults.rarePantheonSkillWhitelist],
+  // 消毒神格樹並強制維護 sum(treeRanks) + unspentPoints === level 不變量
+  const allowedNodeIds = new Set(
+    (data.maps.treeNodesByPantheon.get(pantheon.id) || []).filter((n) => n.enabled).map((n) => n.id)
+  );
+  const treeRanks = {};
+  let invested = 0;
+  if (rawChar.treeRanks && typeof rawChar.treeRanks === "object") {
+    for (const [nodeId, val] of Object.entries(rawChar.treeRanks)) {
+      if (!allowedNodeIds.has(nodeId)) continue;
+      const nodeDef = data.maps.skills.get(nodeId);
+      const maxBase = nodeDef?.maxBaseRank ?? data.vessels.characterProgression?.maxNodeBaseRank ?? 8;
+      const rank = Math.max(0, Math.min(maxBase, Math.round(Number(val) || 0)));
+      if (rank > 0) {
+        const room = Math.max(0, level - invested);
+        const clamped = Math.min(rank, room);
+        if (clamped > 0) {
+          treeRanks[nodeId] = clamped;
+          invested += clamped;
+        }
+      }
+    }
+  }
+  const unspentPoints = Math.max(0, level - invested);
+
+  return {
+    id: typeof rawChar.id === "string" && rawChar.id ? rawChar.id : `chr_mig_${Math.random().toString(36).slice(2, 8)}`,
+    name: String(rawChar.name || `${chosenBl.name}・行者`).trim().slice(0, 14) || `${chosenBl.name}・行者`,
+    bloodlineId: chosenBl.id,
+    pantheonId: pantheon.id,
+    level,
+    xp,
+    unspentPoints,
+    treeRanks,
+    selectedStageId,
+    unlockedStageIds,
+    clearedStageIds,
+    equipped,
+    bag,
+    createdAt: Number(rawChar.createdAt) || Date.now(),
   };
+}
 
-  const botDefaults = data.vessels.botDefaults;
-  const rawBot = raw.bot && typeof raw.bot === "object" ? raw.bot : {};
-  const bot = {
-    ...botDefaults,
-    enabled: typeof rawBot.enabled === "boolean" ? rawBot.enabled : botDefaults.enabled,
-    potionHpThreshold: Number.isFinite(Number(rawBot.potionHpThreshold))
-      ? Math.min(0.95, Math.max(0.1, Number(rawBot.potionHpThreshold)))
-      : botDefaults.potionHpThreshold,
-    autoAdvanceEnabled: typeof rawBot.autoAdvanceEnabled === "boolean" ? rawBot.autoAdvanceEnabled : botDefaults.autoAdvanceEnabled,
-    repeatCurrentStage: typeof rawBot.repeatCurrentStage === "boolean" ? rawBot.repeatCurrentStage : botDefaults.repeatCurrentStage,
-    preferredPantheon: validPantheons.has(rawBot.preferredPantheon) ? rawBot.preferredPantheon : botDefaults.preferredPantheon,
-  };
+export function migrateV1ToV2(rawV1, data) {
+  const usedIds = new Set();
+  const v1 = rawV1 && typeof rawV1 === "object" ? (rawV1.format === "mythic-vessel-survivors-save" && rawV1.data ? rawV1.data : rawV1) : {};
 
-  const validSkills = new Set(data.maps.activeSkills.map((s) => s.id));
-  const loadoutSkills = Array.isArray(raw.loadoutSkills)
-    ? [...new Set(raw.loadoutSkills.filter((id) => validSkills.has(id)))].slice(0, data.vessels.protagonist.maxSkillSlots)
-    : [];
-  if (loadoutSkills.length === 0) {
-    loadoutSkills.push(...data.vessels.protagonist.startingSkillIds);
+  // 將舊版角色轉為 1 號極北霜裔角色
+  const oldEquipped = v1.equipped && typeof v1.equipped === "object" ? v1.equipped : {};
+  const mappedEquipped = createEmptyEquipped(data);
+  for (const [slotKey, rawItem] of Object.entries(oldEquipped)) {
+    if (!rawItem) continue;
+    const targetSlot = slotKey === "ring" ? "ring1" : slotKey;
+    if (!(targetSlot in mappedEquipped)) continue;
+    const cleaned = sanitizeItem({ ...rawItem, identified: true }, data);
+    if (cleaned && isSlotCompatible(cleaned.slot, targetSlot) && !usedIds.has(cleaned.id)) {
+      mappedEquipped[targetSlot] = cleaned;
+      usedIds.add(cleaned.id);
+    }
   }
 
-  const stats = { ...base.stats };
-  if (raw.stats && typeof raw.stats === "object") {
-    for (const k of Object.keys(stats)) {
-      if (Number.isFinite(Number(raw.stats[k]))) {
-        stats[k] = Math.max(0, Math.round(Number(raw.stats[k])));
+  // 將舊版背包裝備全數搬入共享倉庫（標記為已鑑定以免進度受損）
+  const migratedStash = [];
+  if (Array.isArray(v1.bag)) {
+    for (const rawItem of v1.bag) {
+      const cleaned = sanitizeItem({ ...rawItem, identified: true }, data);
+      if (cleaned && !usedIds.has(cleaned.id)) {
+        migratedStash.push(cleaned);
+        usedIds.add(cleaned.id);
       }
     }
   }
 
-  const altarRanks = {};
-  const rawAltar = raw.altarRanks && typeof raw.altarRanks === "object" ? raw.altarRanks : {};
-  for (const up of data.vessels.altarUpgrades || []) {
-    const r = Number(rawAltar[up.id]);
-    if (Number.isFinite(r) && r > 0) {
-      altarRanks[up.id] = Math.min(up.maxRank, Math.round(r));
+  const runsCleared = Math.max(0, Math.round(Number(v1.stats?.runsCleared) || 0));
+  const totalKills = Math.max(0, Math.round(Number(v1.stats?.totalKills) || 0));
+  const maxLvl = data.vessels.characterProgression?.maxCharacterLevel ?? 99;
+  const derivedLevel = Math.max(1, Math.min(maxLvl, 1 + Math.floor(runsCleared * 1.5 + totalKills / 120)));
+
+  const treeRanks = { norse_mjolnir_orbit: 1 };
+  const char = sanitizeCharacter(
+    {
+      id: "chr_v1_migrated",
+      name: "極北霜裔・傳承",
+      bloodlineId: "frostborn",
+      pantheonId: "norse",
+      level: derivedLevel,
+      xp: 0,
+      treeRanks,
+      selectedStageId: v1.selectedStageId,
+      unlockedStageIds: v1.unlockedStageIds,
+      clearedStageIds: v1.clearedStageIds,
+      equipped: mappedEquipped,
+      bag: [],
+    },
+    data,
+    new Set() // mappedEquipped 已先驗過，避免被重複濾掉
+  );
+  // 確保 shared.stash 不與角色身上 ID 撞號
+  const charIds = new Set();
+  for (const eq of Object.values(char.equipped)) if (eq) charIds.add(eq.id);
+  const safeStash = migratedStash.filter((it) => !charIds.has(it.id));
+
+  const shared = sanitizeShared(
+    {
+      currencies: v1.currencies,
+      stash: safeStash,
+      altarRanks: v1.altarRanks,
+      filter: v1.filter,
+      bot: v1.bot,
+      audio: v1.audio,
+      stats: v1.stats,
+    },
+    data,
+    charIds
+  );
+
+  return {
+    version: 2,
+    migratedFromV1: true,
+    activeCharacterId: char.id,
+    characters: [char],
+    shared,
+    updatedAt: Date.now(),
+  };
+}
+
+export function sanitizePersistentState(raw, data) {
+  if (!raw || typeof raw !== "object") return createInitialPersistentState(data);
+
+  // 自動偵測並遷移 v1 存檔
+  if (raw.version !== 2 && !Array.isArray(raw.characters)) {
+    return migrateV1ToV2(raw, data);
+  }
+
+  const usedIds = new Set();
+  const maxSlots = data.vessels.characterProgression?.maxCharacterSlots ?? 8;
+  const characters = [];
+  if (Array.isArray(raw.characters)) {
+    for (const rawChar of raw.characters) {
+      if (characters.length >= maxSlots) break;
+      const cleaned = sanitizeCharacter(rawChar, data, usedIds);
+      if (cleaned) characters.push(cleaned);
     }
   }
 
-  const audioDefaults = data.vessels.audioDefaults || { muted: false, volume: 0.45 };
-  const rawAudio = raw.audio && typeof raw.audio === "object" ? raw.audio : {};
-  const audio = {
-    muted: typeof rawAudio.muted === "boolean" ? rawAudio.muted : Boolean(audioDefaults.muted),
-    volume: Number.isFinite(Number(rawAudio.volume))
-      ? Math.min(1, Math.max(0, Number(rawAudio.volume)))
-      : Number(audioDefaults.volume ?? 0.45),
-  };
+  if (characters.length === 0) {
+    return createInitialPersistentState(data);
+  }
+
+  const activeCharacterId = characters.some((c) => c.id === raw.activeCharacterId)
+    ? raw.activeCharacterId
+    : characters[0].id;
+
+  const shared = sanitizeShared(raw.shared, data, usedIds);
 
   return {
-    version: 1,
-    protagonistId: data.vessels.protagonist.id,
-    selectedStageId,
-    unlockedStageIds: unlocked,
-    clearedStageIds: cleared,
-    currencies,
-    equipped,
-    bag,
-    filter,
-    bot,
-    loadoutSkills,
-    altarRanks,
-    audio,
-    stats,
+    version: 2,
+    activeCharacterId,
+    characters,
+    shared,
     updatedAt: Date.now(),
   };
 }
@@ -179,10 +350,17 @@ export function loadGame(data, storageObj) {
   const store = getSafeStorage(storageObj);
   if (!store) return createInitialPersistentState(data);
   try {
-    const rawText = store.getItem(SAVE_KEY);
-    if (!rawText) return createInitialPersistentState(data);
-    const parsed = JSON.parse(rawText);
-    return sanitizePersistentState(parsed, data);
+    const rawV2Text = store.getItem(SAVE_KEY);
+    if (rawV2Text) {
+      return sanitizePersistentState(JSON.parse(rawV2Text), data);
+    }
+    const rawV1Text = store.getItem(LEGACY_SAVE_KEY);
+    if (rawV1Text) {
+      const migrated = migrateV1ToV2(JSON.parse(rawV1Text), data);
+      store.setItem(SAVE_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+    return createInitialPersistentState(data);
   } catch {
     return createInitialPersistentState(data);
   }
@@ -193,6 +371,7 @@ export function clearSave(storageObj) {
   if (!store) return false;
   try {
     store.removeItem(SAVE_KEY);
+    store.removeItem(LEGACY_SAVE_KEY);
     return true;
   } catch {
     return false;
@@ -203,6 +382,7 @@ export function exportSaveJson(persistent) {
   return JSON.stringify(
     {
       format: "mythic-vessel-survivors-save",
+      version: 2,
       exportedAt: new Date().toISOString(),
       data: persistent,
     },
@@ -217,7 +397,7 @@ export function downloadSaveJson(persistent) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `mythic-vessel-save-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `mythic-vessel-save-v2-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -238,11 +418,13 @@ export function importSaveJson(rawText, data) {
     return { ok: false, error: "存檔必須為 JSON 物件。" };
   }
   const payload = parsed.format === "mythic-vessel-survivors-save" && parsed.data ? parsed.data : parsed;
-  if (!payload || typeof payload !== "object" || (!payload.currencies && !payload.equipped && !payload.bag)) {
-    return { ok: false, error: "無法識別存檔欄位（缺少 currencies / equipped / bag）。" };
+  const looksV2 = Array.isArray(payload.characters) && payload.shared;
+  const looksV1 = Boolean(payload.currencies || payload.equipped || payload.bag);
+  if (!payload || typeof payload !== "object" || (!looksV2 && !looksV1)) {
+    return { ok: false, error: "無法識別存檔欄位（缺少 characters/shared 或舊版欄位）。" };
   }
   const sanitized = sanitizePersistentState(payload, data);
-  return { ok: true, persistent: sanitized };
+  return { ok: true, persistent: sanitized, migratedFromV1: !looksV2 };
 }
 
 export function saveFabPosition(pos, storageObj) {

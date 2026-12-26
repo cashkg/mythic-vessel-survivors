@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "currencies": [
     { "id": "gold", "name": "金幣", "shortName": "金", "color": "#fbbf24", "starter": 180 },
     { "id": "essence", "name": "分解精華", "shortName": "精", "color": "#38bdf8", "starter": 16 },
@@ -20,6 +20,16 @@
       "essence": { "base": 7, "perIlvl": 1.0 },
       "chaosOrb": { "base": 1, "perIlvl": 0 }
     },
+    "crafted": {
+      "gold": { "base": 65, "perIlvl": 10 },
+      "essence": { "base": 11, "perIlvl": 1.4 },
+      "chaosOrb": { "base": 1, "perIlvl": 0 }
+    },
+    "set": {
+      "gold": { "base": 85, "perIlvl": 12 },
+      "essence": { "base": 14, "perIlvl": 1.6 },
+      "chaosOrb": { "base": 1, "perIlvl": 0 }
+    },
     "mythic": {
       "gold": { "base": 120, "perIlvl": 16 },
       "essence": { "base": 18, "perIlvl": 2.0 },
@@ -31,7 +41,7 @@
       "id": "clean",
       "name": "淨化重鑄 (Clean)",
       "shortName": "Clean",
-      "description": "安全重擲詞條，不損毀裝備。白/藍裝將穩定升階至少藍裝或黃裝，黃裝保留 3–4 條高品質詞條。",
+      "description": "安全重擲已鑑定裝備詞條，不損毀裝備。白/藍裝將升階至藍或黃裝，黃裝重骰 3–6 條詞條（虛質與孔數保留）。",
       "confirmWindowMs": 5000,
       "allowedRarities": ["normal", "magic", "rare"],
       "allowCorrupted": false,
@@ -50,9 +60,9 @@
     },
     "hellforge": {
       "id": "hellforge",
-      "name": "獄火鍛造 (Hellforge)",
+      "name": "神火淬鍊 (Hellforge)",
       "shortName": "Hellforge",
-      "description": "高風險高回報禁忌重鑄！可能賦予神級詞條、獄火侵蝕或昇華神話裝，亦有 15% 機率碎裂損毀詞條。",
+      "description": "高風險禁忌淬鍊！可能骰出高階 4–6 詞條、烙印侵蝕或昇華暗金神話裝，亦有 15% 機率裂變損毀鎖死。",
       "confirmWindowMs": 5000,
       "allowedRarities": ["magic", "rare"],
       "allowCorrupted": false,
@@ -69,21 +79,21 @@
           "targetRarity": "rare",
           "minAffixCount": 4,
           "tierFloorBonus": 6,
-          "message": "獄火淬鍊成功！裝備升為 4 條高階詞條的稀有裝。"
+          "message": "神火淬鍊成功！裝備升為 4–6 條高階詞條的珍稀黃裝。"
         },
         {
           "id": "corrupted_imprint",
-          "label": "獄火侵蝕",
+          "label": "神火侵蝕",
           "weight": 30,
           "addCorruption": true,
-          "message": "成功烙印「獄火侵蝕」固有詞條！此裝備已鎖定，無法再次鍛造。"
+          "message": "成功烙印「神火侵蝕」固有詞條！此裝備已鎖定，無法再次鍛造。"
         },
         {
           "id": "mythic_ascension",
           "label": "神話昇華",
           "weight": 10,
           "ascendToMythic": true,
-          "message": "奇蹟降臨！獄火喚醒了裝備中的神性，昇華為神話裝備！"
+          "message": "奇蹟降臨！神火喚醒了裝備中的神性，昇華為暗金神話裝備！"
         },
         {
           "id": "fracture_brick",
@@ -92,7 +102,7 @@
           "targetRarity": "normal",
           "setCorrupted": true,
           "brickLabel": "裂變殘骸",
-          "message": "獄火失控！詞條碎裂剝離並化為鎖定的裂變殘骸。"
+          "message": "神火失控！詞條碎裂剝離並化為鎖定的裂變殘骸。"
         }
       ]
     }

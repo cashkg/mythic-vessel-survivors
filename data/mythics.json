@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "mythics": [
     {
       "id": "mythic_valhalla_heart",
@@ -49,10 +49,60 @@
         "orbitSpeedBonus": 0.25,
         "pantheonDamageBonus": { "eastern": 0.3 }
       }
+    },
+    {
+      "id": "mythic_bifrost_amulet",
+      "name": "虹橋諸神墜",
+      "baseId": "divine_amulet",
+      "slot": "amulet",
+      "pantheon": "norse",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 3,
+      "weight": 38,
+      "flavor": "以虹光凝結的星墜，令凡人導體同時聆聽諸神低語。",
+      "fixedAffixes": [
+        { "id": "myth_ba_all", "name": "萬神垂顧", "stat": "allSkillLevel", "value": 1, "tier": 0 },
+        { "id": "myth_ba_cdr", "name": "虹輝流轉", "stat": "cooldownReduction", "value": 0.12, "tier": 0 },
+        { "id": "myth_ba_mf", "name": "曜彩眷顧", "stat": "magicFind", "value": 0.25, "tier": 0 },
+        { "id": "myth_ba_hp", "name": "星橋護心", "stat": "maxHp", "value": 60, "tier": 0 }
+      ],
+      "uniqueEffect": {
+        "id": "bifrost_pulse",
+        "label": "爆發迴響機率 +15%，全神系皆受其恩。",
+        "burstEchoChance": 0.15
+      }
+    },
+    {
+      "id": "mythic_taiji_belt",
+      "name": "兩儀鎮獄帶",
+      "baseId": "conduit_belt",
+      "slot": "belt",
+      "pantheon": "eastern",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 3,
+      "weight": 38,
+      "flavor": "玄鐵陰陽扣鎖住氣海，化殺意為生機。",
+      "fixedAffixes": [
+        { "id": "myth_tb_leech", "name": "吞靈", "stat": "lifeLeechPct", "value": 0.055, "tier": 0 },
+        { "id": "myth_tb_armor", "name": "不動如山", "stat": "armor", "value": 28, "tier": 0 },
+        { "id": "myth_tb_hp", "name": "氣海渾厚", "stat": "maxHp", "value": 95, "tier": 0 },
+        { "id": "myth_tb_cd", "name": "陰陽回環", "stat": "cooldownReduction", "value": 0.08, "tier": 0 }
+      ],
+      "uniqueEffect": {
+        "id": "taiji_sustain",
+        "label": "環繞轉速 +18%，配合擊中汲血強化站擼續戰。",
+        "orbitSpeedBonus": 0.18
+      }
     }
   ],
   "reservedMythics": [
-    { "id": "mythic_greek_reserved", "pantheon": "greek", "enabled": false, "name": "奧林匹斯預留神話裝" },
-    { "id": "mythic_egyptian_reserved", "pantheon": "egyptian", "enabled": false, "name": "冥河日盤預留神話裝" }
+    { "id": "mythic_greek_reserved", "pantheon": "greek", "enabled": false, "name": "愛琴星弓預留暗金" },
+    { "id": "mythic_egyptian_reserved", "pantheon": "egyptian", "enabled": false, "name": "冥河日盤預留暗金" },
+    { "id": "mythic_angelic_reserved", "pantheon": "angelic", "enabled": false, "name": "熾羽聖盾預留暗金" },
+    { "id": "mythic_japanese_reserved", "pantheon": "japanese", "enabled": false, "name": "百鬼繪卷預留暗金" },
+    { "id": "mythic_indian_reserved", "pantheon": "indian", "enabled": false, "name": "梵林法輪預留暗金" },
+    { "id": "mythic_goetia_reserved", "pantheon": "goetia", "enabled": false, "name": "星鑰冠印預留暗金" }
   ]
 }

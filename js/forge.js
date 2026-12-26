@@ -1,55 +1,69 @@
 /**
- * 重鑄爐系統（clean / hellforge）：
- * - 必須於時間窗內（forge_rules.json 的 confirmWindowMs）對「同一件裝備 + 同一模式」二次確認。
- * - 實際執行區塊一律以 try / finally 鎖定與解鎖，確保任何異常皆不會死鎖 UI。
+ * 重鑄爐系統（v2.0）：clean / hellforge
+ * - 支援 10 格紙娃娃（左右指環相容）與共享通貨/統計
+ * - 阻擋未鑑定裝備（須先在背包執行神諭鑑定）
+ * - 保留虛質 / 孔數 / canSocketCube 屬性，並於時間窗內二次確認 + try / finally 解鎖
  */
 
-import { cloneItem, computeItemPower, createItemFromBase, createMythicItem, randomInt, weightedPick } from "./loot.js";
+import { cloneItem, computeItemPower, createItemFromBase, createMythicItem, isSlotCompatible, randomInt, weightedPick } from "./loot.js";
+import { getActiveCharacter } from "./state.js";
 
 export function createForgeController() {
   let busy = false;
   let pending = null; // { itemId, mode, requestedAt, expiresAt }
 
+  function getOwner(persistent) {
+    return getActiveCharacter(persistent) || persistent;
+  }
+
+  function getShared(persistent) {
+    return persistent?.shared || persistent;
+  }
+
   function findItem(persistent, itemId) {
-    if (!persistent || !itemId) return null;
-    for (const [slot, eq] of Object.entries(persistent.equipped || {})) {
+    const owner = getOwner(persistent);
+    if (!owner || !itemId) return null;
+    for (const [slot, eq] of Object.entries(owner.equipped || {})) {
       if (eq && eq.id === itemId) {
-        return { item: eq, location: "equipped", slot, index: -1 };
+        return { item: eq, location: "equipped", slot, index: -1, owner };
       }
     }
-    const idx = (persistent.bag || []).findIndex((it) => it && it.id === itemId);
+    const idx = (owner.bag || []).findIndex((it) => it && it.id === itemId);
     if (idx !== -1) {
-      return { item: persistent.bag[idx], location: "bag", slot: persistent.bag[idx].slot, index: idx };
+      return { item: owner.bag[idx], location: "bag", slot: owner.bag[idx].slot, index: idx, owner };
     }
     return null;
   }
 
-  function replaceItemRef(persistent, located, nextItem) {
+  function replaceItemRef(located, nextItem) {
+    const owner = located.owner;
     if (located.location === "equipped") {
-      if (nextItem.slot === located.slot) {
-        persistent.equipped[located.slot] = nextItem;
+      if (isSlotCompatible(nextItem.slot, located.slot)) {
+        owner.equipped[located.slot] = nextItem;
         return { relocatedToBag: false };
       }
-      persistent.equipped[located.slot] = null;
-      persistent.bag.unshift(nextItem);
+      owner.equipped[located.slot] = null;
+      owner.bag.unshift(nextItem);
       return { relocatedToBag: true };
     }
-    persistent.bag[located.index] = nextItem;
+    owner.bag[located.index] = nextItem;
     return { relocatedToBag: false };
   }
 
   function canAfford(persistent, costs) {
+    const shared = getShared(persistent);
     for (const [cid, need] of Object.entries(costs || {})) {
-      if ((persistent.currencies[cid] || 0) < need) {
-        return { ok: false, missingCurrency: cid, missingAmount: need - (persistent.currencies[cid] || 0) };
+      if ((shared.currencies[cid] || 0) < need) {
+        return { ok: false, missingCurrency: cid, missingAmount: need - (shared.currencies[cid] || 0) };
       }
     }
     return { ok: true };
   }
 
   function deductCosts(persistent, costs) {
+    const shared = getShared(persistent);
     for (const [cid, need] of Object.entries(costs || {})) {
-      persistent.currencies[cid] = Math.max(0, (persistent.currencies[cid] || 0) - need);
+      shared.currencies[cid] = Math.max(0, (shared.currencies[cid] || 0) - need);
     }
   }
 
@@ -59,8 +73,11 @@ export function createForgeController() {
     const located = findItem(persistent, itemId);
     if (!located) return { ok: false, reason: "找不到目標裝備。" };
     const { item } = located;
+    if (item.identified === false) {
+      return { ok: false, reason: "請先於背包執行「神諭鑑定」後再重鑄。" };
+    }
     if (item.corrupted && !recipe.allowCorrupted) {
-      return { ok: false, reason: "此裝備已被獄火侵蝕或裂變鎖定，無法再重鑄。" };
+      return { ok: false, reason: "此裝備已被神火侵蝕或裂變鎖定，無法再重鑄。" };
     }
     if (!recipe.allowedRarities.includes(item.rarity)) {
       const rarLabel = data.treasure.rarities[item.rarity]?.label || item.rarity;
@@ -94,12 +111,22 @@ export function createForgeController() {
     return busy;
   }
 
+  function preserveMetaOptions(prev) {
+    return {
+      preserveId: prev.id,
+      ethereal: Boolean(prev.ethereal),
+      sockets: prev.sockets || 0,
+      canSocketCube: Boolean(prev.canSocketCube),
+      identified: true,
+    };
+  }
+
   function executeClean(located, recipe, data, rng) {
     const prev = located.item;
     const nextRarity = recipe.promoteRarityMap?.[prev.rarity] || prev.rarity;
     const forged = createItemFromBase(prev.baseId, prev.ilvl, nextRarity, data, {
       rng,
-      preserveId: prev.id,
+      ...preserveMetaOptions(prev),
       minAffixCount: nextRarity === "rare" ? Math.max(recipe.minAffixCount || 2, 3) : recipe.minAffixCount,
       tierFloorBonus: recipe.tierFloorBonus || 0,
     });
@@ -125,7 +152,12 @@ export function createForgeController() {
       const pool = exactMatch.length > 0 ? exactMatch : slotMatch.length > 0 ? slotMatch : activeMythics;
       const chosen = weightedPick(pool, (m) => m.weight || 1, rng);
       if (chosen) {
-        const mythicItem = createMythicItem(chosen.id, prev.ilvl, data, { rng, preserveId: prev.id });
+        const mythicItem = createMythicItem(chosen.id, prev.ilvl, data, {
+          rng,
+          preserveId: prev.id,
+          ethereal: Boolean(prev.ethereal),
+          identified: true,
+        });
         return {
           outcomeId: outcome.id,
           outcomeLabel: outcome.label,
@@ -153,6 +185,7 @@ export function createForgeController() {
         };
       }
       next.corrupted = true;
+      next.identified = true;
       next.powerScore = computeItemPower(next, data);
       return {
         outcomeId: outcome.id,
@@ -169,6 +202,7 @@ export function createForgeController() {
       bricked.affixes = [];
       bricked.corrupted = true;
       bricked.corruption = null;
+      bricked.identified = true;
       bricked.name = `${outcome.brickLabel || "裂變殘骸"}・${base ? base.name : prev.baseName}`;
       bricked.powerScore = computeItemPower(bricked, data);
       return {
@@ -181,7 +215,7 @@ export function createForgeController() {
 
     const forged = createItemFromBase(prev.baseId, prev.ilvl, outcome.targetRarity || "rare", data, {
       rng,
-      preserveId: prev.id,
+      ...preserveMetaOptions(prev),
       minAffixCount: outcome.minAffixCount,
       tierFloorBonus: outcome.tierFloorBonus || 0,
     });
@@ -233,6 +267,7 @@ export function createForgeController() {
 
     const rng = hooks.rng || Math.random;
     const beforeItem = cloneItem(located.item);
+    const shared = getShared(persistent);
     busy = true;
     try {
       if (typeof hooks.beforeApply === "function") {
@@ -243,10 +278,10 @@ export function createForgeController() {
         mode === "hellforge"
           ? executeHellforge(located, recipe, data, rng)
           : executeClean(located, recipe, data, rng);
-      const { relocatedToBag } = replaceItemRef(persistent, located, res.item);
-      persistent.stats.forgeCount = (persistent.stats.forgeCount || 0) + 1;
+      const { relocatedToBag } = replaceItemRef(located, res.item);
+      shared.stats.forgeCount = (shared.stats.forgeCount || 0) + 1;
       if (mode === "hellforge") {
-        persistent.stats.hellforgeCount = (persistent.stats.hellforgeCount || 0) + 1;
+        shared.stats.hellforgeCount = (shared.stats.hellforgeCount || 0) + 1;
       }
       return {
         status: "SUCCESS",

@@ -6,6 +6,9 @@
 export function collectAssetPaths(data) {
   const paths = new Set();
   if (data.vessels?.protagonist?.sprite) paths.add(data.vessels.protagonist.sprite);
+  for (const bl of data.vessels?.bloodlines || []) {
+    if (bl.sprite) paths.add(bl.sprite);
+  }
   for (const s of data.skills?.skills || []) {
     if (s.sprite) paths.add(s.sprite);
   }

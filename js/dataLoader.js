@@ -1,5 +1,5 @@
 /**
- * D2-MPQ 風格資料載入器：統一載入 data/*.json 並建立索引表。
+ * D2-MPQ 風格資料載入器（v2.0）：統一載入 data/*.json 並建立索引表。
  * 所有路徑皆使用相對路徑，確保 GitHub Pages 子路徑可正常運作。
  */
 
@@ -44,21 +44,44 @@ export function buildDataMaps(raw) {
 
   const pantheons = new Map();
   const activePantheons = [];
+  const branchesByPantheon = new Map();
   for (const p of raw.pantheons.pantheons) {
     pantheons.set(p.id, p);
     if (p.enabled) activePantheons.push(p);
+    branchesByPantheon.set(p.id, Array.isArray(p.branches) ? p.branches : []);
+  }
+
+  const bloodlines = new Map();
+  const activeBloodlines = [];
+  for (const bl of raw.vessels.bloodlines || []) {
+    bloodlines.set(bl.id, bl);
+    if (bl.enabled) activeBloodlines.push(bl);
   }
 
   const skills = new Map();
   const activeSkills = [];
+  const treeNodesByPantheon = new Map();
+  for (const p of raw.pantheons.pantheons) {
+    treeNodesByPantheon.set(p.id, []);
+  }
   for (const s of raw.skills.skills) {
     skills.set(s.id, s);
-    if (s.enabled) activeSkills.push(s);
+    if (s.enabled && s.nodeType !== "passive") activeSkills.push(s);
+    if (s.pantheon) {
+      if (!treeNodesByPantheon.has(s.pantheon)) treeNodesByPantheon.set(s.pantheon, []);
+      treeNodesByPantheon.get(s.pantheon).push(s);
+    }
+  }
+  for (const list of treeNodesByPantheon.values()) {
+    list.sort((a, b) => (a.tier || 1) - (b.tier || 1));
   }
 
   const bases = new Map();
+  const basesBySlot = new Map();
   for (const b of raw.bases.bases) {
     bases.set(b.id, b);
+    if (!basesBySlot.has(b.slot)) basesBySlot.set(b.slot, []);
+    basesBySlot.get(b.slot).push(b);
   }
 
   const slots = new Map();
@@ -82,6 +105,24 @@ export function buildDataMaps(raw) {
   for (const r of raw.sets.resonances) {
     resonances.set(r.id, r);
     if (r.enabled) activeResonances.push(r);
+  }
+
+  const equipmentSets = new Map();
+  const setPiecesById = new Map();
+  const activeSetPieces = [];
+  for (const eqSet of raw.sets.equipmentSets || []) {
+    equipmentSets.set(eqSet.id, eqSet);
+    for (const piece of eqSet.pieces || []) {
+      const enriched = {
+        ...piece,
+        setId: eqSet.id,
+        setName: eqSet.name,
+        pantheon: eqSet.pantheon || null,
+        setEnabled: Boolean(eqSet.enabled),
+      };
+      setPiecesById.set(piece.id, enriched);
+      if (eqSet.enabled) activeSetPieces.push(enriched);
+    }
   }
 
   const currencies = new Map();
@@ -115,15 +156,23 @@ export function buildDataMaps(raw) {
     maps: {
       pantheons,
       activePantheons,
+      branchesByPantheon,
+      bloodlines,
+      activeBloodlines,
       skills,
       activeSkills,
+      treeNodesByPantheon,
       bases,
+      basesBySlot,
       slots,
       affixesById,
       mythics,
       activeMythics,
       resonances,
       activeResonances,
+      equipmentSets,
+      setPiecesById,
+      activeSetPieces,
       currencies,
       enemies,
       realms,

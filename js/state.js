@@ -1,10 +1,19 @@
 /**
- * 狀態機與角色數值彙算：
- * TITLE -> PLAYING -> LEVEL_UP -> STAGE_CLEAR / GAME_OVER -> TOWN
- * 主角固定為人類導體（無種族設定），所有數值皆從 JSON 資料表推算。
+ * 狀態機與多角色數值彙算（v2.0 Phase 1）：
+ * - TITLE -> PLAYING -> LEVEL_UP -> STAGE_CLEAR / GAME_OVER -> TOWN
+ * - 多角色分身（8 大文明血脈骨架，首期開放極北霜裔 / 玄洲道裔）＋ 共享倉庫與通貨
+ * - 城鎮永久 3 分支 × 3 層神格樹（模式 1：升級給點＋協同加成＋金幣洗點）
+ * - 10 格紙娃娃、裝備套裝（綠裝）2 件加成、全神系技能加成（可突破基礎上限 8）
  */
 
-import { createItemFromBase, createMythicItem, randomInt } from "./loot.js";
+import {
+  createItemFromBase,
+  createMythicItem,
+  createSetItem,
+  generateUid,
+  isSlotCompatible,
+  randomInt,
+} from "./loot.js";
 
 export const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
@@ -24,44 +33,94 @@ export const ALLOWED_TRANSITIONS = Object.freeze({
   [GAME_STATES.TOWN]: [GAME_STATES.PLAYING, GAME_STATES.TITLE],
 });
 
-export function createInitialPersistentState(data) {
-  const firstStageId = data.maps.stageOrder[0]?.id || null;
+export function createEmptyEquipped(data) {
   const equipped = {};
   for (const slot of data.vessels.equipmentSlots) {
     equipped[slot.id] = null;
   }
+  return equipped;
+}
 
+export function findCompatibleEquipSlot(equipped, itemSlot, data) {
+  if (!equipped || !itemSlot) return null;
+  const matching = data.vessels.equipmentSlots.filter((s) => isSlotCompatible(itemSlot, s.id));
+  if (matching.length === 0) return null;
+  const empty = matching.find((s) => !equipped[s.id]);
+  return empty ? empty.id : matching[0].id;
+}
+
+export function createCharacter(bloodlineId, customName, data) {
+  const bl = data.maps.bloodlines.get(bloodlineId);
+  if (!bl || !bl.enabled) {
+    throw new Error(`此血脈目前尚未開放：${bloodlineId}`);
+  }
+  const pantheon = data.maps.pantheons.get(bl.pantheonId);
+  if (!pantheon || !pantheon.enabled) {
+    throw new Error(`此神系目前尚未開放：${bl.pantheonId}`);
+  }
+
+  const firstStageId = data.maps.stageOrder[0]?.id || null;
+  const equipped = createEmptyEquipped(data);
+  const bag = [];
+
+  for (const spec of bl.starterItems || data.vessels.starterItems || []) {
+    const item =
+      spec.type === "mythic"
+        ? createMythicItem(spec.mythicId, spec.ilvl || 1, data, { identified: true, ethereal: false })
+        : spec.type === "set"
+        ? createSetItem(spec.pieceId, spec.ilvl || 1, data, { identified: true, ethereal: false })
+        : createItemFromBase(spec.baseId, spec.ilvl || 1, spec.rarity || "normal", data, {
+            identified: true,
+            ethereal: false,
+            sockets: 0,
+          });
+    if (spec.equip) {
+      const targetSlot = findCompatibleEquipSlot(equipped, item.slot, data);
+      if (targetSlot && !equipped[targetSlot]) {
+        equipped[targetSlot] = item;
+        continue;
+      }
+    }
+    bag.push(item);
+  }
+
+  const starterSkillId = pantheon.starterSkillId;
+  const treeRanks = {};
+  if (starterSkillId && data.maps.skills.has(starterSkillId)) {
+    treeRanks[starterSkillId] = 1;
+  }
+
+  const safeName = String(customName || "").trim().slice(0, 14) || `${bl.name}・行者`;
+
+  return {
+    id: generateUid("chr"),
+    name: safeName,
+    bloodlineId: bl.id,
+    pantheonId: pantheon.id,
+    level: 1,
+    xp: 0,
+    unspentPoints: Object.keys(treeRanks).length > 0 ? 0 : 1,
+    treeRanks,
+    selectedStageId: firstStageId,
+    unlockedStageIds: firstStageId ? [firstStageId] : [],
+    clearedStageIds: [],
+    equipped,
+    bag,
+    createdAt: Date.now(),
+  };
+}
+
+export function createInitialSharedState(data) {
   const currencies = {};
   for (const c of data.forgeRules.currencies) {
     currencies[c.id] = Number(c.starter) || 0;
   }
-
-  const bag = [];
-  for (const spec of data.vessels.starterItems || []) {
-    const item =
-      spec.type === "mythic"
-        ? createMythicItem(spec.mythicId, spec.ilvl || 1, data)
-        : createItemFromBase(spec.baseId, spec.ilvl || 1, spec.rarity || "normal", data);
-    if (spec.equip && !equipped[item.slot]) {
-      equipped[item.slot] = item;
-    } else {
-      bag.push(item);
-    }
-  }
-
   return {
-    version: 1,
-    protagonistId: data.vessels.protagonist.id,
-    selectedStageId: firstStageId,
-    unlockedStageIds: firstStageId ? [firstStageId] : [],
-    clearedStageIds: [],
     currencies,
-    equipped,
-    bag,
+    stash: [],
+    altarRanks: {},
     filter: JSON.parse(JSON.stringify(data.treasure.defaultFilter)),
     bot: JSON.parse(JSON.stringify(data.vessels.botDefaults)),
-    loadoutSkills: [...(data.vessels.protagonist.startingSkillIds || [])],
-    altarRanks: {},
     audio: {
       muted: Boolean(data.vessels.audioDefaults?.muted),
       volume: Number(data.vessels.audioDefaults?.volume ?? 0.45),
@@ -72,17 +131,213 @@ export function createInitialPersistentState(data) {
       totalKills: 0,
       itemsKept: 0,
       itemsSalvaged: 0,
+      itemsIdentified: 0,
+      setsFound: 0,
       mythicsFound: 0,
       forgeCount: 0,
       hellforgeCount: 0,
     },
+  };
+}
+
+export function createInitialPersistentState(data) {
+  const defaultBloodline = data.maps.activeBloodlines[0]?.id || "frostborn";
+  const firstChar = createCharacter(defaultBloodline, `${data.maps.bloodlines.get(defaultBloodline)?.name || "霜裔"}・初號`, data);
+  return {
+    version: 2,
+    activeCharacterId: firstChar.id,
+    characters: [firstChar],
+    shared: createInitialSharedState(data),
     updatedAt: Date.now(),
   };
+}
+
+export function getActiveCharacter(persistent) {
+  if (!persistent || !Array.isArray(persistent.characters) || persistent.characters.length === 0) {
+    return null;
+  }
+  return persistent.characters.find((c) => c.id === persistent.activeCharacterId) || persistent.characters[0];
+}
+
+export function addCharacter(persistent, bloodlineId, customName, data) {
+  const maxSlots = data.vessels.characterProgression?.maxCharacterSlots ?? 8;
+  if (persistent.characters.length >= maxSlots) {
+    return { ok: false, message: `角色欄位已滿（上限 ${maxSlots} 名）。` };
+  }
+  const bl = data.maps.bloodlines.get(bloodlineId);
+  if (!bl || !bl.enabled) {
+    return { ok: false, message: "此血脈神系將於後續版本開放。" };
+  }
+  const char = createCharacter(bloodlineId, customName, data);
+  persistent.characters.push(char);
+  persistent.activeCharacterId = char.id;
+  return { ok: true, character: char, message: `已建立「${char.name}」（${bl.name}）！` };
+}
+
+export function switchCharacter(persistent, charId) {
+  const found = persistent.characters.find((c) => c.id === charId);
+  if (!found) return { ok: false, message: "找不到指定角色。" };
+  persistent.activeCharacterId = found.id;
+  return { ok: true, character: found, message: `已切換至「${found.name}」。` };
+}
+
+export function deleteCharacter(persistent, charId) {
+  if (persistent.characters.length <= 1) {
+    return { ok: false, message: "至少需保留 1 名角色。" };
+  }
+  const idx = persistent.characters.findIndex((c) => c.id === charId);
+  if (idx === -1) return { ok: false, message: "找不到指定角色。" };
+  const [removed] = persistent.characters.splice(idx, 1);
+  if (persistent.activeCharacterId === removed.id) {
+    persistent.activeCharacterId = persistent.characters[0].id;
+  }
+  return { ok: true, removed, message: `已刪除角色「${removed.name}」。` };
+}
+
+export function moveItemBagToStash(persistent, itemId, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { ok: false, message: "找不到目前角色。" };
+  const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 60;
+  if (persistent.shared.stash.length >= stashCap) {
+    return { ok: false, message: `共享倉庫已滿（上限 ${stashCap}）。` };
+  }
+  const idx = char.bag.findIndex((it) => it && it.id === itemId);
+  if (idx === -1) return { ok: false, message: "背包中找不到該裝備。" };
+  const [item] = char.bag.splice(idx, 1);
+  persistent.shared.stash.unshift(item);
+  return { ok: true, item, message: `已將「${item.name}」存入共享倉庫。` };
+}
+
+export function moveItemStashToBag(persistent, itemId, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { ok: false, message: "找不到目前角色。" };
+  const bagCap = data.vessels.characterProgression?.characterBagCapacity ?? data.vessels.progression.bagCapacity;
+  if (char.bag.length >= bagCap) {
+    return { ok: false, message: `角色背包已滿（上限 ${bagCap}）。` };
+  }
+  const idx = persistent.shared.stash.findIndex((it) => it && it.id === itemId);
+  if (idx === -1) return { ok: false, message: "共享倉庫中找不到該裝備。" };
+  const [item] = persistent.shared.stash.splice(idx, 1);
+  char.bag.unshift(item);
+  return { ok: true, item, message: `已將「${item.name}」取出至角色背包。` };
 }
 
 export function getXpToNextLevel(level, data) {
   const p = data.vessels.progression;
   return Math.round(p.baseXpToLevel * Math.pow(p.xpGrowthFactor, Math.max(0, level - 1)) + p.xpFlatIncrement * (level - 1));
+}
+
+export function getCharXpToNext(level, data) {
+  const cp = data.vessels.characterProgression || { charBaseXp: 80, charXpGrowth: 1.18, charXpFlat: 45 };
+  return Math.round(cp.charBaseXp * Math.pow(cp.charXpGrowth, Math.max(0, level - 1)) + cp.charXpFlat * (level - 1));
+}
+
+export function grantCharacterXp(char, amount, data) {
+  if (!char) return { leveledUp: false, levelsGained: 0, newLevel: 1 };
+  const maxLvl = data.vessels.characterProgression?.maxCharacterLevel ?? 99;
+  const gain = Math.max(0, Math.round(Number(amount) || 0));
+  if (gain <= 0 || char.level >= maxLvl) {
+    return { leveledUp: false, levelsGained: 0, newLevel: char.level };
+  }
+  char.xp = (char.xp || 0) + gain;
+  let levelsGained = 0;
+  let needed = getCharXpToNext(char.level, data);
+  while (char.level < maxLvl && char.xp >= needed) {
+    char.xp -= needed;
+    char.level += 1;
+    char.unspentPoints = (char.unspentPoints || 0) + 1;
+    levelsGained += 1;
+    needed = getCharXpToNext(char.level, data);
+  }
+  if (char.level >= maxLvl) char.xp = 0;
+  return { leveledUp: levelsGained > 0, levelsGained, newLevel: char.level };
+}
+
+export function getDivinityRespecCost(char, data) {
+  if (!char) return 0;
+  const perLvl = data.vessels.characterProgression?.respecCostPerLevel ?? 150;
+  return Math.max(perLvl, (char.level || 1) * perLvl);
+}
+
+export function getInvestedPointsTotal(char) {
+  if (!char || !char.treeRanks) return 0;
+  let total = 0;
+  for (const val of Object.values(char.treeRanks)) {
+    total += Math.max(0, Math.round(Number(val) || 0));
+  }
+  return total;
+}
+
+export function canInvestDivinityNode(char, nodeId, data) {
+  if (!char) return { ok: false, reason: "找不到目前角色。" };
+  const node = data.maps.skills.get(nodeId);
+  if (!node || !node.enabled) return { ok: false, reason: "神格節點不存在或尚未開放。" };
+  if (node.pantheon !== char.pantheonId) {
+    return { ok: false, reason: "只能配置角色所屬神系的神格節點。" };
+  }
+  const curRank = Math.max(0, Math.round(Number(char.treeRanks?.[nodeId]) || 0));
+  const maxRank = node.maxBaseRank ?? data.vessels.characterProgression?.maxNodeBaseRank ?? 8;
+  if (curRank >= maxRank) return { ok: false, reason: `已達基礎上限 Lv.${maxRank}（可透過裝備 +技能等級突破）。` };
+  if ((char.unspentPoints || 0) < 1) return { ok: false, reason: "可用神格點數不足。" };
+  if ((char.level || 1) < (node.reqCharLevel || 1)) {
+    return { ok: false, reason: `需要角色等級 Lv.${node.reqCharLevel}。` };
+  }
+  if (node.reqNodeId) {
+    const reqRank = Math.max(0, Math.round(Number(char.treeRanks?.[node.reqNodeId]) || 0));
+    const needRank = node.reqNodeRank || 1;
+    if (reqRank < needRank) {
+      const reqName = data.maps.skills.get(node.reqNodeId)?.name || node.reqNodeId;
+      return { ok: false, reason: `需先點出「${reqName}」Lv.${needRank}。` };
+    }
+  }
+  return { ok: true, node, curRank, nextRank: curRank + 1 };
+}
+
+export function investDivinityNode(persistent, nodeId, data) {
+  const char = getActiveCharacter(persistent);
+  const check = canInvestDivinityNode(char, nodeId, data);
+  if (!check.ok) return { ok: false, message: check.reason };
+  if (!char.treeRanks) char.treeRanks = {};
+  char.treeRanks[nodeId] = check.nextRank;
+  char.unspentPoints = Math.max(0, (char.unspentPoints || 0) - 1);
+  return {
+    ok: true,
+    node: check.node,
+    rank: check.nextRank,
+    message: `已點高「${check.node.name}」至 Lv.${check.nextRank}！`,
+  };
+}
+
+export function respecDivinityTree(persistent, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { ok: false, message: "找不到目前角色。" };
+  const invested = getInvestedPointsTotal(char);
+  if (invested <= 0) return { ok: false, message: "目前尚未投入任何神格點數。" };
+  const cost = getDivinityRespecCost(char, data);
+  const gold = persistent.shared.currencies.gold || 0;
+  if (gold < cost) {
+    return { ok: false, message: `洗點金幣不足（需要 ${cost}，目前 ${gold}）。` };
+  }
+  persistent.shared.currencies.gold = gold - cost;
+  char.treeRanks = {};
+  char.unspentPoints = Math.max(1, char.level || 1);
+  return {
+    ok: true,
+    cost,
+    refundedPoints: char.unspentPoints,
+    message: `已花費金幣 ${cost} 重置神格樹，返還 ${char.unspentPoints} 點！`,
+  };
+}
+
+export function getInvestedActiveSkillIds(char, data) {
+  if (!char) return [];
+  const ids = [];
+  for (const node of data.maps.treeNodesByPantheon.get(char.pantheonId) || []) {
+    if (node.nodeType !== "passive" && node.enabled && (char.treeRanks?.[node.id] || 0) >= 1) {
+      ids.push(node.id);
+    }
+  }
+  return ids;
 }
 
 export function computePantheonStacks(equippedItems, activeSkills, data) {
@@ -97,7 +352,7 @@ export function computePantheonStacks(equippedItems, activeSkills, data) {
     }
   }
   for (const item of Object.values(equippedItems || {})) {
-    if (item && item.rarity === "mythic" && item.pantheon) {
+    if (item && item.identified !== false && item.rarity === "mythic" && item.pantheon) {
       stacks[item.pantheon] = (stacks[item.pantheon] || 0) + 1;
     }
   }
@@ -105,19 +360,24 @@ export function computePantheonStacks(equippedItems, activeSkills, data) {
 }
 
 export function computeHeroStats(persistent, run, data) {
+  const char = getActiveCharacter(persistent);
+  const shared = persistent.shared;
   const vessel = data.vessels.protagonist;
+  const bloodline = char ? data.maps.bloodlines.get(char.bloodlineId) : null;
   const base = vessel.baseStats;
   const perLvl = vessel.perLevelStats || {};
   const rules = data.vessels.combatRules;
-  const level = run ? run.level : 1;
+  const charLevel = char?.level || 1;
+  const runBonusLevel = run ? Math.max(0, run.level - 1) : 0;
+  const totalScaleLevel = charLevel + runBonusLevel;
 
   const stats = {
-    maxHp: base.maxHp + (perLvl.maxHp || 0) * (level - 1),
+    maxHp: base.maxHp + (perLvl.maxHp || 0) * (totalScaleLevel - 1),
     hpRegen: base.hpRegen,
     moveSpeed: base.moveSpeed,
-    armor: base.armor + (perLvl.armor || 0) * (level - 1),
+    armor: base.armor + (perLvl.armor || 0) * (totalScaleLevel - 1),
     pickupRadius: base.pickupRadius,
-    damagePct: base.damagePct + (perLvl.damagePct || 0) * (level - 1),
+    damagePct: base.damagePct + (perLvl.damagePct || 0) * (totalScaleLevel - 1),
     critChance: base.critChance,
     critDamage: base.critDamage,
     cooldownReduction: base.cooldownReduction,
@@ -125,13 +385,18 @@ export function computeHeroStats(persistent, run, data) {
     magicFind: base.magicFind,
     attackSpeedPct: base.attackSpeedPct,
     goldGainPct: base.goldGainPct || 0,
+    lifeLeechPct: base.lifeLeechPct || 0,
+    lifeOnKill: base.lifeOnKill || 0,
+    allSkillLevel: 0,
     extraOrbitCount: 0,
     orbitSpeedBonus: 0,
     burstEchoChance: 0,
     pantheonDamageBonus: {},
+    branchDamageBonus: {},
     skillLevelsByPantheon: {},
     pantheonStacks: {},
     activeResonances: [],
+    activeEquipmentSets: [],
   };
 
   for (const p of data.pantheons.pantheons) {
@@ -141,7 +406,9 @@ export function computeHeroStats(persistent, run, data) {
 
   const addStat = (statKey, value) => {
     const val = Number(value) || 0;
-    if (statKey.endsWith("SkillLevel")) {
+    if (statKey === "allSkillLevel") {
+      stats.allSkillLevel += Math.round(val);
+    } else if (statKey.endsWith("SkillLevel")) {
       const pId = statKey.replace("SkillLevel", "");
       stats.skillLevelsByPantheon[pId] = (stats.skillLevelsByPantheon[pId] || 0) + Math.round(val);
     } else if (statKey in stats) {
@@ -149,17 +416,29 @@ export function computeHeroStats(persistent, run, data) {
     }
   };
 
-  // 神格祭壇永久強化
+  // 血脈天生補正
+  if (bloodline?.baseStatBonus) {
+    for (const [k, v] of Object.entries(bloodline.baseStatBonus)) addStat(k, v);
+  }
+
+  // 帳號共享神格祭壇永久強化
   for (const up of data.vessels.altarUpgrades || []) {
-    const rank = Math.min(up.maxRank, Math.max(0, Math.round(Number(persistent.altarRanks?.[up.id]) || 0)));
+    const rank = Math.min(up.maxRank, Math.max(0, Math.round(Number(shared?.altarRanks?.[up.id]) || 0)));
     if (rank > 0) addStat(up.stat, up.perRank * rank);
   }
 
-  for (const item of Object.values(persistent.equipped || {})) {
-    if (!item) continue;
+  // 10 格紙娃娃裝備彙算（跳過未鑑定）
+  const setCounts = new Map();
+  const equipped = char?.equipped || {};
+  for (const item of Object.values(equipped)) {
+    if (!item || item.identified === false) continue;
     if (item.implicit) addStat(item.implicit.stat, item.implicit.value);
     for (const af of item.affixes || []) addStat(af.stat, af.value);
     if (item.corruption) addStat(item.corruption.stat, item.corruption.value);
+    if (item.setId && item.setPieceId) {
+      if (!setCounts.has(item.setId)) setCounts.set(item.setId, new Set());
+      setCounts.get(item.setId).add(item.setPieceId);
+    }
     if (item.uniqueEffect) {
       if (item.uniqueEffect.burstEchoChance) stats.burstEchoChance += item.uniqueEffect.burstEchoChance;
       if (item.uniqueEffect.extraOrbitCount) stats.extraOrbitCount += item.uniqueEffect.extraOrbitCount;
@@ -172,21 +451,61 @@ export function computeHeroStats(persistent, run, data) {
     }
   }
 
-  // 局內神龕臨時增益
+  // 綠裝套裝件數加成
+  for (const [setId, pieceSet] of setCounts.entries()) {
+    const setDef = data.maps.equipmentSets.get(setId);
+    if (!setDef) continue;
+    const count = pieceSet.size;
+    const unlockedTiers = [];
+    for (const tier of setDef.tierBonuses || []) {
+      if (count >= tier.pieces) {
+        unlockedTiers.push(tier);
+        for (const [k, v] of Object.entries(tier.bonuses || {})) {
+          if (k === "pantheonDamageBonus") {
+            for (const [pId, bonus] of Object.entries(v)) {
+              stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
+            }
+          } else {
+            addStat(k, v);
+          }
+        }
+      }
+    }
+    stats.activeEquipmentSets.push({
+      id: setDef.id,
+      name: setDef.name,
+      color: setDef.color,
+      count,
+      totalPieces: setDef.pieces.length,
+      tierBonuses: setDef.tierBonuses,
+      unlockedTiers,
+    });
+  }
+
+  // 局內神龕增益 & 同系臨時祝福
   if (run?.shrineBuffs) {
     for (const buff of run.shrineBuffs) {
       if (buff.remaining > 0 && buff.bonuses) {
-        for (const [key, val] of Object.entries(buff.bonuses)) {
-          addStat(key, val);
+        for (const [key, val] of Object.entries(buff.bonuses)) addStat(key, val);
+      }
+    }
+  }
+  if (run?.tempBonuses) {
+    for (const [key, val] of Object.entries(run.tempBonuses)) {
+      if (key === "pantheonDamageBonus" && val && typeof val === "object") {
+        for (const [pId, bonus] of Object.entries(val)) {
+          stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
         }
+      } else {
+        addStat(key, val);
       }
     }
   }
 
   const skillList = run
     ? run.skills
-    : (persistent.loadoutSkills || vessel.startingSkillIds).map((id) => ({ id, level: 1 }));
-  const stacks = computePantheonStacks(persistent.equipped, skillList, data);
+    : getInvestedActiveSkillIds(char, data).map((id) => ({ id, level: char?.treeRanks?.[id] || 1 }));
+  const stacks = computePantheonStacks(equipped, skillList, data);
   stats.pantheonStacks = stacks;
 
   for (const res of data.maps.activeResonances) {
@@ -195,8 +514,7 @@ export function computeHeroStats(persistent, run, data) {
     for (const tier of res.tiers || []) {
       if (stackCount >= tier.stacks) {
         unlockedTiers.push(tier);
-        const bonuses = tier.bonuses || {};
-        for (const [key, val] of Object.entries(bonuses)) {
+        for (const [key, val] of Object.entries(tier.bonuses || {})) {
           if (key === "pantheonDamageBonus") {
             for (const [pId, bonus] of Object.entries(val)) {
               stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
@@ -219,6 +537,37 @@ export function computeHeroStats(persistent, run, data) {
     });
   }
 
+  // 把 allSkillLevel 套進每個神系
+  if (stats.allSkillLevel !== 0) {
+    for (const p of data.pantheons.pantheons) {
+      stats.skillLevelsByPantheon[p.id] = (stats.skillLevelsByPantheon[p.id] || 0) + stats.allSkillLevel;
+    }
+  }
+
+  // 城鎮神格樹 T3 被動節點（受裝備 +神系技能突破基礎上限！）
+  if (char?.treeRanks) {
+    const nodes = data.maps.treeNodesByPantheon.get(char.pantheonId) || [];
+    for (const node of nodes) {
+      if (node.nodeType !== "passive") continue;
+      const baseRank = Math.max(0, Math.round(Number(char.treeRanks[node.id]) || 0));
+      if (baseRank <= 0) continue;
+      const effectiveRank = baseRank + Math.max(0, stats.skillLevelsByPantheon[node.pantheon] || 0);
+      for (const [key, val] of Object.entries(node.passiveBonuses || {})) {
+        if (key === "pantheonDamageBonus") {
+          for (const [pId, bonus] of Object.entries(val)) {
+            stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus * effectiveRank;
+          }
+        } else {
+          addStat(key, val * effectiveRank);
+        }
+      }
+      if (node.boostBranchId && node.branchDmgPctPerRank) {
+        stats.branchDamageBonus[node.boostBranchId] =
+          (stats.branchDamageBonus[node.boostBranchId] || 0) + node.branchDmgPctPerRank * effectiveRank;
+      }
+    }
+  }
+
   // 寒冰減速異常狀態
   if (run?.player?.slowTimer > 0 && run.player.slowPct > 0) {
     stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct);
@@ -230,17 +579,31 @@ export function computeHeroStats(persistent, run, data) {
   stats.cooldownReduction = Math.min(rules.maxCooldownReduction, Math.max(0, stats.cooldownReduction));
   stats.critChance = Math.min(rules.maxCritChance, Math.max(0, stats.critChance));
   stats.burstEchoChance = Math.min(1, Math.max(0, stats.burstEchoChance));
+  stats.lifeLeechPct = Math.min(0.25, Math.max(0, stats.lifeLeechPct));
   return stats;
 }
 
-export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data) {
+export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, treeRanks = null) {
   const rules = data.vessels.combatRules;
   const pantheonBonusLvl = heroStats.skillLevelsByPantheon[skillDef.pantheon] || 0;
-  const level = Math.max(1, rawLevel + pantheonBonusLvl);
+  const level = Math.max(1, Math.round(rawLevel) + pantheonBonusLvl);
   const delta = level - 1;
-  const b = skillDef.base;
+  const b = skillDef.base || {};
   const p = skillDef.perLevel || {};
-  const dmgMult = 1 + heroStats.damagePct + (heroStats.pantheonDamageBonus[skillDef.pantheon] || 0);
+
+  let synergyBonus = 0;
+  if (treeRanks && skillDef.synergyFrom?.nodeId) {
+    const srcRank = Math.max(0, Math.round(Number(treeRanks[skillDef.synergyFrom.nodeId]) || 0));
+    synergyBonus = srcRank * (skillDef.synergyFrom.dmgPctPerRank || 0);
+  }
+  const branchBonus = heroStats.branchDamageBonus?.[skillDef.branchId] || 0;
+  const dmgMult =
+    1 +
+    heroStats.damagePct +
+    (heroStats.pantheonDamageBonus[skillDef.pantheon] || 0) +
+    synergyBonus +
+    branchBonus;
+
   const areaMult = 1 + heroStats.areaPct;
   const cdrMult = 1 - heroStats.cooldownReduction;
   const aspdMult = 1 + Math.max(0, heroStats.attackSpeedPct);
@@ -253,13 +616,17 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data) {
     const angularSpeed = (b.angularSpeed + (p.angularSpeed || 0) * delta) * (1 + heroStats.orbitSpeedBonus);
     return {
       effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
       damage: (b.damage + (p.damage || 0) * delta) * dmgMult,
       count,
       orbitRadius: baseLayerRadius * (b.radiusScale || 1) * areaMult,
       angularSpeed,
       hitRadius: (b.hitRadius + (p.hitRadius || 0) * delta) * (1 + heroStats.areaPct * 0.4),
-      knockback: b.knockback + (p.knockback || 0) * delta,
+      knockback: (b.knockback || 0) + (p.knockback || 0) * delta,
       hitCooldown: Math.max(rules.minSkillCooldown, b.hitCooldown / aspdMult),
+      burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
+      burnDuration: b.burnDuration || 0,
       critChance,
     };
   }
@@ -270,6 +637,8 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data) {
     const countVal = (b[countKey] || 0) + (p[countKey] || 0) * delta;
     return {
       effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
       damage: (b.damage + (p.damage || 0) * delta) * dmgMult,
       cooldown: baseCd,
       radius: (b.radius + (p.radius || 0) * delta) * areaMult,
@@ -278,7 +647,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data) {
       petals: b.petals !== undefined ? countVal : 0,
       burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
       burnDuration: b.burnDuration || 0,
-      knockback: b.knockback || 0,
+      knockback: (b.knockback || 0) + (p.knockback || 0) * delta,
       critChance,
     };
   }
@@ -286,6 +655,8 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data) {
   if (skillDef.pattern === "channel") {
     return {
       effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
       damagePerTick: (b.damagePerTick + (p.damagePerTick || 0) * delta) * dmgMult,
       tickInterval: Math.max(0.08, b.tickInterval / aspdMult),
       range: (b.range + (p.range || 0) * delta) * areaMult,
@@ -297,42 +668,52 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data) {
     };
   }
 
-  return { effectiveLevel: level, critChance };
+  return { effectiveLevel: level, synergyBonus, branchBonus, critChance };
 }
 
 export function createRunState(persistent, stageId, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) throw new Error("沒有可用角色。");
   const stage = data.maps.stages.get(stageId) || data.maps.stageOrder[0];
   if (!stage) throw new Error("沒有任何可用關卡。");
 
   const arenaW = data.vessels.combatRules.arenaWidth;
   const arenaH = data.vessels.combatRules.arenaHeight;
-  const startSkillIds = (persistent.loadoutSkills && persistent.loadoutSkills.length > 0
-    ? persistent.loadoutSkills
-    : data.vessels.protagonist.startingSkillIds
-  ).filter((id) => data.maps.skills.get(id)?.enabled);
+  const startSkillIds = getInvestedActiveSkillIds(char, data).slice(0, data.vessels.protagonist.maxSkillSlots);
 
-  const uniqueStartIds = [...new Set(startSkillIds)].slice(0, data.vessels.protagonist.maxSkillSlots);
-  const skills = uniqueStartIds.map((id) => ({
-    id,
-    level: 1,
-    angle: 0,
-    cooldownTimer: 0.4,
-    channelActive: false,
-    channelTimer: 0,
-    channelTickTimer: 0,
-    channelTargetAngle: 0,
-    hitTimestamps: new Map(),
-    trails: [],
-  }));
+  const skills = startSkillIds.map((id) => {
+    const treeRank = Math.max(1, Math.round(Number(char.treeRanks?.[id]) || 1));
+    return {
+      id,
+      treeRank,
+      runBonusLevel: 0,
+      level: treeRank,
+      angle: 0,
+      cooldownTimer: 0.4,
+      channelActive: false,
+      channelTimer: 0,
+      channelTickTimer: 0,
+      channelTargetAngle: 0,
+      hitTimestamps: new Map(),
+      trails: [],
+    };
+  });
 
   const eventsCfg = data.realms.worldEvents || {};
   const run = {
+    characterId: char.id,
+    pantheonId: char.pantheonId,
+    bloodlineId: char.bloodlineId,
     stageId: stage.id,
     stage,
     elapsed: 0,
     level: 1,
     xp: 0,
     xpToNext: getXpToNextLevel(1, data),
+    charXpEarned: 0,
+    charLevelsGained: 0,
+    unidentifiedFound: 0,
+    tempBonuses: {},
     player: {
       x: arenaW / 2,
       y: arenaH / 2,
@@ -382,6 +763,7 @@ export function createRunState(persistent, stageId, data) {
     goldEarned: 0,
     itemsKept: 0,
     itemsSalvaged: 0,
+    setsFound: 0,
     mythicsFound: 0,
     currenciesEarned: {},
     recentLoot: [],
@@ -393,18 +775,26 @@ export function createRunState(persistent, stageId, data) {
   return run;
 }
 
-export function buildLevelUpChoices(run, data, rng = Math.random) {
-  const maxSkillLevel = data.vessels.progression.maxSkillLevel;
+export function buildLevelUpChoices(run, data, rng = Math.random, persistent = null) {
+  const maxInRunBonus = data.vessels.characterProgression?.maxInRunBonusLevel ?? 6;
   const maxSlots = data.vessels.protagonist.maxSkillSlots;
   const choiceCount = data.vessels.progression.levelUpChoiceCount;
+  const pantheonId = run.pantheonId;
+  const pDef = data.maps.pantheons.get(pantheonId);
+  const char = persistent ? getActiveCharacter(persistent) : null;
+  const treeRanks = char?.treeRanks || {};
 
   const ownedMap = new Map(run.skills.map((s) => [s.id, s]));
+  const pantheonActiveNodes = (data.maps.treeNodesByPantheon.get(pantheonId) || []).filter(
+    (n) => n.enabled && n.nodeType !== "passive"
+  );
+  const unlockedActiveCount = pantheonActiveNodes.filter((n) => (treeRanks[n.id] || 0) >= 1).length;
   const candidates = [];
 
-  for (const sDef of data.maps.activeSkills) {
+  for (const sDef of pantheonActiveNodes) {
     const owned = ownedMap.get(sDef.id);
     if (owned) {
-      if (owned.level < maxSkillLevel) {
+      if ((owned.runBonusLevel || 0) < maxInRunBonus) {
         candidates.push({
           type: "upgrade",
           skillId: sDef.id,
@@ -416,23 +806,30 @@ export function buildLevelUpChoices(run, data, rng = Math.random) {
           nextLevel: owned.level + 1,
           icon: sDef.icon,
           color: sDef.color,
-          description: sDef.description,
+          description: `本局神力疊層 +1（${sDef.description}）`,
         });
       }
     } else if (run.skills.length < maxSlots) {
-      candidates.push({
-        type: "new",
-        skillId: sDef.id,
-        name: sDef.name,
-        pantheon: sDef.pantheon,
-        pattern: sDef.pattern,
-        orbitLayer: sDef.orbitLayer,
-        currentLevel: 0,
-        nextLevel: 1,
-        icon: sDef.icon,
-        color: sDef.color,
-        description: sDef.description,
-      });
+      const isTreeUnlocked = (treeRanks[sDef.id] || 0) >= 1;
+      const allowTier1Fallback = unlockedActiveCount < 3 && sDef.tier === 1;
+      if (isTreeUnlocked || allowTier1Fallback || !persistent) {
+        const baseRank = Math.max(1, treeRanks[sDef.id] || 1);
+        candidates.push({
+          type: "new",
+          skillId: sDef.id,
+          name: sDef.name,
+          pantheon: sDef.pantheon,
+          pattern: sDef.pattern,
+          orbitLayer: sDef.orbitLayer,
+          currentLevel: 0,
+          nextLevel: baseRank,
+          icon: sDef.icon,
+          color: sDef.color,
+          description: isTreeUnlocked
+            ? sDef.description
+            : `【同系顯聖】臨時召喚入陣：${sDef.description}`,
+        });
+      }
     }
   }
 
@@ -443,19 +840,48 @@ export function buildLevelUpChoices(run, data, rng = Math.random) {
     picked.push(pool.splice(idx, 1)[0]);
   }
 
-  if (picked.length === 0) {
-    picked.push({
+  const blessPool = [
+    {
+      type: "boon_pantheon_dmg",
+      skillId: null,
+      name: `${pDef?.shortName || "神系"}威壓`,
+      pantheon: pantheonId,
+      pattern: "heal",
+      currentLevel: 0,
+      nextLevel: 0,
+      icon: pDef?.icon || "✦",
+      color: pDef?.color || "#38bdf8",
+      description: `本局 ${pDef?.name || "同神系"} 技能傷害 +12%。`,
+    },
+    {
+      type: "boon_haste",
+      skillId: null,
+      name: "神流疾馳",
+      pantheon: pantheonId,
+      pattern: "heal",
+      currentLevel: 0,
+      nextLevel: 0,
+      icon: "⌛",
+      color: "#fbbf24",
+      description: "本局冷卻縮減 +6%、攻擊/引導速度 +8%。",
+    },
+    {
       type: "boon_heal",
       skillId: null,
       name: "導體回氣",
-      pantheon: null,
+      pantheon: pantheonId,
       pattern: "heal",
       currentLevel: 0,
       nextLevel: 0,
       icon: "✚",
       color: "#22c55e",
       description: "回復 50% 最大生命並補充 1 瓶藥水。",
-    });
+    },
+  ];
+
+  for (const boon of blessPool) {
+    if (picked.length >= choiceCount) break;
+    if (!picked.some((c) => c.type === boon.type)) picked.push(boon);
   }
 
   return picked;
@@ -469,14 +895,35 @@ export function applyLevelUpChoice(persistent, run, choice, data) {
     run.potion.charges = Math.min(run.potion.maxCharges, run.potion.charges + 1);
     return true;
   }
+  if (choice.type === "boon_pantheon_dmg") {
+    if (!run.tempBonuses) run.tempBonuses = {};
+    if (!run.tempBonuses.pantheonDamageBonus) run.tempBonuses.pantheonDamageBonus = {};
+    const pId = choice.pantheon || run.pantheonId;
+    run.tempBonuses.pantheonDamageBonus[pId] = (run.tempBonuses.pantheonDamageBonus[pId] || 0) + 0.12;
+    run.heroStats = computeHeroStats(persistent, run, data);
+    return true;
+  }
+  if (choice.type === "boon_haste") {
+    if (!run.tempBonuses) run.tempBonuses = {};
+    run.tempBonuses.cooldownReduction = (run.tempBonuses.cooldownReduction || 0) + 0.06;
+    run.tempBonuses.attackSpeedPct = (run.tempBonuses.attackSpeedPct || 0) + 0.08;
+    run.heroStats = computeHeroStats(persistent, run, data);
+    return true;
+  }
 
+  const maxInRunBonus = data.vessels.characterProgression?.maxInRunBonusLevel ?? 6;
+  const char = getActiveCharacter(persistent);
   const existing = run.skills.find((s) => s.id === choice.skillId);
   if (existing) {
-    existing.level = Math.min(data.vessels.progression.maxSkillLevel, existing.level + 1);
+    existing.runBonusLevel = Math.min(maxInRunBonus, (existing.runBonusLevel || 0) + 1);
+    existing.level = (existing.treeRank || 1) + existing.runBonusLevel;
   } else if (run.skills.length < data.vessels.protagonist.maxSkillSlots) {
+    const treeRank = Math.max(1, Math.round(Number(char?.treeRanks?.[choice.skillId]) || 1));
     run.skills.push({
       id: choice.skillId,
-      level: 1,
+      treeRank,
+      runBonusLevel: 0,
+      level: treeRank,
       angle: 0,
       cooldownTimer: 0.35,
       channelActive: false,
@@ -484,6 +931,7 @@ export function applyLevelUpChoice(persistent, run, choice, data) {
       channelTickTimer: 0,
       channelTargetAngle: run.player.facing,
       hitTimestamps: new Map(),
+      trails: [],
     });
   }
 
@@ -504,7 +952,7 @@ export function getNextStageId(currentStageId, data) {
 export function createAppState(persistent, data) {
   return {
     state: GAME_STATES.TITLE,
-    stateEnteredAt: performance.now(),
+    stateEnteredAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
     persistent,
     run: null,
     data,
@@ -512,8 +960,12 @@ export function createAppState(persistent, data) {
     lastError: null,
     fullscreenActive: false,
     drawerOpen: false,
-    drawerTab: "skills",
+    drawerTab: "tree",
+    inventoryMode: "bag",
+    selectedGearItemId: null,
     selectedForgeItemId: null,
+    createCharOpen: false,
+    pendingDeleteCharId: null,
   };
 }
 
@@ -537,8 +989,9 @@ export function getAltarUpgradeCost(def, currentRank) {
 
 export function getAltarTotalSpent(persistent, data) {
   let total = 0;
+  const altarRanks = persistent.shared?.altarRanks || {};
   for (const def of data.vessels.altarUpgrades || []) {
-    const rank = Math.min(def.maxRank, Math.max(0, Math.round(Number(persistent.altarRanks?.[def.id]) || 0)));
+    const rank = Math.min(def.maxRank, Math.max(0, Math.round(Number(altarRanks[def.id]) || 0)));
     for (let r = 0; r < rank; r++) {
       total += getAltarUpgradeCost(def, r);
     }
@@ -549,27 +1002,27 @@ export function getAltarTotalSpent(persistent, data) {
 export function upgradeAltarRank(persistent, upgradeId, data) {
   const def = (data.vessels.altarUpgrades || []).find((u) => u.id === upgradeId);
   if (!def) return { ok: false, message: "找不到祭壇強化項目。" };
-  if (!persistent.altarRanks) persistent.altarRanks = {};
-  const rank = Math.min(def.maxRank, Math.max(0, Math.round(Number(persistent.altarRanks[upgradeId]) || 0)));
+  if (!persistent.shared.altarRanks) persistent.shared.altarRanks = {};
+  const rank = Math.min(def.maxRank, Math.max(0, Math.round(Number(persistent.shared.altarRanks[upgradeId]) || 0)));
   if (rank >= def.maxRank) return { ok: false, message: `「${def.name}」已達滿級。` };
   const cost = getAltarUpgradeCost(def, rank);
-  const gold = persistent.currencies.gold || 0;
+  const gold = persistent.shared.currencies.gold || 0;
   if (gold < cost) return { ok: false, message: `金幣不足（需要 ${cost}，目前 ${gold}）。` };
-  persistent.currencies.gold = gold - cost;
-  persistent.altarRanks[upgradeId] = rank + 1;
+  persistent.shared.currencies.gold = gold - cost;
+  persistent.shared.altarRanks[upgradeId] = rank + 1;
   return { ok: true, def, rank: rank + 1, cost, message: `已強化「${def.name}」至 Lv.${rank + 1}！` };
 }
 
 export function resetAltarRanks(persistent, data) {
   const refund = getAltarTotalSpent(persistent, data);
-  persistent.altarRanks = {};
-  persistent.currencies.gold = (persistent.currencies.gold || 0) + refund;
+  persistent.shared.altarRanks = {};
+  persistent.shared.currencies.gold = (persistent.shared.currencies.gold || 0) + refund;
   return { ok: true, refund, message: refund > 0 ? `已重置神格祭壇並全額退還金幣 ${refund}！` : "目前尚未投資任何祭壇點數。" };
 }
 
 export function collectItemStats(item) {
   const map = {};
-  if (!item) return map;
+  if (!item || item.identified === false) return map;
   const add = (stat, val) => {
     map[stat] = (map[stat] || 0) + (Number(val) || 0);
   };
@@ -580,7 +1033,7 @@ export function collectItemStats(item) {
 }
 
 export function computeItemComparison(candidateItem, equippedItem, data) {
-  if (!candidateItem) return { powerDelta: 0, statDiffs: [] };
+  if (!candidateItem || candidateItem.identified === false) return { powerDelta: 0, statDiffs: [] };
   const cPower = candidateItem.powerScore || 0;
   const ePower = equippedItem?.powerScore || 0;
   const cStats = collectItemStats(candidateItem);
@@ -600,25 +1053,29 @@ export function computeItemComparison(candidateItem, equippedItem, data) {
 }
 
 export function autoEquipBestFromBag(persistent, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { changedCount: 0, swappedSlots: [] };
   const swappedSlots = [];
-  for (const slot of data.vessels.equipmentSlots) {
+
+  for (const slotDef of data.vessels.equipmentSlots) {
     let bestIdx = -1;
-    let bestScore = persistent.equipped[slot.id]?.powerScore ?? -1;
-    for (let i = 0; i < persistent.bag.length; i++) {
-      const item = persistent.bag[i];
-      if (item && item.slot === slot.id && (item.powerScore || 0) > bestScore) {
+    let bestScore = char.equipped[slotDef.id]?.powerScore ?? -1;
+    for (let i = 0; i < char.bag.length; i++) {
+      const item = char.bag[i];
+      if (!item || item.identified === false) continue;
+      if (!isSlotCompatible(item.slot, slotDef.id)) continue;
+      if ((item.powerScore || 0) > bestScore) {
         bestScore = item.powerScore || 0;
         bestIdx = i;
       }
     }
     if (bestIdx !== -1) {
-      const chosen = persistent.bag.splice(bestIdx, 1)[0];
-      const prev = persistent.equipped[slot.id];
-      persistent.equipped[slot.id] = chosen;
-      if (prev) persistent.bag.push(prev);
-      swappedSlots.push({ slot: slot.id, name: chosen.name });
+      const chosen = char.bag.splice(bestIdx, 1)[0];
+      const prev = char.equipped[slotDef.id];
+      char.equipped[slotDef.id] = chosen;
+      if (prev) char.bag.push(prev);
+      swappedSlots.push({ slot: slotDef.id, name: chosen.name });
     }
   }
   return { changedCount: swappedSlots.length, swappedSlots };
 }
-

@@ -1,32 +1,25 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "resonances": [
     {
       "id": "res_norse_ragnarok",
-      "name": "諸神黃昏共鳴",
+      "name": "諸神終戰共鳴",
       "pantheon": "norse",
       "enabled": true,
       "color": "#38bdf8",
-      "stackRule": "裝備中的北歐技能數 + 已穿戴的北歐神話裝備數。",
+      "stackRule": "裝備中的北歐技能數 + 已穿戴的北歐暗金神話裝備數。",
       "tiers": [
         {
           "stacks": 2,
           "label": "2 層：雷霆增幅",
           "description": "北歐神力傷害 +18%，冷卻縮減 +6%。",
-          "bonuses": {
-            "pantheonDamageBonus": { "norse": 0.18 },
-            "cooldownReduction": 0.06
-          }
+          "bonuses": { "pantheonDamageBonus": { "norse": 0.18 }, "cooldownReduction": 0.06 }
         },
         {
           "stacks": 3,
-          "label": "3 層：黃昏迴響",
+          "label": "3 層：終戰迴響",
           "description": "爆發迴響機率 +20%，暴擊傷害 +35%，北歐技能等級 +1。",
-          "bonuses": {
-            "burstEchoChance": 0.2,
-            "critDamage": 0.35,
-            "norseSkillLevel": 1
-          }
+          "bonuses": { "burstEchoChance": 0.2, "critDamage": 0.35, "norseSkillLevel": 1 }
         }
       ]
     },
@@ -36,46 +29,167 @@
       "pantheon": "eastern",
       "enabled": true,
       "color": "#f59e0b",
-      "stackRule": "裝備中的東方技能數 + 已穿戴的東方神話裝備數。",
+      "stackRule": "裝備中的東方技能數 + 已穿戴的東方暗金神話裝備數。",
       "tiers": [
         {
           "stacks": 2,
           "label": "2 層：周天運轉",
           "description": "東方神力傷害 +18%，環繞轉速 +15%。",
-          "bonuses": {
-            "pantheonDamageBonus": { "eastern": 0.18 },
-            "orbitSpeedBonus": 0.15
-          }
+          "bonuses": { "pantheonDamageBonus": { "eastern": 0.18 }, "orbitSpeedBonus": 0.15 }
         },
         {
           "stacks": 3,
           "label": "3 層：萬法歸一",
           "description": "額外環繞物 +1，範圍擴大 +16%，東方技能等級 +1。",
-          "bonuses": {
-            "extraOrbitCount": 1,
-            "areaPct": 0.16,
-            "easternSkillLevel": 1
-          }
+          "bonuses": { "extraOrbitCount": 1, "areaPct": 0.16, "easternSkillLevel": 1 }
+        }
+      ]
+    },
+    { "id": "res_greek_olympus", "name": "愛琴星穹共鳴（預留）", "pantheon": "greek", "enabled": false, "color": "#a78bfa", "stackRule": "後續版本開放。", "tiers": [] },
+    { "id": "res_egyptian_duat", "name": "冥河日輪共鳴（預留）", "pantheon": "egyptian", "enabled": false, "color": "#eab308", "stackRule": "後續版本開放。", "tiers": [] },
+    { "id": "res_angelic_choir", "name": "曦光聖詠共鳴（預留）", "pantheon": "angelic", "enabled": false, "color": "#fef08a", "stackRule": "後續版本開放。", "tiers": [] },
+    { "id": "res_japanese_shinto", "name": "百鬼繪卷共鳴（預留）", "pantheon": "japanese", "enabled": false, "color": "#f43f5e", "stackRule": "後續版本開放。", "tiers": [] },
+    { "id": "res_indian_trimurti", "name": "三界輪迴共鳴（預留）", "pantheon": "indian", "enabled": false, "color": "#2dd4bf", "stackRule": "後續版本開放。", "tiers": [] },
+    { "id": "res_goetia_sigils", "name": "星鑰魔陣共鳴（預留）", "pantheon": "goetia", "enabled": false, "color": "#c084fc", "stackRule": "後續版本開放。", "tiers": [] }
+  ],
+  "equipmentSets": [
+    {
+      "id": "set_norse_frostguard",
+      "name": "霜狼守衛套裝",
+      "pantheon": "norse",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "極北戰士的成套護具，兩件齊備激發狂雷護體。",
+      "pieces": [
+        {
+          "id": "set_norse_gloves",
+          "name": "霜狼握鐵",
+          "baseId": "conduit_gloves",
+          "slot": "gloves",
+          "minIlvl": 1,
+          "weight": 50,
+          "flavor": "狼皮纏鐵，緊握雷鎚如臂使指。",
+          "fixedAffixes": [
+            { "id": "sng_aspd", "name": "狼迅", "stat": "attackSpeedPct", "value": 0.12, "tier": 0 },
+            { "id": "sng_leech", "name": "寒血", "stat": "lifeLeechPct", "value": 0.03, "tier": 0 },
+            { "id": "sng_crit", "name": "銳牙", "stat": "critChance", "value": 0.06, "tier": 0 }
+          ]
+        },
+        {
+          "id": "set_norse_belt",
+          "name": "霜狼鐵束",
+          "baseId": "conduit_belt",
+          "slot": "belt",
+          "minIlvl": 1,
+          "weight": 50,
+          "flavor": "符刻寒鋼的腰束，令持有者無懼圍攻。",
+          "fixedAffixes": [
+            { "id": "snb_hp", "name": "霜骨", "stat": "maxHp", "value": 55, "tier": 0 },
+            { "id": "snb_armor", "name": "重皮", "stat": "armor", "value": 16, "tier": 0 },
+            { "id": "snb_regen", "name": "餘生", "stat": "hpRegen", "value": 2.4, "tier": 0 }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：霜狼狂嚎",
+          "description": "北歐技能等級 +1，暴擊傷害 +22%，最大生命 +65。",
+          "bonuses": { "norseSkillLevel": 1, "critDamage": 0.22, "maxHp": 65 }
         }
       ]
     },
     {
-      "id": "res_greek_olympus",
-      "name": "奧林匹斯共鳴（預留）",
-      "pantheon": "greek",
-      "enabled": false,
-      "color": "#a78bfa",
-      "stackRule": "預留欄位：後續版本開放希臘神系共鳴。",
-      "tiers": []
+      "id": "set_eastern_cloudwalk",
+      "name": "青雲步虛套裝",
+      "pantheon": "eastern",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "玄洲修士御劍踏雲的法飾，兩件合一疾如流光。",
+      "pieces": [
+        {
+          "id": "set_eastern_amulet",
+          "name": "青雲玉墜",
+          "baseId": "divine_amulet",
+          "slot": "amulet",
+          "minIlvl": 1,
+          "weight": 50,
+          "flavor": "溫潤仙玉凝聚雲氣，使神通範圍與施展皆快一線。",
+          "fixedAffixes": [
+            { "id": "sea_cdr", "name": "雲息", "stat": "cooldownReduction", "value": 0.08, "tier": 0 },
+            { "id": "sea_area", "name": "散氣", "stat": "areaPct", "value": 0.14, "tier": 0 },
+            { "id": "sea_crit", "name": "清心", "stat": "critChance", "value": 0.05, "tier": 0 }
+          ]
+        },
+        {
+          "id": "set_eastern_boots",
+          "name": "步虛雲履",
+          "baseId": "stride_greaves",
+          "slot": "boots",
+          "minIlvl": 1,
+          "weight": 50,
+          "flavor": "履底暗藏遁紋，踏雪無痕且身法飄忽。",
+          "fixedAffixes": [
+            { "id": "seb_spd", "name": "御風", "stat": "moveSpeed", "value": 26, "tier": 0 },
+            { "id": "seb_mf", "name": "福緣", "stat": "magicFind", "value": 0.18, "tier": 0 },
+            { "id": "seb_hp", "name": "養脈", "stat": "maxHp", "value": 36, "tier": 0 }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：踏虛劍行",
+          "description": "東方技能等級 +1，攻速 +14%，移動速度 +22。",
+          "bonuses": { "easternSkillLevel": 1, "attackSpeedPct": 0.14, "moveSpeed": 22 }
+        }
+      ]
     },
     {
-      "id": "res_egyptian_duat",
-      "name": "杜阿特冥秤共鳴（預留）",
-      "pantheon": "egyptian",
-      "enabled": false,
-      "color": "#eab308",
-      "stackRule": "預留欄位：後續版本開放埃及神系共鳴。",
-      "tiers": []
+      "id": "set_traveler_conduit",
+      "name": "行者導體套裝",
+      "pantheon": null,
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "跨神系通用的尋寶套裝，適合所有血脈開荒刷裝。",
+      "pieces": [
+        {
+          "id": "set_traveler_ring",
+          "name": "行者星戒",
+          "baseId": "conduit_signet",
+          "slot": "ring",
+          "minIlvl": 1,
+          "weight": 60,
+          "flavor": "環內刻滿古星軌，總能指引藏寶處。",
+          "fixedAffixes": [
+            { "id": "str_mf", "name": "尋蹤", "stat": "magicFind", "value": 0.22, "tier": 0 },
+            { "id": "str_gold", "name": "聚金", "stat": "goldGainPct", "value": 0.2, "tier": 0 },
+            { "id": "str_dmg", "name": "旅刃", "stat": "damagePct", "value": 0.08, "tier": 0 }
+          ]
+        },
+        {
+          "id": "set_traveler_helm",
+          "name": "行者觀星冕",
+          "baseId": "crown_circlet",
+          "slot": "helm",
+          "minIlvl": 1,
+          "weight": 55,
+          "flavor": "歷經八界風霜的寬簷冕冠。",
+          "fixedAffixes": [
+            { "id": "sth_mf", "name": "星運", "stat": "magicFind", "value": 0.26, "tier": 0 },
+            { "id": "sth_hp", "name": "安旅", "stat": "maxHp", "value": 45, "tier": 0 },
+            { "id": "sth_cdr", "name": "從容", "stat": "cooldownReduction", "value": 0.06, "tier": 0 }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：諸界行商",
+          "description": "尋寶率 (MF) +28%，金幣獲得 +25%。",
+          "bonuses": { "magicFind": 0.28, "goldGainPct": 0.25 }
+        }
+      ]
     }
   ]
 }

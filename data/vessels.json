@@ -1,12 +1,12 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "protagonist": {
     "id": "mortal_conduit",
     "name": "凡人導體",
     "title": "降神容器",
     "sprite": "./assets/sprites/hero_conduit.png",
     "race": null,
-    "raceNote": "主角固定為無種族設定之人類導體，僅能透過神力槽與裝備承載各神系力量。",
+    "raceNote": "主角為承載神系力量的凡人導體，可透過八大文明血脈分身體驗各神系三分支神格樹。",
     "maxSkillSlots": 6,
     "startingSkillIds": ["norse_mjolnir_orbit"],
     "hitboxRadius": 16,
@@ -31,7 +31,9 @@
       "areaPct": 0,
       "magicFind": 0,
       "attackSpeedPct": 0,
-      "goldGainPct": 0
+      "goldGainPct": 0,
+      "lifeLeechPct": 0,
+      "lifeOnKill": 0
     },
     "perLevelStats": {
       "maxHp": 16,
@@ -39,14 +41,142 @@
       "armor": 1.5
     }
   },
-  "equipmentSlots": [
-    { "id": "weapon", "name": "武器", "icon": "⚔" },
-    { "id": "offhand", "name": "副手", "icon": "◈" },
-    { "id": "helm", "name": "頭冠", "icon": "♛" },
-    { "id": "armor", "name": "法衣", "icon": "⛨" },
-    { "id": "boots", "name": "戰靴", "icon": "➶" },
-    { "id": "ring", "name": "指環", "icon": "◎" }
+  "bloodlines": [
+    {
+      "id": "frostborn",
+      "name": "極北霜裔",
+      "title": "北歐雷霆導體",
+      "pantheonId": "norse",
+      "enabled": true,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#38bdf8",
+      "accentColor": "#bae6fd",
+      "description": "來自凍土峽灣的戰士血脈，天賦偏重體魄、護甲與雷霆重擊。",
+      "baseStatBonus": { "maxHp": 25, "armor": 4 },
+      "starterItems": [
+        { "type": "base", "baseId": "vessel_blade", "rarity": "normal", "ilvl": 1, "equip": true },
+        { "type": "base", "baseId": "conduit_signet", "rarity": "magic", "ilvl": 2, "equip": false }
+      ]
+    },
+    {
+      "id": "xuanzhou",
+      "name": "玄洲道裔",
+      "title": "東方仙道導體",
+      "pantheonId": "eastern",
+      "enabled": true,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#f59e0b",
+      "accentColor": "#fde68a",
+      "description": "隱世山岳的劍修血脈，擅長八卦護身、飛劍暴擊與劫火連環。",
+      "baseStatBonus": { "moveSpeed": 12, "critChance": 0.03 },
+      "starterItems": [
+        { "type": "base", "baseId": "vessel_blade", "rarity": "normal", "ilvl": 1, "equip": true },
+        { "type": "base", "baseId": "aegis_talisman", "rarity": "magic", "ilvl": 2, "equip": false }
+      ]
+    },
+    {
+      "id": "aegean",
+      "name": "愛琴星民",
+      "title": "希臘神射導體",
+      "pantheonId": "greek",
+      "enabled": false,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#a78bfa",
+      "accentColor": "#ddd6fe",
+      "description": "後續版本解鎖：專精穿透星箭與雷霆標槍遠程壓制。",
+      "baseStatBonus": {},
+      "starterItems": []
+    },
+    {
+      "id": "hemit",
+      "name": "赫米特砂裔",
+      "title": "埃及冥界導體",
+      "pantheonId": "egyptian",
+      "enabled": false,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#eab308",
+      "accentColor": "#fef08a",
+      "description": "後續版本解鎖：喚醒聖甲蟲軍團與太陽詛咒。",
+      "baseStatBonus": {},
+      "starterItems": []
+    },
+    {
+      "id": "dawnpledge",
+      "name": "曦光誓民",
+      "title": "天界天使導體",
+      "pantheonId": "angelic",
+      "enabled": false,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#fef08a",
+      "accentColor": "#ffffff",
+      "description": "後續版本解鎖：常駐神聖靈氣與審判旋鎚。",
+      "baseStatBonus": {},
+      "starterItems": []
+    },
+    {
+      "id": "ashihara",
+      "name": "葦原秘裔",
+      "title": "日本陰陽導體",
+      "pantheonId": "japanese",
+      "enabled": false,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#f43f5e",
+      "accentColor": "#fecdd3",
+      "description": "後續版本解鎖：陰陽繪卷御靈、式神召喚與黃泉穢火。",
+      "baseStatBonus": {},
+      "starterItems": []
+    },
+    {
+      "id": "vanlin",
+      "name": "梵林行者",
+      "title": "印度自然導體",
+      "pantheonId": "indian",
+      "enabled": false,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#2dd4bf",
+      "accentColor": "#99f6e4",
+      "description": "後續版本解鎖：風暴火山領域與神獸化身。",
+      "baseStatBonus": {},
+      "starterItems": []
+    },
+    {
+      "id": "starkey",
+      "name": "星鑰遺民",
+      "title": "七十二柱神導體",
+      "pantheonId": "goetia",
+      "enabled": false,
+      "sprite": "./assets/sprites/hero_conduit.png",
+      "haloColor": "#c084fc",
+      "accentColor": "#e9d5ff",
+      "description": "後續版本解鎖：冰火雷三元魔陣與空間門閃現。",
+      "baseStatBonus": {},
+      "starterItems": []
+    }
   ],
+  "equipmentSlots": [
+    { "id": "weapon", "name": "武器", "icon": "⚔", "side": "left", "acceptsSlot": "weapon" },
+    { "id": "helm", "name": "頭冠", "icon": "♛", "side": "left", "acceptsSlot": "helm" },
+    { "id": "armor", "name": "法衣", "icon": "⛨", "side": "left", "acceptsSlot": "armor" },
+    { "id": "gloves", "name": "護手", "icon": "✦", "side": "left", "acceptsSlot": "gloves" },
+    { "id": "ring1", "name": "左環", "icon": "◎", "side": "left", "acceptsSlot": "ring" },
+    { "id": "offhand", "name": "副手", "icon": "◈", "side": "right", "acceptsSlot": "offhand" },
+    { "id": "amulet", "name": "護符", "icon": "❖", "side": "right", "acceptsSlot": "amulet" },
+    { "id": "belt", "name": "腰帶", "icon": "▬", "side": "right", "acceptsSlot": "belt" },
+    { "id": "boots", "name": "戰靴", "icon": "➶", "side": "right", "acceptsSlot": "boots" },
+    { "id": "ring2", "name": "右環", "icon": "◎", "side": "right", "acceptsSlot": "ring" }
+  ],
+  "characterProgression": {
+    "maxCharacterLevel": 99,
+    "charBaseXp": 80,
+    "charXpGrowth": 1.18,
+    "charXpFlat": 45,
+    "respecCostPerLevel": 150,
+    "maxNodeBaseRank": 8,
+    "maxInRunBonusLevel": 6,
+    "maxCharacterSlots": 8,
+    "sharedStashCapacity": 60,
+    "characterBagCapacity": 40
+  },
   "starterItems": [
     { "type": "base", "baseId": "vessel_blade", "rarity": "normal", "ilvl": 1, "equip": true },
     { "type": "base", "baseId": "conduit_signet", "rarity": "magic", "ilvl": 2, "equip": false }
@@ -81,14 +211,14 @@
     "shakeDecay": 28
   },
   "altarUpgrades": [
-    { "id": "altar_vitality", "name": "不滅血脈", "icon": "♥", "stat": "maxHp", "perRank": 20, "maxRank": 10, "baseCost": 60, "costGrowth": 1.42, "description": "強化導體肉身，永久提升最大生命。" },
-    { "id": "altar_might", "name": "神力共震", "icon": "⚔", "stat": "damagePct", "perRank": 0.06, "maxRank": 10, "baseCost": 75, "costGrowth": 1.45, "description": "提升所有神系技能的基礎傷害。" },
-    { "id": "altar_iron", "name": "玄鐵護體", "icon": "⛨", "stat": "armor", "perRank": 4, "maxRank": 10, "baseCost": 65, "costGrowth": 1.42, "description": "強化護甲減傷，提升高階關卡續戰。" },
-    { "id": "altar_precision", "name": "天眼凝視", "icon": "✦", "stat": "critChance", "perRank": 0.02, "maxRank": 8, "baseCost": 90, "costGrowth": 1.48, "description": "永久提高暴擊率，觸發更多金字暴擊。" },
-    { "id": "altar_haste", "name": "疾流導引", "icon": "⌛", "stat": "cooldownReduction", "perRank": 0.025, "maxRank": 8, "baseCost": 100, "costGrowth": 1.5, "description": "永久縮減爆發與引導技能冷卻。" },
-    { "id": "altar_fortune", "name": "諸神眷顧", "icon": "◈", "stat": "magicFind", "perRank": 0.15, "maxRank": 10, "baseCost": 85, "costGrowth": 1.45, "description": "提高稀有與神話裝備掉落機率（MF）。" },
-    { "id": "altar_swift", "name": "馭風步法", "icon": "➶", "stat": "moveSpeed", "perRank": 8, "maxRank": 8, "baseCost": 70, "costGrowth": 1.42, "description": "提升移動速度，便於風箏與追擊哥布林。" },
-    { "id": "altar_greed", "name": "聚財符印", "icon": "◎", "stat": "goldGainPct", "perRank": 0.12, "maxRank": 8, "baseCost": 80, "costGrowth": 1.45, "description": "提高所有金幣掉落與哥布林財寶收益。" }
+    { "id": "altar_vitality", "name": "不滅血脈", "icon": "♥", "stat": "maxHp", "perRank": 20, "maxRank": 10, "baseCost": 60, "costGrowth": 1.42, "description": "強化導體肉身，永久提升最大生命（帳號共享）。" },
+    { "id": "altar_might", "name": "神力共震", "icon": "⚔", "stat": "damagePct", "perRank": 0.06, "maxRank": 10, "baseCost": 75, "costGrowth": 1.45, "description": "提升所有神系技能的基礎傷害（帳號共享）。" },
+    { "id": "altar_iron", "name": "玄鐵護體", "icon": "⛨", "stat": "armor", "perRank": 4, "maxRank": 10, "baseCost": 65, "costGrowth": 1.42, "description": "強化護甲減傷，提升高階關卡續戰（帳號共享）。" },
+    { "id": "altar_precision", "name": "天眼凝視", "icon": "✦", "stat": "critChance", "perRank": 0.02, "maxRank": 8, "baseCost": 90, "costGrowth": 1.48, "description": "永久提高暴擊率，觸發更多金字暴擊（帳號共享）。" },
+    { "id": "altar_haste", "name": "疾流導引", "icon": "⌛", "stat": "cooldownReduction", "perRank": 0.025, "maxRank": 8, "baseCost": 100, "costGrowth": 1.5, "description": "永久縮減爆發與引導技能冷卻（帳號共享）。" },
+    { "id": "altar_fortune", "name": "諸神眷顧", "icon": "◈", "stat": "magicFind", "perRank": 0.15, "maxRank": 10, "baseCost": 85, "costGrowth": 1.45, "description": "提高魔法/稀有/套裝/暗金掉落機率（帳號共享）。" },
+    { "id": "altar_swift", "name": "馭風步法", "icon": "➶", "stat": "moveSpeed", "perRank": 8, "maxRank": 8, "baseCost": 70, "costGrowth": 1.42, "description": "提升移動速度，便於風箏與追擊哥布林（帳號共享）。" },
+    { "id": "altar_greed", "name": "聚財符印", "icon": "◎", "stat": "goldGainPct", "perRank": 0.12, "maxRank": 8, "baseCost": 80, "costGrowth": 1.45, "description": "提高所有金幣掉落與哥布林財寶收益（帳號共享）。" }
   ],
   "combatRules": {
     "arenaWidth": 2200,

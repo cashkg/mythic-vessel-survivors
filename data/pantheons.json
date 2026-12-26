@@ -1,10 +1,13 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "pantheons": [
     {
       "id": "norse",
       "name": "北歐神系",
       "shortName": "北歐",
+      "bloodlineId": "frostborn",
+      "bloodlineName": "極北霜裔",
+      "archetype": "狂戰／雷霆近戰",
       "enabled": true,
       "status": "active",
       "color": "#38bdf8",
@@ -12,12 +15,42 @@
       "icon": "ᛉ",
       "skillLevelStat": "norseSkillLevel",
       "resonanceId": "res_norse_ragnarok",
-      "description": "雷霆、冰霜與英靈戰意，擅長中距環鎚、天雷爆發與貫星神槍。"
+      "starterSkillId": "norse_mjolnir_orbit",
+      "description": "雷霆、冰斧與英靈戰意，擅長近中距環繞、天雷爆發與貫星神槍。",
+      "branches": [
+        {
+          "id": "norse_thunder",
+          "name": "雷霆支",
+          "shortName": "雷霆",
+          "icon": "⚡",
+          "color": "#38bdf8",
+          "description": "雷鎚環繞搭配虹橋天雷劫，兼顧清群與範圍轟擊。"
+        },
+        {
+          "id": "norse_fury",
+          "name": "狂戰支",
+          "shortName": "狂戰",
+          "icon": "🪓",
+          "color": "#60a5fa",
+          "description": "霜斧貼身防禦與重劈衝擊，強化體魄與擊殺回氣。"
+        },
+        {
+          "id": "norse_valhalla",
+          "name": "英靈支",
+          "shortName": "英靈",
+          "icon": "⟿",
+          "color": "#7dd3fc",
+          "description": "神槍貫星鎖敵與英靈槍陣，提升迴響與冷卻運轉。"
+        }
+      ]
     },
     {
       "id": "eastern",
-      "name": "東方神系",
+      "name": "東方仙道",
       "shortName": "東方",
+      "bloodlineId": "xuanzhou",
+      "bloodlineName": "玄洲道裔",
+      "archetype": "刺客／劍陣武學",
       "enabled": true,
       "status": "active",
       "color": "#f59e0b",
@@ -25,33 +58,130 @@
       "icon": "☯",
       "skillLevelStat": "easternSkillLevel",
       "resonanceId": "res_eastern_taiji",
-      "description": "八卦玄鏡、飛劍陣列與九天劫火，兼具內圈護體與外圈暴擊。"
+      "starterSkillId": "eastern_bagua_inner",
+      "description": "八卦玄鏡、御劍外環與九天劫火，兼備內圈護體、暴擊劍幕與灼燒連環。",
+      "branches": [
+        {
+          "id": "eastern_bagua",
+          "name": "卦陣支",
+          "shortName": "卦陣",
+          "icon": "卦",
+          "color": "#10b981",
+          "description": "內圈玄鏡控場與兩儀震波，穩固護甲與範圍掌控。"
+        },
+        {
+          "id": "eastern_sword",
+          "name": "劍道支",
+          "shortName": "劍道",
+          "icon": "🗡",
+          "color": "#f59e0b",
+          "description": "外環飛劍幕與貫天劍氣，極大化暴擊率與環繞速度。"
+        },
+        {
+          "id": "eastern_flame",
+          "name": "劫火支",
+          "shortName": "劫火",
+          "icon": "火",
+          "color": "#f97316",
+          "description": "劫火陣綻放與業火蓮環，持續燃燒並加速神通流轉。"
+        }
+      ]
     },
     {
       "id": "greek",
       "name": "希臘神系",
       "shortName": "希臘",
+      "bloodlineId": "aegean",
+      "bloodlineName": "愛琴星民",
+      "archetype": "神射／雷霆標槍遠程",
       "enabled": false,
-      "status": "reserved",
+      "status": "locked",
       "color": "#a78bfa",
       "accentColor": "#ddd6fe",
       "icon": "Ω",
       "skillLevelStat": "greekSkillLevel",
       "resonanceId": "res_greek_olympus",
-      "description": "預留欄位：奧林匹斯雷火、星辰長弓與冥府結界（後續版本開放）。"
+      "description": "後續版本開放：穿透星箭、多重散射與雷霆標槍連鎖。"
     },
     {
       "id": "egyptian",
       "name": "埃及神系",
       "shortName": "埃及",
+      "bloodlineId": "hemit",
+      "bloodlineName": "赫米特砂裔",
+      "archetype": "冥界喚靈／詛咒",
       "enabled": false,
-      "status": "reserved",
+      "status": "locked",
       "color": "#eab308",
       "accentColor": "#fef08a",
       "icon": "☥",
       "skillLevelStat": "egyptianSkillLevel",
       "resonanceId": "res_egyptian_duat",
-      "description": "預留欄位：太陽神耀斑、聖甲蟲護盾與冥秤審判（後續版本開放）。"
+      "description": "後續版本開放：聖甲蟲軍團、瘟疫降抗詛咒與太陽屍爆。"
+    },
+    {
+      "id": "angelic",
+      "name": "天界天使",
+      "shortName": "天使",
+      "bloodlineId": "dawnpledge",
+      "bloodlineName": "曦光誓民",
+      "archetype": "神聖靈氣／審判旋鎚",
+      "enabled": false,
+      "status": "locked",
+      "color": "#fef08a",
+      "accentColor": "#ffffff",
+      "icon": "✠",
+      "skillLevelStat": "angelicSkillLevel",
+      "resonanceId": "res_angelic_choir",
+      "description": "後續版本開放：常駐神聖靈氣、審判旋鎚與聖盾格擋。"
+    },
+    {
+      "id": "japanese",
+      "name": "日本神系",
+      "shortName": "日本",
+      "bloodlineId": "ashihara",
+      "bloodlineName": "葦原秘裔",
+      "archetype": "陰陽繪卷／式神御靈",
+      "enabled": false,
+      "status": "locked",
+      "color": "#f43f5e",
+      "accentColor": "#fecdd3",
+      "icon": "⛩",
+      "skillLevelStat": "japaneseSkillLevel",
+      "resonanceId": "res_japanese_shinto",
+      "description": "後續版本開放：陰陽繪卷副手、式神召喚與黃泉穢火咒印。"
+    },
+    {
+      "id": "indian",
+      "name": "印度神系",
+      "shortName": "印度",
+      "bloodlineId": "vanlin",
+      "bloodlineName": "梵林行者",
+      "archetype": "元素風暴／化身召喚",
+      "enabled": false,
+      "status": "locked",
+      "color": "#2dd4bf",
+      "accentColor": "#99f6e4",
+      "icon": "ॐ",
+      "skillLevelStat": "indianSkillLevel",
+      "resonanceId": "res_indian_trimurti",
+      "description": "後續版本開放：風暴火山領域、聖獸靈體與降神化身形態。"
+    },
+    {
+      "id": "goetia",
+      "name": "七十二柱神",
+      "shortName": "星鑰",
+      "bloodlineId": "starkey",
+      "bloodlineName": "星鑰遺民",
+      "archetype": "三元魔陣／空間閃現",
+      "enabled": false,
+      "status": "locked",
+      "color": "#c084fc",
+      "accentColor": "#e9d5ff",
+      "icon": "✡",
+      "skillLevelStat": "goetiaSkillLevel",
+      "resonanceId": "res_goetia_sigils",
+      "description": "後續版本開放：冰火雷三元魔陣與空間門閃現。"
     }
   ]
 }
