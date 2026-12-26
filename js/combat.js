@@ -928,6 +928,8 @@ export class CombatEngine {
       const offsetDist = randomFloat(8, enemy.isBoss ? 48 : 22);
       if (drop.type === "equipment" && (drop.item?.rarity === "mythic" || drop.item?.rarity === "set")) {
         this.audio?.playLootDrop(drop.item.rarity);
+      } else if (drop.type === "rune" && (drop.tier || 1) >= 3) {
+        this.audio?.playRuneDrop(drop.tier);
       }
       run.worldDrops.push({
         id: generateUid("drp"),
@@ -1929,10 +1931,18 @@ export class CombatEngine {
       else if (d.type === "currency") {
         color = data.maps.currencies.get(d.currencyId)?.color || "#38bdf8";
         pillarHeight = 30;
+      } else if (d.type === "rune") {
+        const rDef = data.maps.runes?.get(d.runeId);
+        color = rDef?.color || "#fbbf24";
+        pillarHeight = (rDef?.tier || 1) >= 4 ? 124 : (rDef?.tier || 1) >= 3 ? 96 : 64;
+      } else if (d.type === "charm") {
+        color = d.charm?.color || "#818cf8";
+        pillarHeight = 62;
       } else if (d.type === "equipment") {
         color = data.treasure.rarities[d.item.rarity]?.color || "#cbd5e1";
         pillarHeight =
           d.item.rarity === "mythic" ? 130 :
+          d.item.rarity === "runeword" ? 122 :
           d.item.rarity === "set" ? 108 :
           d.item.rarity === "crafted" ? 92 :
           d.item.rarity === "rare" ? 76 :
@@ -1944,9 +1954,9 @@ export class CombatEngine {
         g.addColorStop(0, color);
         g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.save();
-        const isM = d.type === "equipment" && d.item.rarity === "mythic";
-        const isS = d.type === "equipment" && d.item.rarity === "set";
-        ctx.globalAlpha = isM ? 0.9 : isS ? 0.78 : 0.52;
+        const isM = d.type === "equipment" && (d.item.rarity === "mythic" || d.item.rarity === "runeword");
+        const isS = (d.type === "equipment" && d.item.rarity === "set") || (d.type === "rune" && (d.tier || 1) >= 3);
+        ctx.globalAlpha = isM ? 0.9 : isS ? 0.8 : 0.54;
         ctx.fillStyle = g;
         const pw = isM ? 12 : isS ? 9 : 6;
         ctx.fillRect(d.x - pw / 2, d.y - pillarHeight, pw, pillarHeight);
@@ -1955,7 +1965,15 @@ export class CombatEngine {
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(d.x, d.y + bobY, d.type === "equipment" ? 7 : 4.8, 0, Math.PI * 2);
+      if (d.type === "rune") {
+        ctx.moveTo(d.x, d.y + bobY - 8);
+        ctx.lineTo(d.x + 7, d.y + bobY);
+        ctx.lineTo(d.x, d.y + bobY + 8);
+        ctx.lineTo(d.x - 7, d.y + bobY);
+        ctx.closePath();
+      } else {
+        ctx.arc(d.x, d.y + bobY, d.type === "equipment" || d.type === "charm" ? 7 : 4.8, 0, Math.PI * 2);
+      }
       ctx.fill();
     }
   }
@@ -2007,6 +2025,9 @@ export class CombatEngine {
         drawMarker(d.x, d.y, data.treasure.rarities.mythic.color, "神話");
       } else if (d.type === "equipment" && d.item?.rarity === "set") {
         drawMarker(d.x, d.y, data.treasure.rarities.set?.color || "#4ade80", "套裝");
+      } else if (d.type === "rune" && (d.tier || 1) >= 3) {
+        const rDef = data.maps.runes?.get(d.runeId);
+        drawMarker(d.x, d.y, rDef?.color || "#fbbf24", "符文");
       }
     }
   }

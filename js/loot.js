@@ -6,6 +6,9 @@
  * - 未鑑定掉落機制（藍/黃/綠/暗金預設 unidentified，回城一鍵神諭鑑定揭曉）
  */
 
+import { createCharmDrop } from "./charms.js";
+import { getRuneSocketBonus, rollRuneDrop } from "./runes.js";
+
 let uidCounter = 0;
 
 export function generateUid(prefix = "itm") {
@@ -52,7 +55,23 @@ export function isGrayBaseItem(item) {
 }
 
 export function isHighTierItem(item) {
-  return Boolean(item && (item.rarity === "set" || item.rarity === "mythic" || item.rarity === "crafted"));
+  return Boolean(
+    item &&
+      (item.rarity === "set" ||
+        item.rarity === "mythic" ||
+        item.rarity === "crafted" ||
+        item.rarity === "runeword")
+  );
+}
+
+export function getSocketedRuneBonuses(item, data) {
+  if (!item || !Array.isArray(item.socketedRunes) || item.socketedRunes.length === 0) return [];
+  const bonuses = [];
+  for (const rid of item.socketedRunes) {
+    const b = getRuneSocketBonus(rid, item.slot, data);
+    if (b) bonuses.push(b);
+  }
+  return bonuses;
 }
 
 export function identifyItem(item) {
@@ -103,6 +122,7 @@ export function computeItemPower(item, data) {
   };
   if (item.implicit) add(item.implicit.stat, item.implicit.value);
   for (const af of item.affixes || []) add(af.stat, af.value);
+  for (const rb of getSocketedRuneBonuses(item, data)) add(rb.stat, rb.value);
   if (item.corruption) add(item.corruption.stat, item.corruption.value);
   if (item.sockets > 0 && item.rarity === "normal") score += item.sockets * 6;
   if (item.uniqueEffect) {
@@ -141,7 +161,7 @@ export function rollBaseSockets(base, ilvl, ethereal, data, rng = Math.random) {
   return randomInt(1, maxSock, rng);
 }
 
-function rollImplicit(base, ilvl, ilvlScale, etherealMult, data, rng) {
+export function rollImplicit(base, ilvl, ilvlScale, etherealMult, data, rng = Math.random) {
   const imp = base.implicit;
   const raw = randomFloat(imp.min, imp.max, rng) + (imp.perIlvl || 0) * Math.max(0, ilvl - 1);
   return {
@@ -290,6 +310,10 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     setId: null,
     setPieceId: null,
     setName: null,
+    socketedRunes: [],
+    runewordId: null,
+    runewordMode: null,
+    craftedStyle: null,
     pantheon: null,
     uniqueEffect: null,
     flavor: null,
@@ -345,6 +369,10 @@ export function createSetItem(pieceId, ilvl, data, options = {}) {
     setId: piece.setId,
     setPieceId: piece.id,
     setName: piece.setName,
+    socketedRunes: [],
+    runewordId: null,
+    runewordMode: null,
+    craftedStyle: null,
     pantheon: piece.pantheon || null,
     uniqueEffect: null,
     flavor: piece.flavor || "",
@@ -400,6 +428,10 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
     setId: null,
     setPieceId: null,
     setName: null,
+    socketedRunes: [],
+    runewordId: null,
+    runewordMode: null,
+    craftedStyle: null,
     pantheon: mythic.pantheon,
     uniqueEffect: JSON.parse(JSON.stringify(mythic.uniqueEffect)),
     flavor: mythic.flavor || "",
@@ -496,9 +528,97 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
       const item = createEquipmentDrop(itemIlvl, entry.rarityWeights, magicFind, data, rng);
       drops.push({ type: "equipment", item });
+    } else if (entry.type === "rune") {
+      const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
+      const runeId = rollRuneDrop(itemIlvl, data, rng);
+      if (runeId) {
+        const tier = data.maps.runes?.get(runeId)?.tier || 1;
+        drops.push({ type: "rune", runeId, tier, amount: 1 });
+      }
+    } else if (entry.type === "charm") {
+      const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
+      const charm = createCharmDrop(itemIlvl, data, { rng, identified: false });
+      if (charm) {
+        drops.push({ type: "charm", charm });
+      }
     }
   }
   return drops;
+}
+
+export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math.random) {
+  const base = data.maps.bases.get(magicItem.baseId);
+  if (!base || !styleDef) {
+    throw new Error("無效的手工鍛造參數。");
+  }
+  const safeIlvl = Math.max(1, Math.round(magicItem.ilvl || 1));
+  const rarityDef = data.treasure.rarities.crafted;
+  const ilvlScale = rarityDef?.ilvlScale ?? 1.14;
+  const ethCfg = data.treasure.etherealConfig || { reqLevelReduction: 3 };
+  const ethereal = Boolean(magicItem.ethereal);
+  const etherealMult = ethereal ? ethCfg.implicitMultiplier || 1.5 : 1.0;
+
+  const usedGroups = new Set();
+  const affixes = [];
+  for (const fx of styleDef.fixedAffixes || []) {
+    const val = roundStatValue(fx.stat, randomFloat(fx.min, fx.max, rng), data);
+    affixes.push({
+      id: fx.id,
+      name: fx.name,
+      kind: "crafted",
+      tier: 0,
+      group: `crafted_${fx.stat}`,
+      stat: fx.stat,
+      value: val,
+    });
+    usedGroups.add(fx.stat);
+  }
+
+  const randomCount = randomInt(2, 3, rng);
+  for (let i = 0; i < randomCount; i++) {
+    const pool = i % 2 === 0 ? data.affixes.prefixes : data.affixes.suffixes;
+    const picked = pickAffixFromPool(pool, base.slot, safeIlvl + 2, usedGroups, "rare", rng);
+    if (!picked) continue;
+    usedGroups.add(picked.group);
+    affixes.push(buildAffixInstance(picked, i % 2 === 0 ? "prefix" : "suffix", 1, data, rng));
+  }
+
+  const item = {
+    id: magicItem.id,
+    baseId: base.id,
+    baseName: base.name,
+    baseTier: base.baseTier || "normal",
+    tierLabel: base.tierLabel || "凡品",
+    name: `${styleDef.shortName}・${base.name}`,
+    slot: base.slot,
+    icon: base.icon,
+    sprite: base.sprite || null,
+    rarity: "crafted",
+    ilvl: safeIlvl,
+    reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
+    ethereal,
+    sockets: magicItem.sockets || 0,
+    maxSockets: base.maxSockets || 0,
+    canSocketCube: false,
+    identified: true,
+    implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng),
+    affixes,
+    corrupted: false,
+    corruption: null,
+    mythicId: null,
+    setId: null,
+    setPieceId: null,
+    setName: null,
+    socketedRunes: [],
+    runewordId: null,
+    runewordMode: null,
+    craftedStyle: styleDef.id,
+    pantheon: null,
+    uniqueEffect: null,
+    flavor: styleDef.description || "",
+  };
+  item.powerScore = computeItemPower(item, data);
+  return item;
 }
 
 export function calculateSalvageYield(item, data) {
@@ -554,11 +674,14 @@ export function sanitizeItem(rawItem, data) {
       : null;
 
   let mythicId = null;
-  let pantheon = null;
+  let pantheon = typeof rawItem.pantheon === "string" ? rawItem.pantheon : null;
   let uniqueEffect = null;
   let setId = null;
   let setPieceId = null;
   let setName = null;
+  let runewordId = null;
+  let runewordMode = rawItem.runewordMode === "B1" || rawItem.runewordMode === "B2" ? rawItem.runewordMode : null;
+  let craftedStyle = typeof rawItem.craftedStyle === "string" ? rawItem.craftedStyle : null;
   let flavor = rawItem.flavor ? String(rawItem.flavor) : null;
   let sprite = base.sprite || null;
 
@@ -581,8 +704,20 @@ export function sanitizeItem(rawItem, data) {
     sprite = sDef.sprite || sprite;
   }
 
+  if (rawItem.runewordId && data.maps.runewords?.has(rawItem.runewordId)) {
+    const rwDef = data.maps.runewords.get(rawItem.runewordId);
+    runewordId = rwDef.id;
+    if (rwDef.uniqueEffect) {
+      uniqueEffect = JSON.parse(JSON.stringify(rwDef.uniqueEffect));
+    }
+    flavor = rwDef.flavor || flavor;
+  }
+
   const maxSockets = Math.max(0, Math.round(base.maxSockets || 0));
   const sockets = Math.max(0, Math.min(maxSockets, Math.round(Number(rawItem.sockets) || 0)));
+  const socketedRunes = Array.isArray(rawItem.socketedRunes)
+    ? rawItem.socketedRunes.filter((rid) => typeof rid === "string" && data.maps.runes?.has(rid)).slice(0, sockets)
+    : [];
   const ethereal = Boolean(rawItem.ethereal);
   const canSocketCube =
     typeof rawItem.canSocketCube === "boolean"
@@ -611,6 +746,7 @@ export function sanitizeItem(rawItem, data) {
     ethereal,
     sockets,
     maxSockets,
+    socketedRunes,
     canSocketCube,
     identified,
     implicit,
@@ -621,6 +757,9 @@ export function sanitizeItem(rawItem, data) {
     setId,
     setPieceId,
     setName,
+    runewordId,
+    runewordMode,
+    craftedStyle,
     pantheon,
     uniqueEffect,
     flavor,

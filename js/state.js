@@ -6,11 +6,13 @@
  * - 10 格紙娃娃、裝備套裝（綠裝）2 件加成、全神系技能加成（可突破基礎上限 8）
  */
 
+import { collectActiveCharmStats, sanitizeCharm } from "./charms.js";
 import {
   createItemFromBase,
   createMythicItem,
   createSetItem,
   generateUid,
+  getSocketedRuneBonuses,
   isSlotCompatible,
   randomInt,
 } from "./loot.js";
@@ -106,6 +108,7 @@ export function createCharacter(bloodlineId, customName, data) {
     clearedStageIds: [],
     equipped,
     bag,
+    charmBox: [],
     createdAt: Date.now(),
   };
 }
@@ -115,9 +118,27 @@ export function createInitialSharedState(data) {
   for (const c of data.forgeRules.currencies) {
     currencies[c.id] = Number(c.starter) || 0;
   }
+  const runes = {};
+  for (const [rid, amt] of Object.entries(data.runes?.starterRunes || {})) {
+    if (data.maps.runes?.has(rid) && Number(amt) > 0) {
+      runes[rid] = Math.round(Number(amt));
+    }
+  }
+  const charmBag = (data.charms?.starterCharms || [])
+    .map((raw) => sanitizeCharm(raw, data))
+    .filter(Boolean);
+
   return {
     currencies,
     stash: [],
+    runes,
+    charmBag,
+    codex: {
+      runes: Object.keys(runes),
+      runewords: [],
+      setPieces: [],
+      mythics: [],
+    },
     altarRanks: {},
     filter: JSON.parse(JSON.stringify(data.treasure.defaultFilter)),
     bot: JSON.parse(JSON.stringify(data.vessels.botDefaults)),
@@ -134,6 +155,9 @@ export function createInitialSharedState(data) {
       itemsIdentified: 0,
       setsFound: 0,
       mythicsFound: 0,
+      runesFound: 0,
+      runewordsFormed: 0,
+      charmsFound: 0,
       forgeCount: 0,
       hellforgeCount: 0,
     },
@@ -352,7 +376,12 @@ export function computePantheonStacks(equippedItems, activeSkills, data) {
     }
   }
   for (const item of Object.values(equippedItems || {})) {
-    if (item && item.identified !== false && item.rarity === "mythic" && item.pantheon) {
+    if (
+      item &&
+      item.identified !== false &&
+      (item.rarity === "mythic" || item.rarity === "runeword") &&
+      item.pantheon
+    ) {
       stacks[item.pantheon] = (stacks[item.pantheon] || 0) + 1;
     }
   }
@@ -427,13 +456,18 @@ export function computeHeroStats(persistent, run, data) {
     if (rank > 0) addStat(up.stat, up.perRank * rank);
   }
 
-  // 10 格紙娃娃裝備彙算（跳過未鑑定）
+  // 4×4 獨立咒符匣屬性彙算
+  const charmStats = collectActiveCharmStats(char);
+  for (const [k, v] of Object.entries(charmStats)) addStat(k, v);
+
+  // 10 格紙娃娃裝備彙算（跳過未鑑定，含孔內符文加成）
   const setCounts = new Map();
   const equipped = char?.equipped || {};
   for (const item of Object.values(equipped)) {
     if (!item || item.identified === false) continue;
     if (item.implicit) addStat(item.implicit.stat, item.implicit.value);
     for (const af of item.affixes || []) addStat(af.stat, af.value);
+    for (const rb of getSocketedRuneBonuses(item, data)) addStat(rb.stat, rb.value);
     if (item.corruption) addStat(item.corruption.stat, item.corruption.value);
     if (item.setId && item.setPieceId) {
       if (!setCounts.has(item.setId)) setCounts.set(item.setId, new Set());
@@ -765,6 +799,8 @@ export function createRunState(persistent, stageId, data) {
     itemsSalvaged: 0,
     setsFound: 0,
     mythicsFound: 0,
+    runesFound: 0,
+    charmsFound: 0,
     currenciesEarned: {},
     recentLoot: [],
     heroStats: null,
@@ -964,6 +1000,13 @@ export function createAppState(persistent, data) {
     inventoryMode: "bag",
     selectedGearItemId: null,
     selectedForgeItemId: null,
+    selectedForgeCharmId: null,
+    selectedRuneId: data.runes?.runes?.[0]?.id || null,
+    selectedSocketItemId: null,
+    selectedCharmId: null,
+    selectedCraftStyle: "blood",
+    selectedCraftRuneId: data.runes?.runes?.[0]?.id || null,
+    codexSubTab: "runewords",
     createCharOpen: false,
     pendingDeleteCharId: null,
   };
@@ -1020,7 +1063,7 @@ export function resetAltarRanks(persistent, data) {
   return { ok: true, refund, message: refund > 0 ? `已重置神格祭壇並全額退還金幣 ${refund}！` : "目前尚未投資任何祭壇點數。" };
 }
 
-export function collectItemStats(item) {
+export function collectItemStats(item, data = null) {
   const map = {};
   if (!item || item.identified === false) return map;
   const add = (stat, val) => {
@@ -1028,6 +1071,9 @@ export function collectItemStats(item) {
   };
   if (item.implicit) add(item.implicit.stat, item.implicit.value);
   for (const af of item.affixes || []) add(af.stat, af.value);
+  if (data) {
+    for (const rb of getSocketedRuneBonuses(item, data)) add(rb.stat, rb.value);
+  }
   if (item.corruption) add(item.corruption.stat, item.corruption.value);
   return map;
 }
@@ -1036,8 +1082,8 @@ export function computeItemComparison(candidateItem, equippedItem, data) {
   if (!candidateItem || candidateItem.identified === false) return { powerDelta: 0, statDiffs: [] };
   const cPower = candidateItem.powerScore || 0;
   const ePower = equippedItem?.powerScore || 0;
-  const cStats = collectItemStats(candidateItem);
-  const eStats = collectItemStats(equippedItem);
+  const cStats = collectItemStats(candidateItem, data);
+  const eStats = collectItemStats(equippedItem, data);
   const keys = [...new Set([...Object.keys(cStats), ...Object.keys(eStats)])];
   const statDiffs = keys
     .map((stat) => {

@@ -14,6 +14,9 @@ export const DATA_FILES = Object.freeze({
   treasure: "treasure.json",
   forgeRules: "forge_rules.json",
   realms: "realms.json",
+  runes: "runes.json",
+  runewords: "runewords.json",
+  charms: "charms.json",
 });
 
 const REQUIRED_KEYS = Object.freeze({
@@ -27,6 +30,9 @@ const REQUIRED_KEYS = Object.freeze({
   treasure: ["rarities", "treasureClasses", "defaultFilter"],
   forgeRules: ["currencies", "salvageYields", "recipes"],
   realms: ["enemies", "eliteConfig", "realms"],
+  runes: ["runes", "upgradeConfig"],
+  runewords: ["triggerRules", "runewords"],
+  charms: ["gridWidth", "gridHeight", "shapes", "prefixes", "suffixes"],
 });
 
 export function buildDataMaps(raw) {
@@ -151,6 +157,40 @@ export function buildDataMaps(raw) {
     }
   }
 
+  const basesBySlotTier = new Map();
+  for (const b of raw.bases.bases) {
+    basesBySlotTier.set(`${b.slot}:${b.baseTier || "normal"}`, b);
+  }
+
+  const runes = new Map();
+  const runesByPantheon = new Map();
+  for (const r of raw.runes.runes || []) {
+    runes.set(r.id, r);
+    if (!runesByPantheon.has(r.pantheon)) runesByPantheon.set(r.pantheon, []);
+    runesByPantheon.get(r.pantheon).push(r);
+  }
+  for (const list of runesByPantheon.values()) {
+    list.sort((a, b) => (a.tier || 1) - (b.tier || 1));
+  }
+
+  const runewords = new Map();
+  const runewordsBySockets = new Map();
+  for (const rw of raw.runewords.runewords || []) {
+    runewords.set(rw.id, rw);
+    if (!runewordsBySockets.has(rw.sockets)) runewordsBySockets.set(rw.sockets, []);
+    runewordsBySockets.get(rw.sockets).push(rw);
+  }
+
+  const charmShapes = new Map();
+  for (const sh of raw.charms.shapes || []) {
+    charmShapes.set(sh.id, sh);
+  }
+
+  const craftStyles = new Map();
+  for (const cs of raw.forgeRules.craftStyles || []) {
+    craftStyles.set(cs.id, cs);
+  }
+
   return {
     ...raw,
     maps: {
@@ -164,6 +204,7 @@ export function buildDataMaps(raw) {
       treeNodesByPantheon,
       bases,
       basesBySlot,
+      basesBySlotTier,
       slots,
       affixesById,
       mythics,
@@ -174,11 +215,17 @@ export function buildDataMaps(raw) {
       setPiecesById,
       activeSetPieces,
       currencies,
+      craftStyles,
       enemies,
       realms,
       activeRealms,
       stages,
       stageOrder,
+      runes,
+      runesByPantheon,
+      runewords,
+      runewordsBySockets,
+      charmShapes,
     },
   };
 }

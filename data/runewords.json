@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 2,
+  "triggerRules": {
+    "validSocketCounts": [2, 3, 4, 6],
+    "b1ExactTierSequences": {
+      "2": [1, 2],
+      "3": [1, 2, 3],
+      "4": [1, 2, 3, 4]
+    },
+    "b1SixSocketRule": {
+      "requireSamePantheon": true,
+      "requireNonDecreasing": true,
+      "mustStartTier": 1,
+      "mustEndTier": 4,
+      "mustContainTiers": [1, 2, 3, 4],
+      "hint": "同神系 6 孔遞增且涵蓋 T1–T4（例：T1→T2→T3→T3→T4→T4）"
+    },
+    "b1PantheonGuarantee": {
+      "skillLevelBonus": 1,
+      "fallbackDamagePct": 0.14
+    },
+    "b2MinTierSumBySockets": {
+      "2": 3,
+      "3": 5,
+      "4": 8,
+      "6": 14
+    },
+    "b2BonusAffixes": [
+      { "id": "b2_allskill", "name": "萬象共鳴", "stat": "allSkillLevel", "value": 1 },
+      { "id": "b2_leech", "name": "異血汲取", "stat": "lifeLeechPct", "value": 0.03 },
+      { "id": "b2_cdr", "name": "諸界流轉", "stat": "cooldownReduction", "value": 0.08 },
+      { "id": "b2_mf", "name": "星圖尋蹤", "stat": "magicFind", "value": 0.25 },
+      { "id": "b2_cdmg", "name": "混元破擊", "stat": "critDamage", "value": 0.28 }
+    ]
+  },
+  "runewords": [
+    {
+      "id": "rw_frost_oath",
+      "name": "寒霜誓約",
+      "themePantheon": "norse",
+      "sockets": 2,
+      "slots": ["weapon", "offhand", "helm", "armor"],
+      "minTierSum": 3,
+      "weight": 50,
+      "flavor": "北境初雪刻下的雙印短銘，能凝聚導體寒息。",
+      "affixes": [
+        { "id": "rw_fo_dmg", "name": "霜鋒", "stat": "damagePct", "min": 0.12, "max": 0.2 },
+        { "id": "rw_fo_hp", "name": "寒軀", "stat": "maxHp", "min": 35, "max": 60 },
+        { "id": "rw_fo_crit", "name": "凝眸", "stat": "critChance", "min": 0.04, "max": 0.07 }
+      ]
+    },
+    {
+      "id": "rw_cloud_seal",
+      "name": "青雲印訣",
+      "themePantheon": "eastern",
+      "sockets": 2,
+      "slots": ["weapon", "offhand", "helm", "armor"],
+      "minTierSum": 3,
+      "weight": 50,
+      "flavor": "兩儀簡篆隱於器紋，身法與回氣皆順暢一分。",
+      "affixes": [
+        { "id": "rw_cs_cdr", "name": "流雲", "stat": "cooldownReduction", "min": 0.05, "max": 0.09 },
+        { "id": "rw_cs_spd", "name": "御風", "stat": "moveSpeed", "min": 14, "max": 24 },
+        { "id": "rw_cs_aspd", "name": "疾手", "stat": "attackSpeedPct", "min": 0.08, "max": 0.14 }
+      ]
+    },
+    {
+      "id": "rw_dawn_spark",
+      "name": "曦光微芒",
+      "themePantheon": "angelic",
+      "sockets": 2,
+      "slots": ["helm", "armor", "offhand"],
+      "minTierSum": 3,
+      "weight": 42,
+      "flavor": "雙羽庇護凡胎之軀，細水長流修復傷勢。",
+      "affixes": [
+        { "id": "rw_ds_armor", "name": "光甲", "stat": "armor", "min": 14, "max": 24 },
+        { "id": "rw_ds_regen", "name": "曦泉", "stat": "hpRegen", "min": 2.4, "max": 4.2 },
+        { "id": "rw_ds_hp", "name": "淨體", "stat": "maxHp", "min": 42, "max": 72 }
+      ]
+    },
+    {
+      "id": "rw_star_whisper",
+      "name": "星語羅盤",
+      "themePantheon": "greek",
+      "sockets": 2,
+      "slots": ["weapon", "offhand", "helm", "armor"],
+      "minTierSum": 3,
+      "weight": 44,
+      "flavor": "愛琴星軌引導尋寶直覺，令戰利品更常顯現。",
+      "affixes": [
+        { "id": "rw_sw_mf", "name": "星眷", "stat": "magicFind", "min": 0.18, "max": 0.3 },
+        { "id": "rw_sw_gold", "name": "金潮", "stat": "goldGainPct", "min": 0.18, "max": 0.3 },
+        { "id": "rw_sw_area", "name": "星擴", "stat": "areaPct", "min": 0.07, "max": 0.12 }
+      ]
+    },
+    {
+      "id": "rw_thunder_song",
+      "name": "奔雷長歌",
+      "themePantheon": "norse",
+      "sockets": 3,
+      "slots": ["weapon", "offhand", "helm", "armor"],
+      "minTierSum": 5,
+      "weight": 48,
+      "flavor": "三枚戰紋齊鳴如雷鼓，爆發技能得以激盪迴響。",
+      "affixes": [
+        { "id": "rw_ts_dmg", "name": "雷嘯", "stat": "damagePct", "min": 0.2, "max": 0.3 },
+        { "id": "rw_ts_cdmg", "name": "裂空", "stat": "critDamage", "min": 0.22, "max": 0.38 },
+        { "id": "rw_ts_cdr", "name": "震脈", "stat": "cooldownReduction", "min": 0.06, "max": 0.1 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_thunder_echo",
+        "label": "爆發迴響機率 +14%。",
+        "burstEchoChance": 0.14
+      }
+    },
+    {
+      "id": "rw_taiji_shroud",
+      "name": "太極玄衣",
+      "themePantheon": "eastern",
+      "sockets": 3,
+      "slots": ["armor", "helm", "offhand"],
+      "minTierSum": 5,
+      "weight": 48,
+      "flavor": "三印輪轉化勁消力，攻守兼備之道統重器。",
+      "affixes": [
+        { "id": "rw_tjs_armor", "name": "圓融", "stat": "armor", "min": 20, "max": 34 },
+        { "id": "rw_tjs_hp", "name": "氣海", "stat": "maxHp", "min": 70, "max": 110 },
+        { "id": "rw_tjs_leech", "name": "納靈", "stat": "lifeLeechPct", "min": 0.02, "max": 0.04 }
+      ]
+    },
+    {
+      "id": "rw_shinto_scroll",
+      "name": "百鬼繪卷",
+      "themePantheon": "japanese",
+      "sockets": 3,
+      "slots": ["weapon", "offhand", "helm", "armor"],
+      "minTierSum": 5,
+      "weight": 44,
+      "flavor": "葦原秘傳的三印咒卷，喚起銳利無匹的暴擊煞意。",
+      "affixes": [
+        { "id": "rw_ss_crit", "name": "鬼眼", "stat": "critChance", "min": 0.06, "max": 0.11 },
+        { "id": "rw_ss_cdmg", "name": "穢斬", "stat": "critDamage", "min": 0.25, "max": 0.42 },
+        { "id": "rw_ss_lok", "name": "噬魄", "stat": "lifeOnKill", "min": 2.5, "max": 5.0 }
+      ]
+    },
+    {
+      "id": "rw_lotus_ward",
+      "name": "梵林蓮障",
+      "themePantheon": "indian",
+      "sockets": 3,
+      "slots": ["weapon", "offhand", "helm", "armor"],
+      "minTierSum": 5,
+      "weight": 44,
+      "flavor": "三印化蓮舒展四方，擴大領域並兼顧續戰。",
+      "affixes": [
+        { "id": "rw_lw_area", "name": "蓮開", "stat": "areaPct", "min": 0.12, "max": 0.2 },
+        { "id": "rw_lw_spd", "name": "風步", "stat": "moveSpeed", "min": 16, "max": 28 },
+        { "id": "rw_lw_regen", "name": "甘露", "stat": "hpRegen", "min": 3.0, "max": 5.2 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_lotus_spin",
+        "label": "環繞轉速 +12%。",
+        "orbitSpeedBonus": 0.12
+      }
+    },
+    {
+      "id": "rw_ragnarok_aegis",
+      "name": "諸神破曉鎧",
+      "themePantheon": "norse",
+      "sockets": 4,
+      "slots": ["armor", "offhand", "weapon"],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "四階戰印合一鑄就的末世神甲，進退皆有雷霆護航。",
+      "affixes": [
+        { "id": "rw_ra_all", "name": "神馭", "stat": "allSkillLevel", "min": 1, "max": 1 },
+        { "id": "rw_ra_hp", "name": "不倒", "stat": "maxHp", "min": 95, "max": 150 },
+        { "id": "rw_ra_armor", "name": "霜壁", "stat": "armor", "min": 28, "max": 48 },
+        { "id": "rw_ra_dmg", "name": "終戰", "stat": "damagePct", "min": 0.22, "max": 0.34 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_ragnarok_echo",
+        "label": "爆發迴響機率 +18%。",
+        "burstEchoChance": 0.18
+      }
+    },
+    {
+      "id": "rw_kunlun_dominion",
+      "name": "崑崙御界",
+      "themePantheon": "eastern",
+      "sockets": 4,
+      "slots": ["weapon", "offhand", "armor"],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "四象定乾坤，額外引出一道周天環繞法器。",
+      "affixes": [
+        { "id": "rw_kd_all", "name": "萬法", "stat": "allSkillLevel", "min": 1, "max": 1 },
+        { "id": "rw_kd_cdr", "name": "周天", "stat": "cooldownReduction", "min": 0.08, "max": 0.13 },
+        { "id": "rw_kd_aspd", "name": "連劍", "stat": "attackSpeedPct", "min": 0.12, "max": 0.2 },
+        { "id": "rw_kd_area", "name": "鎮界", "stat": "areaPct", "min": 0.14, "max": 0.22 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_kunlun_extra_orbit",
+        "label": "所有環繞神力數量 +1、轉速 +15%。",
+        "extraOrbitCount": 1,
+        "orbitSpeedBonus": 0.15
+      }
+    },
+    {
+      "id": "rw_duat_judgment",
+      "name": "日輪天秤",
+      "themePantheon": "egyptian",
+      "sockets": 4,
+      "slots": ["weapon", "offhand", "armor"],
+      "minTierSum": 8,
+      "weight": 38,
+      "flavor": "衡量生者與亡魂的太陽律法，以戰養戰財富滾滾。",
+      "affixes": [
+        { "id": "rw_dj_leech", "name": "冥汲", "stat": "lifeLeechPct", "min": 0.035, "max": 0.06 },
+        { "id": "rw_dj_mf", "name": "金瞳", "stat": "magicFind", "min": 0.28, "max": 0.45 },
+        { "id": "rw_dj_gold", "name": "豐庫", "stat": "goldGainPct", "min": 0.3, "max": 0.48 },
+        { "id": "rw_dj_dmg", "name": "灼裁", "stat": "damagePct", "min": 0.18, "max": 0.28 }
+      ]
+    },
+    {
+      "id": "rw_seraph_bulwark",
+      "name": "熾羽聖壁",
+      "themePantheon": "angelic",
+      "sockets": 4,
+      "slots": ["armor", "offhand"],
+      "minTierSum": 8,
+      "weight": 38,
+      "flavor": "四重誓約化作不碎光幕，讓凡人得以直面首領狂潮。",
+      "affixes": [
+        { "id": "rw_sb_all", "name": "聖詠", "stat": "allSkillLevel", "min": 1, "max": 1 },
+        { "id": "rw_sb_armor", "name": "光壘", "stat": "armor", "min": 35, "max": 58 },
+        { "id": "rw_sb_hp", "name": "神恩", "stat": "maxHp", "min": 110, "max": 165 },
+        { "id": "rw_sb_regen", "name": "羽療", "stat": "hpRegen", "min": 4.5, "max": 7.5 }
+      ]
+    },
+    {
+      "id": "rw_olympus_tempest",
+      "name": "星穹風暴",
+      "themePantheon": "greek",
+      "sockets": 4,
+      "slots": ["weapon", "offhand", "armor"],
+      "minTierSum": 8,
+      "weight": 38,
+      "flavor": "愛琴群星串聯雷電，暴擊傷害與攻速同時飆升。",
+      "affixes": [
+        { "id": "rw_ot_crit", "name": "銳星", "stat": "critChance", "min": 0.08, "max": 0.13 },
+        { "id": "rw_ot_cdmg", "name": "天崩", "stat": "critDamage", "min": 0.35, "max": 0.55 },
+        { "id": "rw_ot_aspd", "name": "流星", "stat": "attackSpeedPct", "min": 0.14, "max": 0.22 },
+        { "id": "rw_ot_spd", "name": "追月", "stat": "moveSpeed", "min": 20, "max": 32 }
+      ]
+    },
+    {
+      "id": "rw_goetia_sovereign",
+      "name": "星鑰萬柱印",
+      "themePantheon": "goetia",
+      "sockets": 6,
+      "slots": ["weapon"],
+      "minTierSum": 14,
+      "weight": 35,
+      "flavor": "六枚星契刻滿太古鋒刃，堪稱凡人所能駕馭的終極神權。",
+      "affixes": [
+        { "id": "rw_gs_all", "name": "萬柱統御", "stat": "allSkillLevel", "min": 2, "max": 2 },
+        { "id": "rw_gs_dmg", "name": "裂界威能", "stat": "damagePct", "min": 0.42, "max": 0.62 },
+        { "id": "rw_gs_cdr", "name": "時空折躍", "stat": "cooldownReduction", "min": 0.12, "max": 0.18 },
+        { "id": "rw_gs_cdmg", "name": "終焉暴鳴", "stat": "critDamage", "min": 0.48, "max": 0.72 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_goetia_apex",
+        "label": "所有環繞神力數量 +1，爆發迴響機率 +25%。",
+        "extraOrbitCount": 1,
+        "burstEchoChance": 0.25
+      }
+    },
+    {
+      "id": "rw_bifrost_apex",
+      "name": "虹橋滅世鋒",
+      "themePantheon": "norse",
+      "sockets": 6,
+      "slots": ["weapon"],
+      "minTierSum": 14,
+      "weight": 35,
+      "flavor": "貫穿九界橋樑的六印雷槍，揮落之處天罰齊降。",
+      "affixes": [
+        { "id": "rw_ba_all", "name": "九界共鳴", "stat": "allSkillLevel", "min": 2, "max": 2 },
+        { "id": "rw_ba_dmg", "name": "雷霆萬鈞", "stat": "damagePct", "min": 0.45, "max": 0.68 },
+        { "id": "rw_ba_crit", "name": "宿命之眼", "stat": "critChance", "min": 0.1, "max": 0.16 },
+        { "id": "rw_ba_leech", "name": "英靈飲血", "stat": "lifeLeechPct", "min": 0.04, "max": 0.07 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_bifrost_echo",
+        "label": "爆發迴響機率 +32%，北歐傷害 +25%。",
+        "burstEchoChance": 0.32,
+        "pantheonDamageBonus": { "norse": 0.25 }
+      }
+    },
+    {
+      "id": "rw_xuanzhou_immortal",
+      "name": "玄洲萬劍訣",
+      "themePantheon": "eastern",
+      "sockets": 6,
+      "slots": ["weapon"],
+      "minTierSum": 14,
+      "weight": 35,
+      "flavor": "六印歸於一鋒，劍氣長河奔騰不息，化劫火為仙輝。",
+      "affixes": [
+        { "id": "rw_xi_all", "name": "登仙道果", "stat": "allSkillLevel", "min": 2, "max": 2 },
+        { "id": "rw_xi_dmg", "name": "誅邪劍威", "stat": "damagePct", "min": 0.42, "max": 0.64 },
+        { "id": "rw_xi_aspd", "name": "萬劍飛馳", "stat": "attackSpeedPct", "min": 0.2, "max": 0.32 },
+        { "id": "rw_xi_area", "name": "玄穹劍域", "stat": "areaPct", "min": 0.2, "max": 0.3 }
+      ],
+      "uniqueEffect": {
+        "id": "rw_xuanzhou_orbit",
+        "label": "所有環繞神力數量 +2、轉速 +25%，東方傷害 +25%。",
+        "extraOrbitCount": 2,
+        "orbitSpeedBonus": 0.25,
+        "pantheonDamageBonus": { "eastern": 0.25 }
+      }
+    }
+  ]
+}

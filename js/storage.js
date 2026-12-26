@@ -6,6 +6,8 @@
  * - 浮動掛機按鈕正規化座標記憶
  */
 
+import { canPlaceCharmInBox, sanitizeCharm } from "./charms.js";
+import { backfillCodexFromState, ensureCodex } from "./codex.js";
 import { isSlotCompatible, sanitizeItem } from "./loot.js";
 import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState } from "./state.js";
 
@@ -40,7 +42,7 @@ function sanitizeColorFilter(rawFilter, data) {
         : typeof f.autoSalvageUnmatchedRare === "boolean"
         ? f.autoSalvageUnmatchedRare
         : defaults.autoSalvageRare,
-    // 高階保障（綠套裝/暗金神話/鍛造手工）硬性鎖定開啟
+    // 高階保障（綠套裝/暗金神話/鍛造手工/符文之語）硬性鎖定開啟
     protectHighTier: true,
   };
 }
@@ -94,6 +96,44 @@ function sanitizeShared(rawShared, data, usedIds) {
     }
   }
 
+  // 若為 Phase 1 舊存檔（未含 runes / charmBag），自動補發初始體驗符文與咒符
+  const runes = {};
+  if (rawShared.runes && typeof rawShared.runes === "object") {
+    for (const [rid, amt] of Object.entries(rawShared.runes)) {
+      if (data.maps.runes?.has(rid) && Number.isFinite(Number(amt)) && Number(amt) > 0) {
+        runes[rid] = Math.round(Number(amt));
+      }
+    }
+  } else {
+    Object.assign(runes, base.runes);
+  }
+
+  const charmBag = [];
+  if (Array.isArray(rawShared.charmBag)) {
+    for (const rawCharm of rawShared.charmBag) {
+      const cleaned = sanitizeCharm(rawCharm, data);
+      if (cleaned && !usedIds.has(cleaned.id)) {
+        charmBag.push(cleaned);
+        usedIds.add(cleaned.id);
+      }
+    }
+  } else {
+    for (const starter of base.charmBag) {
+      if (!usedIds.has(starter.id)) {
+        charmBag.push(starter);
+        usedIds.add(starter.id);
+      }
+    }
+  }
+
+  const rawCodex = ensureCodex({ codex: rawShared.codex ? JSON.parse(JSON.stringify(rawShared.codex)) : undefined });
+  const codex = {
+    runes: [...new Set(rawCodex.runes.filter((id) => data.maps.runes?.has(id)))],
+    runewords: [...new Set(rawCodex.runewords.filter((id) => data.maps.runewords?.has(id)))],
+    setPieces: [...new Set(rawCodex.setPieces.filter((id) => data.maps.setPiecesById?.has(id)))],
+    mythics: [...new Set(rawCodex.mythics.filter((id) => data.maps.mythics?.has(id)))],
+  };
+
   const altarRanks = {};
   const rawAltar = rawShared.altarRanks && typeof rawShared.altarRanks === "object" ? rawShared.altarRanks : {};
   for (const up of data.vessels.altarUpgrades || []) {
@@ -115,6 +155,9 @@ function sanitizeShared(rawShared, data, usedIds) {
   return {
     currencies,
     stash,
+    runes,
+    charmBag,
+    codex,
     altarRanks,
     filter: sanitizeColorFilter(rawShared.filter, data),
     bot: sanitizeBot(rawShared.bot, data),
@@ -195,6 +238,26 @@ function sanitizeCharacter(rawChar, data, usedIds) {
   }
   const unspentPoints = Math.max(0, level - invested);
 
+  const charmBox = [];
+  if (Array.isArray(rawChar.charmBox)) {
+    for (const rawEntry of rawChar.charmBox) {
+      const cleaned = sanitizeCharm(rawEntry?.charm, data);
+      const gx = Number(rawEntry?.x);
+      const gy = Number(rawEntry?.y);
+      if (
+        cleaned &&
+        cleaned.identified !== false &&
+        !usedIds.has(cleaned.id) &&
+        Number.isInteger(gx) &&
+        Number.isInteger(gy) &&
+        canPlaceCharmInBox(charmBox, cleaned, gx, gy, data)
+      ) {
+        charmBox.push({ x: gx, y: gy, charm: cleaned });
+        usedIds.add(cleaned.id);
+      }
+    }
+  }
+
   return {
     id: typeof rawChar.id === "string" && rawChar.id ? rawChar.id : `chr_mig_${Math.random().toString(36).slice(2, 8)}`,
     name: String(rawChar.name || `${chosenBl.name}・行者`).trim().slice(0, 14) || `${chosenBl.name}・行者`,
@@ -209,6 +272,7 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     clearedStageIds,
     equipped,
     bag,
+    charmBox,
     createdAt: Number(rawChar.createdAt) || Date.now(),
   };
 }
@@ -286,7 +350,7 @@ export function migrateV1ToV2(rawV1, data) {
     charIds
   );
 
-  return {
+  const migrated = {
     version: 2,
     migratedFromV1: true,
     activeCharacterId: char.id,
@@ -294,6 +358,8 @@ export function migrateV1ToV2(rawV1, data) {
     shared,
     updatedAt: Date.now(),
   };
+  backfillCodexFromState(migrated);
+  return migrated;
 }
 
 export function sanitizePersistentState(raw, data) {
@@ -325,13 +391,15 @@ export function sanitizePersistentState(raw, data) {
 
   const shared = sanitizeShared(raw.shared, data, usedIds);
 
-  return {
+  const result = {
     version: 2,
     activeCharacterId,
     characters,
     shared,
     updatedAt: Date.now(),
   };
+  backfillCodexFromState(result);
+  return result;
 }
 
 export function saveGame(persistent, storageObj) {

@@ -34,13 +34,61 @@
       "gold": { "base": 120, "perIlvl": 16 },
       "essence": { "base": 18, "perIlvl": 2.0 },
       "hellfireShard": { "base": 2, "perIlvl": 0 }
+    },
+    "runeword": {
+      "gold": { "base": 140, "perIlvl": 18 },
+      "essence": { "base": 20, "perIlvl": 2.2 },
+      "chaosOrb": { "base": 2, "perIlvl": 0 }
+    },
+    "charm": {
+      "gold": { "base": 24, "perIlvl": 4 },
+      "essence": { "base": 4, "perIlvl": 0.6 }
     }
   },
+  "craftStyles": [
+    {
+      "id": "blood",
+      "name": "嗜血工藝",
+      "shortName": "嗜血",
+      "color": "#fb7185",
+      "description": "保底附帶擊中汲血、最大生命與神力傷害。",
+      "fixedAffixes": [
+        { "id": "crf_bl_leech", "name": "血契", "stat": "lifeLeechPct", "min": 0.025, "max": 0.045 },
+        { "id": "crf_bl_hp", "name": "凝魄", "stat": "maxHp", "min": 32, "max": 58 },
+        { "id": "crf_bl_dmg", "name": "猩威", "stat": "damagePct", "min": 0.08, "max": 0.14 }
+      ]
+    },
+    {
+      "id": "swift",
+      "name": "疾流工藝",
+      "shortName": "疾流",
+      "color": "#38bdf8",
+      "description": "保底附帶冷卻縮減、攻速與移動速度。",
+      "fixedAffixes": [
+        { "id": "crf_sw_cdr", "name": "流瞬", "stat": "cooldownReduction", "min": 0.06, "max": 0.1 },
+        { "id": "crf_sw_aspd", "name": "連勢", "stat": "attackSpeedPct", "min": 0.08, "max": 0.15 },
+        { "id": "crf_sw_spd", "name": "凌波", "stat": "moveSpeed", "min": 14, "max": 24 }
+      ]
+    },
+    {
+      "id": "tyrant",
+      "name": "暴君工藝",
+      "shortName": "暴君",
+      "color": "#f59e0b",
+      "description": "保底附帶暴擊率、暴擊傷害與範圍擴大。",
+      "fixedAffixes": [
+        { "id": "crf_ty_crit", "name": "兇眸", "stat": "critChance", "min": 0.05, "max": 0.09 },
+        { "id": "crf_ty_cdmg", "name": "碎星", "stat": "critDamage", "min": 0.18, "max": 0.32 },
+        { "id": "crf_ty_area", "name": "霸域", "stat": "areaPct", "min": 0.07, "max": 0.13 }
+      ]
+    }
+  ],
   "recipes": {
     "clean": {
       "id": "clean",
       "name": "淨化重鑄 (Clean)",
       "shortName": "Clean",
+      "targetKind": "item",
       "description": "安全重擲已鑑定裝備詞條，不損毀裝備。白/藍裝將升階至藍或黃裝，黃裝重骰 3–6 條詞條（虛質與孔數保留）。",
       "confirmWindowMs": 5000,
       "allowedRarities": ["normal", "magic", "rare"],
@@ -62,6 +110,7 @@
       "id": "hellforge",
       "name": "神火淬鍊 (Hellforge)",
       "shortName": "Hellforge",
+      "targetKind": "item",
       "description": "高風險禁忌淬鍊！可能骰出高階 4–6 詞條、烙印侵蝕或昇華暗金神話裝，亦有 15% 機率裂變損毀鎖死。",
       "confirmWindowMs": 5000,
       "allowedRarities": ["magic", "rare"],
@@ -105,6 +154,85 @@
           "message": "神火失控！詞條碎裂剝離並化為鎖定的裂變殘骸。"
         }
       ]
+    },
+    "rune_upgrade": {
+      "id": "rune_upgrade",
+      "name": "符文升階 (3→1)",
+      "shortName": "符文升階",
+      "targetKind": "rune",
+      "description": "同神系 3 枚低階符文合成 1 枚次高階符文（最高 T4 太初神印）；亦可花費 2 枚同階符文轉換神系。",
+      "confirmWindowMs": 5000,
+      "costs": {}
+    },
+    "socket_base": {
+      "id": "socket_base",
+      "name": "底材隨機打孔",
+      "shortName": "打孔",
+      "targetKind": "item",
+      "description": "僅限無孔白底裝備，依物品等級與底材上限隨機鑿開 1–N 鑲孔。虛質裝備無法常規打孔。",
+      "confirmWindowMs": 5000,
+      "allowedRarities": ["normal"],
+      "allowCorrupted": false,
+      "costs": {
+        "gold": 55,
+        "essence": 8
+      }
+    },
+    "clear_sockets": {
+      "id": "clear_sockets",
+      "name": "清空鑲孔",
+      "shortName": "清孔",
+      "targetKind": "item",
+      "description": "剝離並銷毀孔內全部符文與符文之語狀態，完整保留原本的空孔灰底材（虛質／孔數／iLvl 不變）。",
+      "confirmWindowMs": 5000,
+      "allowedRarities": ["normal", "runeword"],
+      "allowCorrupted": false,
+      "costs": {
+        "gold": 35,
+        "essence": 5
+      }
+    },
+    "upgrade_base": {
+      "id": "upgrade_base",
+      "name": "底材升階",
+      "shortName": "升底",
+      "targetKind": "item",
+      "description": "將已鑑定裝備底材升階（凡品 → 靈品 → 聖品），完整保留詞條、套裝、神話、符文與虛質倍率並提升固有屬性。",
+      "confirmWindowMs": 5000,
+      "allowedRarities": ["normal", "magic", "rare", "crafted", "set", "mythic", "runeword"],
+      "allowCorrupted": false,
+      "costs": {
+        "gold": 120,
+        "essence": 14,
+        "chaosOrb": 1
+      }
+    },
+    "craft_orange": {
+      "id": "craft_orange",
+      "name": "手工鍛造橙裝",
+      "shortName": "鍛造橙裝",
+      "targetKind": "item",
+      "description": "消耗 1 件已鑑定藍裝＋任意 1 枚符文＋通貨，依所選工藝必出 3 條保底屬性與 2–3 條隨機詞條，並享高階保障保護。",
+      "confirmWindowMs": 5000,
+      "allowedRarities": ["magic"],
+      "allowCorrupted": false,
+      "requiresRune": true,
+      "costs": {
+        "gold": 80,
+        "essence": 10
+      }
+    },
+    "reroll_charm": {
+      "id": "reroll_charm",
+      "name": "咒符重洗",
+      "shortName": "洗咒符",
+      "targetKind": "charm",
+      "description": "重骰已鑑定咒符（位於共享咒符袋）的全部詞條，完整保留原本形狀與物品等級。",
+      "confirmWindowMs": 5000,
+      "costs": {
+        "gold": 50,
+        "chaosOrb": 1
+      }
     }
   }
 }

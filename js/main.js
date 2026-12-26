@@ -7,11 +7,14 @@
 import { createAssetManager } from "./assets.js";
 import { createAudioEngine } from "./audio.js";
 import { createBotController } from "./bot.js";
+import { identifyAllCharms, identifyCharm, placeCharmInBox, removeCharmFromBox, salvageCharmFromBag } from "./charms.js";
+import { recordCodexDiscovery } from "./codex.js";
 import { CombatEngine, tryDrinkPotion } from "./combat.js";
 import { loadGameData } from "./dataLoader.js";
 import { applyLootToInventory, grantCurrency, identifyAllInList } from "./filter.js";
 import { createForgeController } from "./forge.js";
-import { identifyItem, rollTreasureClass } from "./loot.js";
+import { computeItemPower, identifyItem, rollTreasureClass } from "./loot.js";
+import { convertRuneCrossPantheon, getTotalRuneCount, grantRune, socketRuneIntoItem, upgradeRune } from "./runes.js";
 import {
   GAME_STATES,
   addCharacter,
@@ -110,6 +113,40 @@ async function bootstrap() {
       run.potion.charges = Math.min(run.potion.maxCharges, run.potion.charges + (drop.charges || 1));
       audio.playPotion();
       recordLootEvent("藥水補充 +1");
+    } else if (drop.type === "rune" && drop.runeId) {
+      const runeDef = data.maps.runes?.get(drop.runeId);
+      if (runeDef) {
+        grantRune(appState.persistent, drop.runeId, drop.amount || 1);
+        appState.persistent.shared.stats.runesFound = (appState.persistent.shared.stats.runesFound || 0) + (drop.amount || 1);
+        recordCodexDiscovery(appState.persistent, "runes", drop.runeId);
+        run.runesFound = (run.runesFound || 0) + (drop.amount || 1);
+        audio.playRuneDrop(runeDef.tier);
+        if (runeDef.tier >= 3) {
+          ui.showMythicBanner({ name: `${runeDef.glyph} ${runeDef.name}`, icon: runeDef.glyph, rarity: "runeword", identified: true }, "rune");
+        }
+        recordLootEvent(`符文：${runeDef.glyph} ${runeDef.name}`, "runeword");
+        persist();
+      }
+    } else if (drop.type === "charm" && drop.charm) {
+      const shared = appState.persistent.shared;
+      const cap = data.charms?.charmBagCapacity ?? 40;
+      if (shared.charmBag.length >= cap) {
+        const formula = data.forgeRules?.salvageYields?.charm || {};
+        for (const [cid, spec] of Object.entries(formula)) {
+          const amt = Math.max(0, Math.round((spec.base || 0) + (spec.perIlvl || 0) * Math.max(0, (drop.charm.ilvl || 1) - 1)));
+          if (amt > 0) grantCurrency(appState.persistent, cid, amt);
+        }
+        shared.stats.itemsSalvaged = (shared.stats.itemsSalvaged || 0) + 1;
+        recordLootEvent("咒符袋已滿，自動拆解咒符");
+      } else {
+        shared.charmBag.unshift(drop.charm);
+        shared.stats.charmsFound = (shared.stats.charmsFound || 0) + 1;
+        run.charmsFound = (run.charmsFound || 0) + 1;
+        if (drop.charm.identified === false) run.unidentifiedFound = (run.unidentifiedFound || 0) + 1;
+        audio.playLootDrop("magic");
+        recordLootEvent(`咒符：${drop.charm.identified === false ? `未鑑定 ${drop.charm.w}×${drop.charm.h}` : drop.charm.name}`, drop.charm.rarity);
+      }
+      persist();
     } else if (drop.type === "equipment" && drop.item) {
       const outcome = applyLootToInventory(appState.persistent, drop.item, data);
       audio.playLootDrop(drop.item.rarity);
@@ -118,9 +155,11 @@ async function bootstrap() {
         if (drop.item.identified === false) run.unidentifiedFound += 1;
         if (drop.item.rarity === "mythic") {
           run.mythicsFound += 1;
+          if (drop.item.identified !== false && drop.item.mythicId) recordCodexDiscovery(appState.persistent, "mythics", drop.item.mythicId);
           ui.showMythicBanner(drop.item, "mythic");
         } else if (drop.item.rarity === "set") {
           run.setsFound += 1;
+          if (drop.item.identified !== false && drop.item.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", drop.item.setPieceId);
           ui.showMythicBanner(drop.item, "set");
         }
         const disp = drop.item.identified === false ? `未鑑定${drop.item.baseName}` : drop.item.name;
@@ -322,6 +361,8 @@ async function bootstrap() {
       if (identifyItem(item)) {
         appState.persistent.shared.stats.itemsIdentified =
           (appState.persistent.shared.stats.itemsIdentified || 0) + 1;
+        if (item.mythicId) recordCodexDiscovery(appState.persistent, "mythics", item.mythicId);
+        if (item.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", item.setPieceId);
         audio.playIdentify();
         persist();
         return true;
@@ -332,6 +373,86 @@ async function bootstrap() {
       const char = getActiveCharacter(appState.persistent);
       const list = appState.inventoryMode === "stash" ? appState.persistent.shared.stash : char?.bag || [];
       const res = identifyAllInList(list, appState.persistent);
+      if (res.count > 0) {
+        for (const it of res.items || []) {
+          if (it.mythicId) recordCodexDiscovery(appState.persistent, "mythics", it.mythicId);
+          if (it.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", it.setPieceId);
+        }
+        audio.playIdentify();
+        persist();
+      }
+      return res;
+    },
+    onUpgradeRune: (runeId) => {
+      const res = upgradeRune(appState.persistent, runeId, data);
+      if (res.ok) {
+        recordCodexDiscovery(appState.persistent, "runes", res.resultRune.id);
+        audio.playRuneDrop(res.resultRune.tier);
+        persist();
+      }
+      return res;
+    },
+    onConvertRune: (runeId) => {
+      const res = convertRuneCrossPantheon(appState.persistent, runeId, data);
+      if (res.ok) {
+        recordCodexDiscovery(appState.persistent, "runes", res.resultRune.id);
+        audio.playRuneDrop(res.resultRune.tier);
+        persist();
+      }
+      return res;
+    },
+    onSocketRune: (item, runeId) => {
+      const res = socketRuneIntoItem(appState.persistent, item, runeId, data, Math.random, computeItemPower);
+      if (res.ok) {
+        if (res.runewordFormed && res.runeword) {
+          recordCodexDiscovery(appState.persistent, "runewords", res.runeword.id);
+          appState.persistent.shared.stats.runewordsFormed =
+            (appState.persistent.shared.stats.runewordsFormed || 0) + 1;
+          audio.playRuneword();
+          ui.showMythicBanner(item, "runeword");
+        } else {
+          audio.playCharmPlace();
+        }
+        recalculateStats();
+      }
+      return res;
+    },
+    onPlaceCharm: (charmId, gx, gy) => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = placeCharmInBox(appState.persistent, char, charmId, gx, gy, data);
+      if (res.ok) {
+        audio.playCharmPlace();
+        recalculateStats();
+      }
+      return res;
+    },
+    onRemoveCharm: (charmId) => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = removeCharmFromBox(appState.persistent, char, charmId, data);
+      if (res.ok) {
+        audio.playCharmPlace();
+        recalculateStats();
+      }
+      return res;
+    },
+    onSalvageCharm: (charmId) => {
+      const res = salvageCharmFromBag(appState.persistent, charmId, data, grantCurrency);
+      if (res.ok) {
+        audio.playForge("clean");
+        persist();
+      }
+      return res;
+    },
+    onIdentifyCharm: (charm) => {
+      if (identifyCharm(charm, appState.persistent)) {
+        audio.playIdentify();
+        persist();
+        return true;
+      }
+      return false;
+    },
+    onIdentifyAllCharms: () => {
+      const res = identifyAllCharms(appState.persistent);
       if (res.count > 0) {
         audio.playIdentify();
         persist();
@@ -358,6 +479,9 @@ async function bootstrap() {
         audio.setVolume(appState.persistent.shared.audio.volume);
         appState.selectedGearItemId = null;
         appState.selectedForgeItemId = null;
+        appState.selectedForgeCharmId = null;
+        appState.selectedCharmId = null;
+        appState.selectedSocketItemId = null;
         forge.cancelPending();
         bot.resetTimers();
         persist();
@@ -371,6 +495,9 @@ async function bootstrap() {
       appState.run = null;
       appState.selectedGearItemId = null;
       appState.selectedForgeItemId = null;
+      appState.selectedForgeCharmId = null;
+      appState.selectedCharmId = null;
+      appState.selectedSocketItemId = null;
       audio.setMuted(appState.persistent.shared.audio.muted);
       audio.setVolume(appState.persistent.shared.audio.volume);
       forge.cancelPending();
@@ -410,6 +537,7 @@ async function bootstrap() {
             level: c.level,
             unspentPoints: c.unspentPoints,
             bagCount: c.bag.length,
+            charmBoxCount: (c.charmBox || []).length,
             equippedCount: Object.values(c.equipped).filter(Boolean).length,
           }
         : null;
@@ -420,6 +548,20 @@ async function bootstrap() {
       gold: appState.persistent.shared.currencies.gold,
       filter: { ...appState.persistent.shared.filter },
     }),
+    getPhase2Summary: () => {
+      const c = getActiveCharacter(appState.persistent);
+      const codex = appState.persistent.shared.codex || {};
+      return {
+        totalRunesOwned: getTotalRuneCount(appState.persistent),
+        distinctRunesOwned: Object.values(appState.persistent.shared.runes || {}).filter((n) => n > 0).length,
+        charmBagCount: (appState.persistent.shared.charmBag || []).length,
+        charmBoxCount: (c?.charmBox || []).length,
+        codexRunes: (codex.runes || []).length,
+        codexRunewords: (codex.runewords || []).length,
+        codexSetPieces: (codex.setPieces || []).length,
+        codexMythics: (codex.mythics || []).length,
+      };
+    },
     getRunSummary: () =>
       appState.run
         ? {
@@ -432,6 +574,8 @@ async function bootstrap() {
             shrinesUsed: appState.run.shrinesUsed,
             hp: appState.run.player.hp,
             skills: appState.run.skills.length,
+            runesFound: appState.run.runesFound || 0,
+            charmsFound: appState.run.charmsFound || 0,
             unidentifiedFound: appState.run.unidentifiedFound,
           }
         : null,

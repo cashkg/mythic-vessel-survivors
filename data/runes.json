@@ -1,0 +1,595 @@
+{
+  "schemaVersion": 2,
+  "upgradeConfig": {
+    "ratio": 3,
+    "maxTier": 4,
+    "convertCost": {
+      "runeCount": 2,
+      "essence": 6,
+      "gold": 40
+    }
+  },
+  "starterRunes": {
+    "rune_norse_1": 3,
+    "rune_norse_2": 1,
+    "rune_eastern_1": 2
+  },
+  "runes": [
+    {
+      "id": "rune_norse_1",
+      "name": "霜紋凡印",
+      "shortName": "霜凡",
+      "glyph": "ᚫ",
+      "pantheon": "norse",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#7dd3fc",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.05 },
+        "armor": { "stat": "maxHp", "value": 24 },
+        "helm": { "stat": "armor", "value": 6 },
+        "offhand": { "stat": "cooldownReduction", "value": 0.03 }
+      }
+    },
+    {
+      "id": "rune_norse_2",
+      "name": "雷霆靈印",
+      "shortName": "雷靈",
+      "glyph": "ᛊ",
+      "pantheon": "norse",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#38bdf8",
+      "socketEffects": {
+        "weapon": { "stat": "critChance", "value": 0.04 },
+        "armor": { "stat": "armor", "value": 12 },
+        "helm": { "stat": "maxHp", "value": 45 },
+        "offhand": { "stat": "areaPct", "value": 0.06 }
+      }
+    },
+    {
+      "id": "rune_norse_3",
+      "name": "戰魂聖印",
+      "shortName": "戰聖",
+      "glyph": "ᛏ",
+      "pantheon": "norse",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#0ea5e9",
+      "socketEffects": {
+        "weapon": { "stat": "critDamage", "value": 0.16 },
+        "armor": { "stat": "lifeOnKill", "value": 3 },
+        "helm": { "stat": "cooldownReduction", "value": 0.05 },
+        "offhand": { "stat": "damagePct", "value": 0.11 }
+      }
+    },
+    {
+      "id": "rune_norse_4",
+      "name": "英靈太初印",
+      "shortName": "英初",
+      "glyph": "ᛟ",
+      "pantheon": "norse",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#bae6fd",
+      "socketEffects": {
+        "weapon": { "stat": "norseSkillLevel", "value": 1 },
+        "armor": { "stat": "damagePct", "value": 0.16 },
+        "helm": { "stat": "allSkillLevel", "value": 1 },
+        "offhand": { "stat": "critChance", "value": 0.07 }
+      }
+    },
+    {
+      "id": "rune_eastern_1",
+      "name": "玄坎凡印",
+      "shortName": "坎凡",
+      "glyph": "坎",
+      "pantheon": "eastern",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#fcd34d",
+      "socketEffects": {
+        "weapon": { "stat": "attackSpeedPct", "value": 0.05 },
+        "armor": { "stat": "hpRegen", "value": 1.2 },
+        "helm": { "stat": "maxHp", "value": 24 },
+        "offhand": { "stat": "areaPct", "value": 0.04 }
+      }
+    },
+    {
+      "id": "rune_eastern_2",
+      "name": "赤離靈印",
+      "shortName": "離靈",
+      "glyph": "離",
+      "pantheon": "eastern",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#f59e0b",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.08 },
+        "armor": { "stat": "moveSpeed", "value": 10 },
+        "helm": { "stat": "critChance", "value": 0.04 },
+        "offhand": { "stat": "cooldownReduction", "value": 0.04 }
+      }
+    },
+    {
+      "id": "rune_eastern_3",
+      "name": "驚震聖印",
+      "shortName": "震聖",
+      "glyph": "震",
+      "pantheon": "eastern",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#d97706",
+      "socketEffects": {
+        "weapon": { "stat": "lifeLeechPct", "value": 0.02 },
+        "armor": { "stat": "cooldownReduction", "value": 0.05 },
+        "helm": { "stat": "critDamage", "value": 0.14 },
+        "offhand": { "stat": "attackSpeedPct", "value": 0.1 }
+      }
+    },
+    {
+      "id": "rune_eastern_4",
+      "name": "乾天太初印",
+      "shortName": "乾初",
+      "glyph": "乾",
+      "pantheon": "eastern",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#fde68a",
+      "socketEffects": {
+        "weapon": { "stat": "easternSkillLevel", "value": 1 },
+        "armor": { "stat": "critDamage", "value": 0.24 },
+        "helm": { "stat": "allSkillLevel", "value": 1 },
+        "offhand": { "stat": "cooldownReduction", "value": 0.08 }
+      }
+    },
+    {
+      "id": "rune_greek_1",
+      "name": "星芒凡印",
+      "shortName": "星凡",
+      "glyph": "Α",
+      "pantheon": "greek",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#c4b5fd",
+      "socketEffects": {
+        "weapon": { "stat": "critChance", "value": 0.025 },
+        "armor": { "stat": "moveSpeed", "value": 7 },
+        "helm": { "stat": "pickupRadius", "value": 18 },
+        "offhand": { "stat": "magicFind", "value": 0.08 }
+      }
+    },
+    {
+      "id": "rune_greek_2",
+      "name": "稜曜靈印",
+      "shortName": "稜靈",
+      "glyph": "Δ",
+      "pantheon": "greek",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#a78bfa",
+      "socketEffects": {
+        "weapon": { "stat": "attackSpeedPct", "value": 0.07 },
+        "armor": { "stat": "areaPct", "value": 0.06 },
+        "helm": { "stat": "magicFind", "value": 0.12 },
+        "offhand": { "stat": "critDamage", "value": 0.11 }
+      }
+    },
+    {
+      "id": "rune_greek_3",
+      "name": "穹軌聖印",
+      "shortName": "穹聖",
+      "glyph": "Σ",
+      "pantheon": "greek",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#8b5cf6",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.12 },
+        "armor": { "stat": "critChance", "value": 0.05 },
+        "helm": { "stat": "areaPct", "value": 0.09 },
+        "offhand": { "stat": "magicFind", "value": 0.18 }
+      }
+    },
+    {
+      "id": "rune_greek_4",
+      "name": "愛琴太初印",
+      "shortName": "愛初",
+      "glyph": "Ω",
+      "pantheon": "greek",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#ddd6fe",
+      "socketEffects": {
+        "weapon": { "stat": "greekSkillLevel", "value": 1 },
+        "armor": { "stat": "moveSpeed", "value": 24 },
+        "helm": { "stat": "magicFind", "value": 0.3 },
+        "offhand": { "stat": "damagePct", "value": 0.18 }
+      }
+    },
+    {
+      "id": "rune_egyptian_1",
+      "name": "砂輝凡印",
+      "shortName": "砂凡",
+      "glyph": "☥",
+      "pantheon": "egyptian",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#fde047",
+      "socketEffects": {
+        "weapon": { "stat": "lifeOnKill", "value": 1.2 },
+        "armor": { "stat": "goldGainPct", "value": 0.1 },
+        "helm": { "stat": "hpRegen", "value": 1.0 },
+        "offhand": { "stat": "magicFind", "value": 0.09 }
+      }
+    },
+    {
+      "id": "rune_egyptian_2",
+      "name": "日輪靈印",
+      "shortName": "日靈",
+      "glyph": "☀",
+      "pantheon": "egyptian",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#eab308",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.07 },
+        "armor": { "stat": "maxHp", "value": 42 },
+        "helm": { "stat": "goldGainPct", "value": 0.18 },
+        "offhand": { "stat": "lifeOnKill", "value": 2.0 }
+      }
+    },
+    {
+      "id": "rune_egyptian_3",
+      "name": "天秤聖印",
+      "shortName": "秤聖",
+      "glyph": "⚖",
+      "pantheon": "egyptian",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#ca8a04",
+      "socketEffects": {
+        "weapon": { "stat": "lifeLeechPct", "value": 0.02 },
+        "armor": { "stat": "magicFind", "value": 0.16 },
+        "helm": { "stat": "lifeOnKill", "value": 3.0 },
+        "offhand": { "stat": "goldGainPct", "value": 0.25 }
+      }
+    },
+    {
+      "id": "rune_egyptian_4",
+      "name": "冥河太初印",
+      "shortName": "冥初",
+      "glyph": "❖",
+      "pantheon": "egyptian",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#fef08a",
+      "socketEffects": {
+        "weapon": { "stat": "egyptianSkillLevel", "value": 1 },
+        "armor": { "stat": "lifeLeechPct", "value": 0.03 },
+        "helm": { "stat": "goldGainPct", "value": 0.4 },
+        "offhand": { "stat": "maxHp", "value": 85 }
+      }
+    },
+    {
+      "id": "rune_angelic_1",
+      "name": "晨光凡印",
+      "shortName": "晨凡",
+      "glyph": "✧",
+      "pantheon": "angelic",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#fef9c3",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.04 },
+        "armor": { "stat": "armor", "value": 7 },
+        "helm": { "stat": "hpRegen", "value": 1.1 },
+        "offhand": { "stat": "maxHp", "value": 24 }
+      }
+    },
+    {
+      "id": "rune_angelic_2",
+      "name": "聖徽靈印",
+      "shortName": "聖靈",
+      "glyph": "✠",
+      "pantheon": "angelic",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#fef08a",
+      "socketEffects": {
+        "weapon": { "stat": "critChance", "value": 0.035 },
+        "armor": { "stat": "hpRegen", "value": 2.2 },
+        "helm": { "stat": "armor", "value": 12 },
+        "offhand": { "stat": "cooldownReduction", "value": 0.045 }
+      }
+    },
+    {
+      "id": "rune_angelic_3",
+      "name": "熾耀聖印",
+      "shortName": "熾聖",
+      "glyph": "✥",
+      "pantheon": "angelic",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#fde047",
+      "socketEffects": {
+        "weapon": { "stat": "cooldownReduction", "value": 0.05 },
+        "armor": { "stat": "armor", "value": 20 },
+        "helm": { "stat": "maxHp", "value": 64 },
+        "offhand": { "stat": "hpRegen", "value": 3.5 }
+      }
+    },
+    {
+      "id": "rune_angelic_4",
+      "name": "曦光太初印",
+      "shortName": "曦初",
+      "glyph": "❂",
+      "pantheon": "angelic",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#ffffff",
+      "socketEffects": {
+        "weapon": { "stat": "angelicSkillLevel", "value": 1 },
+        "armor": { "stat": "armor", "value": 32 },
+        "helm": { "stat": "allSkillLevel", "value": 1 },
+        "offhand": { "stat": "cooldownReduction", "value": 0.08 }
+      }
+    },
+    {
+      "id": "rune_japanese_1",
+      "name": "霞神凡印",
+      "shortName": "霞凡",
+      "glyph": "か",
+      "pantheon": "japanese",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#fda4af",
+      "socketEffects": {
+        "weapon": { "stat": "critDamage", "value": 0.08 },
+        "armor": { "stat": "cooldownReduction", "value": 0.025 },
+        "helm": { "stat": "moveSpeed", "value": 7 },
+        "offhand": { "stat": "critChance", "value": 0.025 }
+      }
+    },
+    {
+      "id": "rune_japanese_2",
+      "name": "緋嵐靈印",
+      "shortName": "緋靈",
+      "glyph": "ら",
+      "pantheon": "japanese",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#fb7185",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.075 },
+        "armor": { "stat": "lifeLeechPct", "value": 0.015 },
+        "helm": { "stat": "attackSpeedPct", "value": 0.07 },
+        "offhand": { "stat": "critDamage", "value": 0.12 }
+      }
+    },
+    {
+      "id": "rune_japanese_3",
+      "name": "式靈聖印",
+      "shortName": "式聖",
+      "glyph": "み",
+      "pantheon": "japanese",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#f43f5e",
+      "socketEffects": {
+        "weapon": { "stat": "critDamage", "value": 0.18 },
+        "armor": { "stat": "attackSpeedPct", "value": 0.1 },
+        "helm": { "stat": "lifeLeechPct", "value": 0.02 },
+        "offhand": { "stat": "cooldownReduction", "value": 0.06 }
+      }
+    },
+    {
+      "id": "rune_japanese_4",
+      "name": "鳥居太初印",
+      "shortName": "鳥初",
+      "glyph": "⛩",
+      "pantheon": "japanese",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#fecdd3",
+      "socketEffects": {
+        "weapon": { "stat": "japaneseSkillLevel", "value": 1 },
+        "armor": { "stat": "lifeLeechPct", "value": 0.03 },
+        "helm": { "stat": "critDamage", "value": 0.28 },
+        "offhand": { "stat": "allSkillLevel", "value": 1 }
+      }
+    },
+    {
+      "id": "rune_indian_1",
+      "name": "風吟凡印",
+      "shortName": "風凡",
+      "glyph": "अ",
+      "pantheon": "indian",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#5eead4",
+      "socketEffects": {
+        "weapon": { "stat": "areaPct", "value": 0.05 },
+        "armor": { "stat": "hpRegen", "value": 1.3 },
+        "helm": { "stat": "maxHp", "value": 26 },
+        "offhand": { "stat": "moveSpeed", "value": 8 }
+      }
+    },
+    {
+      "id": "rune_indian_2",
+      "name": "炎輪靈印",
+      "shortName": "炎靈",
+      "glyph": "र",
+      "pantheon": "indian",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#2dd4bf",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.08 },
+        "armor": { "stat": "armor", "value": 11 },
+        "helm": { "stat": "areaPct", "value": 0.07 },
+        "offhand": { "stat": "hpRegen", "value": 2.4 }
+      }
+    },
+    {
+      "id": "rune_indian_3",
+      "name": "蓮脈聖印",
+      "shortName": "蓮聖",
+      "glyph": "य",
+      "pantheon": "indian",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#14b8a6",
+      "socketEffects": {
+        "weapon": { "stat": "areaPct", "value": 0.11 },
+        "armor": { "stat": "maxHp", "value": 68 },
+        "helm": { "stat": "lifeOnKill", "value": 2.8 },
+        "offhand": { "stat": "damagePct", "value": 0.11 }
+      }
+    },
+    {
+      "id": "rune_indian_4",
+      "name": "三界太初印",
+      "shortName": "界初",
+      "glyph": "ॐ",
+      "pantheon": "indian",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#99f6e4",
+      "socketEffects": {
+        "weapon": { "stat": "indianSkillLevel", "value": 1 },
+        "armor": { "stat": "areaPct", "value": 0.16 },
+        "helm": { "stat": "allSkillLevel", "value": 1 },
+        "offhand": { "stat": "maxHp", "value": 92 }
+      }
+    },
+    {
+      "id": "rune_goetia_1",
+      "name": "鑰隙凡印",
+      "shortName": "鑰凡",
+      "glyph": "△",
+      "pantheon": "goetia",
+      "tier": 1,
+      "tierLabel": "凡印",
+      "minIlvl": 1,
+      "weight": 100,
+      "color": "#d8b4fe",
+      "socketEffects": {
+        "weapon": { "stat": "cooldownReduction", "value": 0.03 },
+        "armor": { "stat": "magicFind", "value": 0.09 },
+        "helm": { "stat": "critChance", "value": 0.025 },
+        "offhand": { "stat": "attackSpeedPct", "value": 0.05 }
+      }
+    },
+    {
+      "id": "rune_goetia_2",
+      "name": "秘門靈印",
+      "shortName": "門靈",
+      "glyph": "◇",
+      "pantheon": "goetia",
+      "tier": 2,
+      "tierLabel": "靈印",
+      "minIlvl": 4,
+      "weight": 42,
+      "color": "#c084fc",
+      "socketEffects": {
+        "weapon": { "stat": "damagePct", "value": 0.085 },
+        "armor": { "stat": "cooldownReduction", "value": 0.04 },
+        "helm": { "stat": "areaPct", "value": 0.07 },
+        "offhand": { "stat": "critChance", "value": 0.04 }
+      }
+    },
+    {
+      "id": "rune_goetia_3",
+      "name": "星契聖印",
+      "shortName": "契聖",
+      "glyph": "✡",
+      "pantheon": "goetia",
+      "tier": 3,
+      "tierLabel": "聖印",
+      "minIlvl": 8,
+      "weight": 16,
+      "color": "#a855f7",
+      "socketEffects": {
+        "weapon": { "stat": "critChance", "value": 0.055 },
+        "armor": { "stat": "damagePct", "value": 0.12 },
+        "helm": { "stat": "cooldownReduction", "value": 0.06 },
+        "offhand": { "stat": "magicFind", "value": 0.2 }
+      }
+    },
+    {
+      "id": "rune_goetia_4",
+      "name": "柱神太初印",
+      "shortName": "柱初",
+      "glyph": "✶",
+      "pantheon": "goetia",
+      "tier": 4,
+      "tierLabel": "太初神印",
+      "minIlvl": 12,
+      "weight": 5,
+      "color": "#e9d5ff",
+      "socketEffects": {
+        "weapon": { "stat": "goetiaSkillLevel", "value": 1 },
+        "armor": { "stat": "cooldownReduction", "value": 0.08 },
+        "helm": { "stat": "allSkillLevel", "value": 1 },
+        "offhand": { "stat": "damagePct", "value": 0.18 }
+      }
+    }
+  ]
+}

@@ -227,6 +227,35 @@ export function createAudioEngine(initialPrefs = {}) {
     [293.66, 261.63, 220, 164.81].forEach((f, i) => tone(f, f * 0.96, 0.34, "sawtooth", 0.14, i * 0.11));
   }
 
+  function playRuneDrop(tier = 1) {
+    if (!canPlay(tier >= 3 ? "rune_high" : "rune", tier >= 3 ? 180 : 110)) return;
+    if (tier >= 4) {
+      tone(587.33, 587.33, 0.55, "triangle", 0.25, 0);
+      tone(880, 880, 0.65, "sine", 0.24, 0.08);
+      tone(1174.66, 1174.66, 0.8, "sine", 0.26, 0.16);
+      noiseBurst(0.28, 3000, 0.08, 0.16);
+    } else if (tier >= 3) {
+      tone(523.25, 523.25, 0.4, "triangle", 0.22, 0);
+      tone(783.99, 783.99, 0.5, "sine", 0.2, 0.08);
+    } else {
+      tone(660, 880, 0.16, "triangle", 0.15, 0);
+    }
+  }
+
+  function playRuneword() {
+    if (!canPlay("runeword", 260)) return;
+    [392, 493.88, 587.33, 783.99, 987.77, 1174.66].forEach((f, i) =>
+      tone(f, f, 0.68, i % 2 === 0 ? "triangle" : "sine", 0.22, i * 0.07)
+    );
+    noiseBurst(0.38, 2600, 0.1, 0.2);
+  }
+
+  function playCharmPlace() {
+    if (!canPlay("charm", 80)) return;
+    tone(320, 480, 0.08, "triangle", 0.14, 0);
+    tone(640, 520, 0.06, "sine", 0.09, 0.03);
+  }
+
   return {
     unlock,
     setMuted,
@@ -248,5 +277,8 @@ export function createAudioEngine(initialPrefs = {}) {
     playBossSpawn,
     playStageClear,
     playGameOver,
+    playRuneDrop,
+    playRuneword,
+    playCharmPlace,
   };
 }

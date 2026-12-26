@@ -1,16 +1,41 @@
 /**
- * 重鑄爐系統（v2.0）：clean / hellforge
- * - 支援 10 格紙娃娃（左右指環相容）與共享通貨/統計
- * - 阻擋未鑑定裝備（須先在背包執行神諭鑑定）
- * - 保留虛質 / 孔數 / canSocketCube 屬性，並於時間窗內二次確認 + try / finally 解鎖
+ * 重鑄方塊系統（v2.0 Phase 2 — 完整 8 配方）：
+ * 1. clean (淨化重鑄)
+ * 2. hellforge (神火淬鍊)
+ * 3. rune_upgrade (符文升階 — 由 runes.js 執行，於此處統一列示)
+ * 4. socket_base (底材隨機打孔，嚴格阻擋虛質)
+ * 5. clear_sockets (清空鑲孔，還原空孔灰底材並銷毀符文)
+ * 6. upgrade_base (底材升階：凡品 -> 靈品 -> 聖品，保留詞條/套裝/暗金/符文/虛質)
+ * 7. craft_orange (手工鍛造橙裝：藍裝 + 1 符文 + 通貨 -> 高階保障 crafted)
+ * 8. reroll_charm (咒符重洗：重骰共享咒符袋內已鑑定咒符詞條，保留形狀與 iLvl)
+ * 所有不可逆/高風險配方維持 5 秒二次確認窗與 try / finally 解鎖。
  */
 
-import { cloneItem, computeItemPower, createItemFromBase, createMythicItem, isSlotCompatible, randomInt, weightedPick } from "./loot.js";
+import { rerollCharm } from "./charms.js";
+import {
+  cloneItem,
+  computeItemPower,
+  createCraftedItemFromMagic,
+  createItemFromBase,
+  createMythicItem,
+  isSlotCompatible,
+  randomInt,
+  rollImplicit,
+  weightedPick,
+} from "./loot.js";
+import { getRuneCount } from "./runes.js";
 import { getActiveCharacter } from "./state.js";
+
+function getIlvlSocketCap(ilvl, data) {
+  for (const row of data.treasure.ilvlSocketCaps || []) {
+    if (ilvl <= row.maxIlvl) return row.cap;
+  }
+  return 6;
+}
 
 export function createForgeController() {
   let busy = false;
-  let pending = null; // { itemId, mode, requestedAt, expiresAt }
+  let pending = null; // { itemId, mode, extra, requestedAt, expiresAt }
 
   function getOwner(persistent) {
     return getActiveCharacter(persistent) || persistent;
@@ -33,6 +58,13 @@ export function createForgeController() {
       return { item: owner.bag[idx], location: "bag", slot: owner.bag[idx].slot, index: idx, owner };
     }
     return null;
+  }
+
+  function findCharm(persistent, charmId) {
+    const shared = getShared(persistent);
+    const idx = (shared?.charmBag || []).findIndex((c) => c && c.id === charmId);
+    if (idx === -1) return null;
+    return { charm: shared.charmBag[idx], index: idx, shared };
   }
 
   function replaceItemRef(located, nextItem) {
@@ -67,10 +99,28 @@ export function createForgeController() {
     }
   }
 
-  function canForge(persistent, itemId, mode, data) {
+  function canForge(persistent, targetId, mode, data, extra = {}) {
     const recipe = data.forgeRules.recipes[mode];
     if (!recipe) return { ok: false, reason: `未知鍛造模式：${mode}` };
-    const located = findItem(persistent, itemId);
+    if (mode === "rune_upgrade") {
+      return { ok: false, reason: "請前往「符文」分頁進行 3 合 1 升階或跨系轉換。" };
+    }
+
+    if (mode === "reroll_charm") {
+      const locatedCharm = findCharm(persistent, targetId);
+      if (!locatedCharm) return { ok: false, reason: "請先選擇共享咒符袋中的咒符（匣內咒符請先移出）。" };
+      if (locatedCharm.charm.identified === false) {
+        return { ok: false, reason: "請先鑑定此咒符再重洗。" };
+      }
+      const afford = canAfford(persistent, recipe.costs);
+      if (!afford.ok) {
+        const cName = data.maps.currencies.get(afford.missingCurrency)?.name || afford.missingCurrency;
+        return { ok: false, reason: `材料不足：尚缺 ${cName} ×${afford.missingAmount}` };
+      }
+      return { ok: true, recipe, locatedCharm };
+    }
+
+    const located = findItem(persistent, targetId);
     if (!located) return { ok: false, reason: "找不到目標裝備。" };
     const { item } = located;
     if (item.identified === false) {
@@ -79,10 +129,54 @@ export function createForgeController() {
     if (item.corrupted && !recipe.allowCorrupted) {
       return { ok: false, reason: "此裝備已被神火侵蝕或裂變鎖定，無法再重鑄。" };
     }
-    if (!recipe.allowedRarities.includes(item.rarity)) {
+    if (Array.isArray(recipe.allowedRarities) && !recipe.allowedRarities.includes(item.rarity)) {
       const rarLabel = data.treasure.rarities[item.rarity]?.label || item.rarity;
       return { ok: false, reason: `${recipe.name} 無法用於「${rarLabel}」裝備。` };
     }
+
+    if (mode === "clean" && Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0) {
+      return { ok: false, reason: "孔內仍有符文，請先使用「清空鑲孔」再淨化重鑄。" };
+    }
+    if (mode === "socket_base") {
+      const base = data.maps.bases.get(item.baseId);
+      if (item.ethereal) {
+        return { ok: false, reason: "虛質裝備無法常規打孔。" };
+      }
+      if ((item.sockets || 0) > 0) {
+        return { ok: false, reason: "此裝備已經有鑲孔了。" };
+      }
+      if (!base || (base.maxSockets || 0) <= 0) {
+        return { ok: false, reason: "此裝備部位不支援鑲孔。" };
+      }
+    } else if (mode === "clear_sockets") {
+      const hasRunes = Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0;
+      if (!hasRunes && item.rarity !== "runeword") {
+        return { ok: false, reason: "此裝備孔內沒有可清除的符文或符文之語。" };
+      }
+    } else if (mode === "upgrade_base") {
+      const curTier = item.baseTier || "normal";
+      const nextTier = curTier === "normal" ? "exceptional" : curTier === "exceptional" ? "elite" : null;
+      if (!nextTier) {
+        return { ok: false, reason: "此裝備底材已達最高階（聖品）。" };
+      }
+      const nextBase = data.maps.basesBySlotTier?.get(`${item.slot}:${nextTier}`);
+      if (!nextBase) {
+        return { ok: false, reason: "找不到可升階的對應底材。" };
+      }
+    } else if (mode === "craft_orange") {
+      const styleId = extra?.craftStyle || "blood";
+      if (!data.maps.craftStyles?.has(styleId)) {
+        return { ok: false, reason: "請選擇有效的手工工藝路線。" };
+      }
+      const runeId = extra?.runeId;
+      if (!runeId || !data.maps.runes?.has(runeId)) {
+        return { ok: false, reason: "請先選擇 1 枚用來獻祭的符文。" };
+      }
+      if (getRuneCount(persistent, runeId) < 1) {
+        return { ok: false, reason: `符文「${data.maps.runes.get(runeId)?.name || runeId}」庫存不足。` };
+      }
+    }
+
     const afford = canAfford(persistent, recipe.costs);
     if (!afford.ok) {
       const cName = data.maps.currencies.get(afford.missingCurrency)?.name || afford.missingCurrency;
@@ -227,57 +321,174 @@ export function createForgeController() {
     };
   }
 
-  function requestOrConfirm(persistent, itemId, mode, data, now = performance.now(), hooks = {}) {
+  function executeSocketBase(located, data, rng) {
+    const prev = located.item;
+    const base = data.maps.bases.get(prev.baseId);
+    const maxCap = Math.max(1, Math.min(base.maxSockets || 1, getIlvlSocketCap(prev.ilvl || 1, data)));
+    const rolled = randomInt(1, maxCap, rng);
+    const next = cloneItem(prev);
+    next.sockets = rolled;
+    next.maxSockets = base.maxSockets || rolled;
+    next.socketedRunes = [];
+    next.canSocketCube = false;
+    next.powerScore = computeItemPower(next, data);
+    return {
+      outcomeId: "socket_base",
+      outcomeLabel: "打孔成功",
+      item: next,
+      message: `已在「${next.name}」鑿開 ${rolled} 個鑲孔（上限 ${maxCap}）。`,
+    };
+  }
+
+  function executeClearSockets(located, data) {
+    const prev = located.item;
+    const base = data.maps.bases.get(prev.baseId);
+    const next = cloneItem(prev);
+    next.rarity = "normal";
+    next.name = base ? base.name : prev.baseName;
+    next.socketedRunes = [];
+    next.runewordId = null;
+    next.runewordMode = null;
+    next.affixes = [];
+    next.uniqueEffect = null;
+    next.flavor = null;
+    next.pantheon = null;
+    next.identified = true;
+    next.canSocketCube = false;
+    next.powerScore = computeItemPower(next, data);
+    return {
+      outcomeId: "clear_sockets",
+      outcomeLabel: "已清空鑲孔",
+      item: next,
+      message: `已清除所有符文／符文之語，還原為 ${next.sockets} 孔灰底「${next.name}」。`,
+    };
+  }
+
+  function executeUpgradeBase(located, data, rng) {
+    const prev = located.item;
+    const curTier = prev.baseTier || "normal";
+    const nextTier = curTier === "normal" ? "exceptional" : "elite";
+    const nextBase = data.maps.basesBySlotTier.get(`${prev.slot}:${nextTier}`);
+    const next = cloneItem(prev);
+    const rarityDef = data.treasure.rarities[next.rarity] || data.treasure.rarities.normal;
+    const ethCfg = data.treasure.etherealConfig || { implicitMultiplier: 1.5, reqLevelReduction: 3 };
+    const ethMult = next.ethereal ? ethCfg.implicitMultiplier || 1.5 : 1.0;
+
+    next.baseId = nextBase.id;
+    next.baseName = nextBase.name;
+    next.baseTier = nextBase.baseTier;
+    next.tierLabel = nextBase.tierLabel;
+    next.maxSockets = nextBase.maxSockets || next.maxSockets || 0;
+    next.reqLevel = Math.max(1, (nextBase.reqLevel || 1) - (next.ethereal ? ethCfg.reqLevelReduction || 0 : 0));
+    next.implicit = rollImplicit(nextBase, next.ilvl, rarityDef.ilvlScale ?? 1.0, ethMult, data, rng);
+    if (!next.mythicId && !next.setPieceId) {
+      next.sprite = nextBase.sprite || null;
+    }
+    if (next.rarity === "normal" && !next.corrupted) {
+      next.name = nextBase.name;
+    }
+    next.powerScore = computeItemPower(next, data);
+    return {
+      outcomeId: "upgrade_base",
+      outcomeLabel: "底材升階完成",
+      item: next,
+      message: `已將底材升階為「${nextBase.tierLabel}・${nextBase.name}」，詞條與虛質皆完整保留！`,
+    };
+  }
+
+  function executeCraftOrange(persistent, located, extra, data, rng) {
+    const shared = getShared(persistent);
+    const styleDef = data.maps.craftStyles.get(extra.craftStyle || "blood");
+    const runeDef = data.maps.runes.get(extra.runeId);
+    shared.runes[extra.runeId] = Math.max(0, (shared.runes[extra.runeId] || 0) - 1);
+    const crafted = createCraftedItemFromMagic(located.item, styleDef, data, rng);
+    return {
+      outcomeId: "craft_orange",
+      outcomeLabel: "手工鍛造完成",
+      item: crafted,
+      message: `獻祭「${runeDef.glyph} ${runeDef.name}」鑄成「${crafted.name}」（高階保障保護）！`,
+    };
+  }
+
+  function requestOrConfirm(persistent, targetId, mode, data, now = performance.now(), hooks = {}) {
     if (busy) {
       return { status: "BUSY", message: "鍛造爐正忙碌中，請稍候。" };
     }
 
-    const check = canForge(persistent, itemId, mode, data);
+    const extra = hooks.extra || {};
+    const check = canForge(persistent, targetId, mode, data, extra);
     if (!check.ok) {
-      if (pending && (pending.itemId === itemId || now > pending.expiresAt)) {
+      if (pending && (pending.itemId === targetId || now > pending.expiresAt)) {
         pending = null;
       }
       return { status: "INVALID", message: check.reason };
     }
 
-    const { recipe, located } = check;
-    const isSamePending = pending && pending.itemId === itemId && pending.mode === mode;
+    const { recipe } = check;
+    const isSamePending = pending && pending.itemId === targetId && pending.mode === mode;
     const isExpired = pending && now > pending.expiresAt;
 
     if (!isSamePending || isExpired) {
       pending = {
-        itemId,
+        itemId: targetId,
         mode,
+        extra: { ...extra },
         requestedAt: now,
         expiresAt: now + (recipe.confirmWindowMs || 5000),
       };
       return {
         status: "CONFIRM_REQUIRED",
         expiredPrevious: Boolean(isSamePending && isExpired),
-        itemId,
+        itemId: targetId,
         mode,
         remainingMs: recipe.confirmWindowMs || 5000,
         expiresAt: pending.expiresAt,
         cost: recipe.costs,
-        message: isSamePending && isExpired
-          ? "確認時間已逾時，請再次點擊確認執行。"
-          : `請於 ${(recipe.confirmWindowMs / 1000).toFixed(0)} 秒內再次點擊以確認「${recipe.name}」。`,
+        message:
+          isSamePending && isExpired
+            ? "確認時間已逾時，請再次點擊確認執行。"
+            : `請於 ${(recipe.confirmWindowMs / 1000).toFixed(0)} 秒內再次點擊以確認「${recipe.name}」。`,
       };
     }
 
     const rng = hooks.rng || Math.random;
-    const beforeItem = cloneItem(located.item);
     const shared = getShared(persistent);
+    const effectiveExtra = Object.keys(extra).length > 0 ? extra : pending.extra || {};
     busy = true;
     try {
       if (typeof hooks.beforeApply === "function") {
-        hooks.beforeApply({ item: located.item, mode });
+        hooks.beforeApply({ targetId, mode });
       }
+
+      if (mode === "reroll_charm") {
+        const { locatedCharm } = check;
+        const beforeCharm = JSON.parse(JSON.stringify(locatedCharm.charm));
+        deductCosts(persistent, recipe.costs);
+        rerollCharm(locatedCharm.charm, data, rng);
+        shared.stats.forgeCount = (shared.stats.forgeCount || 0) + 1;
+        return {
+          status: "SUCCESS",
+          mode,
+          outcomeId: "reroll_charm",
+          outcomeLabel: "咒符重洗完成",
+          beforeItem: beforeCharm,
+          afterItem: JSON.parse(JSON.stringify(locatedCharm.charm)),
+          relocatedToBag: false,
+          message: `已重洗咒符為「${locatedCharm.charm.name}」！`,
+        };
+      }
+
+      const { located } = check;
+      const beforeItem = cloneItem(located.item);
       deductCosts(persistent, recipe.costs);
-      const res =
-        mode === "hellforge"
-          ? executeHellforge(located, recipe, data, rng)
-          : executeClean(located, recipe, data, rng);
+      let res;
+      if (mode === "hellforge") res = executeHellforge(located, recipe, data, rng);
+      else if (mode === "socket_base") res = executeSocketBase(located, data, rng);
+      else if (mode === "clear_sockets") res = executeClearSockets(located, data);
+      else if (mode === "upgrade_base") res = executeUpgradeBase(located, data, rng);
+      else if (mode === "craft_orange") res = executeCraftOrange(persistent, located, effectiveExtra, data, rng);
+      else res = executeClean(located, recipe, data, rng);
+
       const { relocatedToBag } = replaceItemRef(located, res.item);
       shared.stats.forgeCount = (shared.stats.forgeCount || 0) + 1;
       if (mode === "hellforge") {
@@ -303,6 +514,7 @@ export function createForgeController() {
 
   return {
     findItem,
+    findCharm,
     canForge,
     getPending,
     cancelPending,
