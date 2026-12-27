@@ -7,6 +7,7 @@
  */
 
 import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
+import { addCoreGauge, getTreePassiveValue, grantHeroShield, onCoreEvent, setIndianStance, updatePantheonCore } from "./pantheonCore.js";
 import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getActiveCharacter, getEffectiveSkillParams, grantCharacterXp } from "./state.js";
 
 function clamp(v, min, max) {
@@ -266,6 +267,11 @@ export class CombatEngine {
     run.shakeMag = Math.min(maxShake, Math.max(run.shakeMag || 0, amount));
   }
 
+  _pushText(run, x, y, text, color = "#fde047", isCrit = false) {
+    if (!run || !this.data) return;
+    pushFloatingText(run, x, y, text, color, isCrit, this.data);
+  }
+
   update(appState, rawDt, botMove, callbacks = {}) {
     const rules = appState.data.vessels.combatRules;
     const dt = Math.min(rules.maxFrameDt, Math.max(0, rawDt));
@@ -319,6 +325,15 @@ export class CombatEngine {
         buffsChanged = true;
       }
     }
+    if (run.timeSlowTimer > 0) {
+      run.timeSlowTimer = Math.max(0, run.timeSlowTimer - dt);
+      if (run.timeSlowTimer === 0) run.timeSlowPct = 0;
+    }
+
+    // 八大神系核心機制與八族血脈微天賦更新
+    if (updatePantheonCore(this, appState, dt, callbacks)) {
+      buffsChanged = true;
+    }
     if (buffsChanged) {
       run.heroStats = computeHeroStats(appState.persistent, run, appState.data);
     }
@@ -370,9 +385,15 @@ export class CombatEngine {
     this._updateSpawner(run, dt, appState.data, callbacks);
     this._updateWorldEvents(appState, dt, callbacks);
 
-    // 技能（orbit / burst / channel）
+    // 技能（完整 9 大多模態戰鬥引擎）
     this._updateSkills(appState, dt, callbacks);
     this._updateEchoQueue(appState, dt, callbacks);
+    this._updatePlayerProjectiles(appState, dt, callbacks);
+    this._updateDomains(appState, dt, callbacks);
+    this._updateAllies(appState, dt, callbacks);
+    this._updateTethers(appState, dt, callbacks);
+    this._updateInkMarks(appState, dt, callbacks);
+    this._updateElixirs(appState, dt, callbacks);
 
     // 機械傭兵 AI 與投射物
     this._updateMercenary(appState, dt, callbacks);
@@ -399,12 +420,15 @@ export class CombatEngine {
       return;
     }
 
-    // 檢查死亡
+    // 檢查死亡（天使不滅聖約免死）
     if (player.hp <= 0 && appState.state === "PLAYING") {
-      player.hp = 0;
-      this.audio?.playGameOver();
-      callbacks.onGameOver?.();
-      return;
+      const saveCheck = onCoreEvent(this, appState, "fatal_check", {}, callbacks);
+      if (!saveCheck?.saved) {
+        player.hp = 0;
+        this.audio?.playGameOver();
+        callbacks.onGameOver?.();
+        return;
+      }
     }
 
     // 檢查通關（擊敗首領）
@@ -520,6 +544,7 @@ export class CombatEngine {
   _dissolveEscorts(run, data) {
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
+      if (!e || e.hp <= 0) continue;
       if (e.isEscort && !e.isBoss) {
         spawnRingParticles(run, e.x, e.y, 10, e.outlineColor || "#fbbf24", 75, data);
         run.enemies.splice(i, 1);
@@ -803,8 +828,8 @@ export class CombatEngine {
     const data = appState.data;
     const player = run.player;
     const heroStats = run.heroStats;
-
-    const treeRanks = getActiveCharacter(appState.persistent)?.treeRanks || null;
+    const activeChar = getActiveCharacter(appState.persistent);
+    const treeRanks = activeChar?.treeRanks || null;
 
     for (const skillState of run.skills) {
       const def = data.maps.skills.get(skillState.id);
@@ -816,28 +841,79 @@ export class CombatEngine {
         const trailMax = def.trailLength || 6;
         if (!skillState.trails) skillState.trails = [];
 
+        // smartFaceBullets biases orbit angle slightly toward incoming projectiles
+        let baseAngle = skillState.angle;
+        if (params.smartFaceBullets && run.enemyProjectiles.length > 0) {
+          let nearestEp = null;
+          let minD = Infinity;
+          for (const ep of run.enemyProjectiles) {
+            const d = distSq(player.x, player.y, ep.x, ep.y);
+            if (d < minD) { minD = d; nearestEp = ep; }
+          }
+          if (nearestEp && minD < 260 * 260) {
+            baseAngle = Math.atan2(nearestEp.y - player.y, nearestEp.x - player.x);
+          }
+        }
+
         for (let i = 0; i < params.count; i++) {
-          const ang = skillState.angle + (Math.PI * 2 * i) / params.count;
-          const ox = player.x + Math.cos(ang) * params.orbitRadius;
-          const oy = player.y + Math.sin(ang) * params.orbitRadius;
+          const ang = baseAngle + (Math.PI * 2 * i) / params.count;
+          const rx = params.elliptical ? params.orbitRadius * 1.25 : params.orbitRadius;
+          const ry = params.elliptical ? params.orbitRadius * 0.68 : params.orbitRadius;
+          const ox = player.x + Math.cos(ang) * rx;
+          const oy = player.y + Math.sin(ang) * ry;
           const hitR = params.hitRadius;
 
           if (!skillState.trails[i]) skillState.trails[i] = [];
           skillState.trails[i].push({ x: ox, y: oy });
           if (skillState.trails[i].length > trailMax) skillState.trails[i].shift();
 
+          if (params.absorbProjectiles || params.reflectProjectiles) {
+            const absR = hitR + 14;
+            for (let p = run.enemyProjectiles.length - 1; p >= 0; p--) {
+              const ep = run.enemyProjectiles[p];
+              if (distSq(ox, oy, ep.x, ep.y) <= (absR + ep.radius) * (absR + ep.radius)) {
+                run.enemyProjectiles.splice(p, 1);
+                onCoreEvent(this, appState, "projectile_absorbed", {}, callbacks);
+                if (params.reflectProjectiles) {
+                  run.playerProjectiles.push({
+                    id: generateUid("ref"),
+                    x: ep.x,
+                    y: ep.y,
+                    vx: -ep.vx * 1.3,
+                    vy: -ep.vy * 1.3,
+                    speed: Math.hypot(ep.vx, ep.vy) * 1.3,
+                    radius: 10,
+                    life: 1.4,
+                    damage: params.damage * 1.25,
+                    critChance: params.critChance,
+                    pierce: 1,
+                    bounces: 0,
+                    hitSet: new Set(),
+                    color: def.secondaryColor || "#ffffff",
+                    secondaryColor: def.color,
+                  });
+                }
+              }
+            }
+          }
+
           for (let j = run.enemies.length - 1; j >= 0; j--) {
             const enemy = run.enemies[j];
+            if (!enemy || enemy.hp <= 0) continue;
             const minD = hitR + enemy.radius;
             if (distSq(ox, oy, enemy.x, enemy.y) <= minD * minD) {
               const lastHit = skillState.hitTimestamps.get(enemy.id) ?? -99;
               if (run.elapsed - lastHit >= params.hitCooldown) {
                 skillState.hitTimestamps.set(enemy.id, run.elapsed);
-                this._dealDamage(appState, enemy, params.damage, params.critChance, ox, oy, params.knockback, def.color, callbacks);
-                if (params.burnDamagePerTick > 0 && enemy.hp > 0) {
-                  enemy.burnTimer = params.burnDuration;
-                  enemy.burnDmg = Math.max(enemy.burnDmg, params.burnDamagePerTick);
-                }
+                const critAdd = params.critVsBlight && enemy.blightTimer > run.elapsed ? params.critVsBlight : 0;
+                this._dealDamage(appState, enemy, params.damage, params.critChance + critAdd, ox, oy, params.knockback, def.color, callbacks, {
+                  shieldBreakMult: params.shieldBreakMult,
+                  slowPct: params.slowPct,
+                  slowDuration: params.slowDuration,
+                  freezeDuration: params.freezeDuration,
+                  burnDamagePerTick: params.burnDamagePerTick,
+                  burnDuration: params.burnDuration,
+                });
               }
             }
           }
@@ -863,7 +939,10 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
-          this._triggerBurst(appState, def, params, false, callbacks);
+          const amp = this._consumeNextCastAmp(run);
+          const pMod = amp > 1 ? { ...params, damage: params.damage * amp } : params;
+          onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
+          this._triggerBurst(appState, def, pMod, false, callbacks);
           if (heroStats.burstEchoChance > 0 && Math.random() < heroStats.burstEchoChance) {
             run.echoQueue.push({ delay: data.vessels.combatRules.echoDelaySeconds, skillId: def.id, level: skillState.level });
           }
@@ -878,20 +957,32 @@ export class CombatEngine {
           if (skillState.channelTickTimer <= 0) {
             skillState.channelTickTimer = params.tickInterval;
             this.audio?.playChannelTick();
-            const endX = player.x + Math.cos(skillState.channelTargetAngle) * params.range;
-            const endY = player.y + Math.sin(skillState.channelTargetAngle) * params.range;
-            for (let j = run.enemies.length - 1; j >= 0; j--) {
-              const enemy = run.enemies[j];
-              const hitR = params.width * 0.5 + enemy.radius;
-              if (distToSegmentSq(enemy.x, enemy.y, player.x, player.y, endX, endY) <= hitR * hitR) {
-                this._dealDamage(appState, enemy, params.damagePerTick, params.critChance, player.x, player.y, params.knockback, def.color, callbacks);
-              }
+            const angles = params.twinBeams ? [skillState.channelTargetAngle - 0.14, skillState.channelTargetAngle + 0.14] : [skillState.channelTargetAngle];
+            let tickDmg = params.damagePerTick;
+            if (params.consumeKarma && run.core?.karmaPool > 0) {
+              tickDmg += run.core.karmaPool * 0.15;
+              run.core.karmaPool = Math.max(0, run.core.karmaPool * 0.85);
             }
-            for (let g = run.goblins.length - 1; g >= 0; g--) {
-              const gb = run.goblins[g];
-              const hitR = params.width * 0.5 + gb.radius;
-              if (distToSegmentSq(gb.x, gb.y, player.x, player.y, endX, endY) <= hitR * hitR) {
-                this._dealDamage(appState, gb, params.damagePerTick, params.critChance, player.x, player.y, 15, "#facc15", callbacks);
+            for (const ang of angles) {
+              const endX = player.x + Math.cos(ang) * params.range;
+              const endY = player.y + Math.sin(ang) * params.range;
+              for (let j = run.enemies.length - 1; j >= 0; j--) {
+                const enemy = run.enemies[j];
+                if (!enemy || enemy.hp <= 0) continue;
+                const hitR = params.width * 0.5 + enemy.radius;
+                if (distToSegmentSq(enemy.x, enemy.y, player.x, player.y, endX, endY) <= hitR * hitR) {
+                  this._dealDamage(appState, enemy, tickDmg, params.critChance, player.x, player.y, params.knockback, def.color, callbacks, {
+                    shieldBreakMult: params.shieldBreakMult,
+                    vulnerablePct: params.vulnerablePct,
+                  });
+                }
+              }
+              for (let g = run.goblins.length - 1; g >= 0; g--) {
+                const gb = run.goblins[g];
+                const hitR = params.width * 0.5 + gb.radius;
+                if (distToSegmentSq(gb.x, gb.y, player.x, player.y, endX, endY) <= hitR * hitR) {
+                  this._dealDamage(appState, gb, tickDmg, params.critChance, player.x, player.y, 15, "#facc15", callbacks);
+                }
               }
             }
           }
@@ -908,8 +999,944 @@ export class CombatEngine {
             skillState.channelTimer = params.duration;
             skillState.channelTickTimer = 0;
             skillState.channelTargetAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing;
+            onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
           }
         }
+      } else if (def.pattern === "projectile") {
+        skillState.cooldownTimer -= dt;
+        if (skillState.cooldownTimer <= 0) {
+          skillState.cooldownTimer = params.cooldown;
+          const amp = this._consumeNextCastAmp(run);
+          onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
+          this._triggerProjectile(appState, def, amp > 1 ? { ...params, damage: params.damage * amp } : params, callbacks);
+        }
+      } else if (def.pattern === "domain") {
+        skillState.cooldownTimer -= dt;
+        if (skillState.cooldownTimer <= 0) {
+          skillState.cooldownTimer = params.cooldown;
+          const amp = this._consumeNextCastAmp(run);
+          onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
+          this._triggerDomain(appState, def, amp > 1 ? { ...params, damage: params.damage * amp } : params, callbacks);
+        }
+      } else if (def.pattern === "minion") {
+        skillState.cooldownTimer -= dt;
+        const aliveCount = run.allies.filter((a) => a.alive && a.skillId === def.id).length;
+        if (skillState.cooldownTimer <= 0 || aliveCount === 0) {
+          if (aliveCount < (params.count || 1)) {
+            skillState.cooldownTimer = params.cooldown;
+            onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0 }, callbacks);
+            this._triggerMinion(appState, def, params, callbacks);
+          } else {
+            skillState.cooldownTimer = 1.0;
+          }
+        }
+      } else if (def.pattern === "dash_strike") {
+        skillState.cooldownTimer -= dt;
+        if (skillState.cooldownTimer <= 0) {
+          skillState.cooldownTimer = params.cooldown;
+          const amp = this._consumeNextCastAmp(run);
+          onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
+          this._triggerDashStrike(appState, def, amp > 1 ? { ...params, damage: params.damage * amp } : params, callbacks);
+        }
+      } else if (def.pattern === "tether") {
+        skillState.cooldownTimer -= dt;
+        if (skillState.cooldownTimer <= 0) {
+          skillState.cooldownTimer = params.cooldown;
+          onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0 }, callbacks);
+          this._triggerTether(appState, def, params, callbacks);
+        }
+      } else if (def.pattern === "buff") {
+        skillState.cooldownTimer -= dt;
+        if (skillState.cooldownTimer <= 0) {
+          skillState.cooldownTimer = params.cooldown;
+          onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
+          this._triggerBuff(appState, def, params, callbacks);
+        }
+      }
+    }
+  }
+
+  _consumeNextCastAmp(run) {
+    if (run.core?.nextCastAmp) {
+      run.core.nextCastAmp = false;
+      return 1.15;
+    }
+    return 1;
+  }
+
+  _triggerProjectile(appState, def, params, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    const count = Math.max(1, params.count || 1);
+    const target = params.prioritizeBoss
+      ? run.enemies.find((e) => e.isBoss) || this._findPriorityEnemy(run, 680)
+      : this._findPriorityEnemy(run, 640);
+    const baseAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing || 0;
+    const spread = count > 1 ? Math.min(1.8, (params.arcCone ? 0.65 : 0.24 * (count - 1))) : 0;
+
+    if (run.playerProjectiles.length > 90) {
+      run.playerProjectiles.splice(0, run.playerProjectiles.length - 90);
+    }
+
+    for (let i = 0; i < count; i++) {
+      const ang = count === 1 ? baseAng : baseAng - spread / 2 + (spread * i) / (count - 1);
+      const speed = params.speed || 500;
+      run.playerProjectiles.push({
+        id: generateUid("pp"),
+        skillId: def.id,
+        x: player.x + Math.cos(ang) * 14,
+        y: player.y + Math.sin(ang) * 14,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed,
+        speed,
+        radius: params.radius || 12,
+        life: params.life || 2.2,
+        maxLife: params.life || 2.2,
+        damage: params.damage,
+        critChance: params.critChance,
+        pierce: params.pierce || 0,
+        bounces: params.bounces || 0,
+        boomerang: Boolean(params.boomerang),
+        returning: false,
+        homing: Boolean(params.homing),
+        prioritizeBoss: Boolean(params.prioritizeBoss),
+        splitCount: params.splitCount || 0,
+        wallBounce: Boolean(params.wallBounce),
+        rollGrow: Boolean(params.rollGrow),
+        passThroughStargateBuff: Boolean(params.passThroughStargateBuff),
+        stargateBuffed: false,
+        attachTether: Boolean(params.attachTether),
+        delayDetonate: params.delayDetonate || 0,
+        knockback: params.knockback || 35,
+        shieldBreakMult: params.shieldBreakMult || 1,
+        armorShred: params.armorShred || 0,
+        burnDamagePerTick: params.burnDamagePerTick || 0,
+        burnDuration: params.burnDuration || 0,
+        freezeDuration: params.freezeDuration || 0,
+        bleedDmg: params.bleedDmg || 0,
+        sinAdd: params.sinAdd || 0,
+        alchemyElement: params.alchemyElement || null,
+        wuxingElement: params.wuxingElement || null,
+        hitSet: new Set(),
+        color: def.color,
+        secondaryColor: def.secondaryColor || "#ffffff",
+        sprite: def.sprite || null,
+      });
+    }
+    if (params.fillLaurel && run.core?.id === "laurel_streak") {
+      addCoreGauge(this, appState, params.fillLaurel * 20, callbacks);
+    }
+  }
+
+  _triggerDomain(appState, def, params, callbacks) {
+    const run = appState.run;
+    const data = appState.data;
+    const rules = data.vessels.combatRules;
+    const player = run.player;
+    const sameCount = run.domains.filter((d) => d.skillId === def.id).length;
+    if (sameCount >= (params.maxCount || 2)) {
+      const oldestIdx = run.domains.findIndex((d) => d.skillId === def.id);
+      if (oldestIdx !== -1) run.domains.splice(oldestIdx, 1);
+    }
+    const spawnTotal = params.spawnCount || (params.stargate ? Math.min(2, (params.maxCount || 2) - run.domains.filter((d) => d.skillId === def.id).length) : 1);
+    const countToSpawn = Math.max(1, spawnTotal);
+
+    for (let i = 0; i < countToSpawn; i++) {
+      let tx = player.x;
+      let ty = player.y;
+      const target = params.trackBoss ? run.enemies.find((e) => e.isBoss) || this._findPriorityEnemy(run, 480) : this._findPriorityEnemy(run, 380);
+      if (params.stargate && countToSpawn >= 2) {
+        const ang = (player.facing || 0) + (i === 0 ? 0.5 : Math.PI - 0.5);
+        tx = clamp(player.x + Math.cos(ang) * 145, 72, rules.arenaWidth - 72);
+        ty = clamp(player.y + Math.sin(ang) * 145, 72, rules.arenaHeight - 72);
+      } else if (target && !params.edictType && !params.hourglassVisual) {
+        tx = clamp(target.x + randomFloat(-24, 24), 72, rules.arenaWidth - 72);
+        ty = clamp(target.y + randomFloat(-24, 24), 72, rules.arenaHeight - 72);
+      } else if (i > 0) {
+        const ang = (Math.PI * 2 * i) / countToSpawn;
+        tx = clamp(player.x + Math.cos(ang) * 130, 72, rules.arenaWidth - 72);
+        ty = clamp(player.y + Math.sin(ang) * 130, 72, rules.arenaHeight - 72);
+      }
+      run.domains.push({
+        id: generateUid("dom"),
+        skillId: def.id,
+        x: tx,
+        y: ty,
+        radius: params.radius || 140,
+        life: params.duration || 5.0,
+        maxLife: params.duration || 5.0,
+        tickInterval: params.tickInterval || 0.55,
+        tickTimer: 0.08,
+        damage: params.damage || 22,
+        critChance: params.critChance,
+        color: def.color,
+        secondaryColor: def.secondaryColor || "#ffffff",
+        pullStrength: params.pullStrength || 0,
+        slowPct: params.slowPct || 0,
+        blockProjectiles: Boolean(params.blockProjectiles),
+        absorbProjectiles: Boolean(params.absorbProjectiles),
+        pylonArc: Boolean(params.pylonArc),
+        stargate: Boolean(params.stargate),
+        radialShotCount: params.radialShotCount || 0,
+        radialInterval: params.radialInterval || 1.1,
+        radialTimer: 0.4,
+        spawnElixirs: Boolean(params.spawnElixirs),
+        elixirTimer: 2.2,
+        edictType: params.edictType || null,
+        timeSlowPct: params.timeSlowPct || 0,
+        healPct: params.healPct || 0,
+        shieldGainPct: params.shieldGainPct || 0,
+        healMerc: params.healMerc || 0,
+        armorShred: params.armorShred || 0,
+        vulnerablePct: params.vulnerablePct || 0,
+        antiHeal: Boolean(params.antiHeal),
+        sealAffixDuration: params.sealAffixDuration || 0,
+        freezeDuration: params.freezeDuration || 0,
+        burnDamagePerTick: params.burnDamagePerTick || 0,
+        burnDuration: params.burnDuration || 0,
+        poisonDot: Boolean(params.poisonDot),
+        blightMark: Boolean(params.blightMark),
+        sinAdd: params.sinAdd || 0,
+        alchemyElement: params.alchemyElement || null,
+        applyAllAlchemy: Boolean(params.applyAllAlchemy),
+        applyAllWuxing: Boolean(params.applyAllWuxing),
+        convertToGold: Boolean(params.convertToGold),
+        duatWardZone: Boolean(params.duatWardZone),
+        trackBoss: Boolean(params.trackBoss),
+        sigilDetonate: Boolean(params.sigilDetonate),
+        finalBoomDmg: params.sigilDetonate ? (params.damage || 30) * 1.65 : 0,
+        blackHoleVisual: Boolean(params.blackHoleVisual),
+        pyramidTag: Boolean(params.pyramidTag),
+        mandalaVisual: Boolean(params.mandalaVisual),
+      });
+    }
+    if (params.timeSlowPct > 0) {
+      run.timeSlowTimer = Math.max(run.timeSlowTimer || 0, params.duration || 2.2);
+      run.timeSlowPct = Math.max(run.timeSlowPct || 0, params.timeSlowPct);
+    }
+    if (params.bolts > 0) {
+      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 70, params.radius || 260, params.damage * 0.9, params.critChance, def.color, callbacks);
+    }
+  }
+
+  _triggerMinion(appState, def, params, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    const existing = run.allies.filter((a) => a.alive && a.skillId === def.id);
+    const needed = Math.max(0, (params.count || 1) - existing.length);
+    for (let i = 0; i < needed; i++) {
+      const ang = randomFloat(0, Math.PI * 2);
+      run.allies.push({
+        id: generateUid("ally"),
+        skillId: def.id,
+        unitType: params.unitType || "summon",
+        unitName: params.unitName || def.name,
+        attackType: params.attackType || "melee",
+        x: player.x + Math.cos(ang) * 46,
+        y: player.y + Math.sin(ang) * 46,
+        vx: 0,
+        vy: 0,
+        hp: params.hp || 120,
+        maxHp: params.hp || 120,
+        damage: params.damage || 18,
+        critChance: params.critChance,
+        speed: params.speed || 175,
+        radius: params.radius || 15,
+        attackCooldown: params.attackCooldown || 0.72,
+        attackTimer: 0.25,
+        attackRange: params.attackRange || (params.attackType === "ranged" ? 260 : 52),
+        life: params.duration >= 900 ? 9999 : (params.duration || 20),
+        shieldPulse: params.allyShieldPulse || 0,
+        shieldPulseTimer: 2.5,
+        redirectTruePct: params.redirectTruePct || 0,
+        sinAdd: params.sinAdd || 0,
+        shieldBreakMult: params.shieldBreakMult || 1,
+        slowPct: params.slowPct || 0,
+        pierce: params.pierce || 0,
+        slamAoe: params.slamAoe || 0,
+        color: def.color,
+        secondaryColor: def.secondaryColor || "#ffffff",
+        alive: true,
+        hitFlash: 0,
+      });
+    }
+    this._pushText(run, player.x, player.y - 36, `召喚 ${def.name}`, def.secondaryColor || def.color, false);
+  }
+
+  _triggerDashStrike(appState, def, params, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    const target = this._findPriorityEnemy(run, 540);
+    const baseAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing || 0;
+    const lanes = params.lanes || 1;
+    const len = params.length || 340;
+    const width = params.width || 48;
+
+    this.addShake(run, 5.5);
+    if (params.clearEnemyProjectiles) run.enemyProjectiles.length = 0;
+
+    for (let i = 0; i < lanes; i++) {
+      const ang = lanes === 1 ? baseAng : baseAng - 0.36 + (0.72 * i) / (lanes - 1);
+      const sx = player.x - Math.cos(ang) * 40;
+      const sy = player.y - Math.sin(ang) * 40;
+      const ex = player.x + Math.cos(ang) * len;
+      const ey = player.y + Math.sin(ang) * len;
+      run.effects.push({
+        type: "dash_lane",
+        x1: sx,
+        y1: sy,
+        x2: ex,
+        y2: ey,
+        width,
+        color: def.color,
+        secondaryColor: def.secondaryColor || "#ffffff",
+        life: 0.38,
+        maxLife: 0.38,
+      });
+      if (params.inkDelayBurst > 0) {
+        run.inkMarks.push({
+          x1: sx, y1: sy, x2: ex, y2: ey, width: width * 1.15,
+          timer: params.inkDelayBurst, damage: params.damage * 1.05,
+          critChance: params.critChance + 0.08, color: def.color,
+        });
+      }
+      for (let j = run.enemies.length - 1; j >= 0; j--) {
+        const enemy = run.enemies[j];
+        if (!enemy || enemy.hp <= 0) continue;
+        const hitR = width * 0.5 + enemy.radius;
+        if (distToSegmentSq(enemy.x, enemy.y, sx, sy, ex, ey) <= hitR * hitR) {
+          this._dealDamage(appState, enemy, params.damage, params.critChance, player.x, player.y, params.knockback, def.color, callbacks, {
+            shieldBreakMult: params.shieldBreakMult,
+            armorShred: params.armorShred,
+            vulnerablePct: params.vulnerablePct,
+            burnDamagePerTick: params.burnDamagePerTick,
+            burnDuration: params.burnDuration,
+            alchemyElement: params.alchemyElement,
+            blightMark: params.blightMark,
+          });
+        }
+      }
+    }
+    if (params.spawnProjectiles > 0) {
+      for (let i = 0; i < params.spawnProjectiles; i++) {
+        const a = (Math.PI * 2 * i) / params.spawnProjectiles;
+        run.playerProjectiles.push({
+          id: generateUid("dp"),
+          x: player.x, y: player.y,
+          vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, speed: 480, radius: 10, life: 1.2,
+          damage: params.damage * 0.55, critChance: params.critChance, pierce: 1, bounces: 0,
+          hitSet: new Set(), color: def.color, secondaryColor: def.secondaryColor || "#ffffff",
+        });
+      }
+    }
+    if (params.spawnSoldiers > 0) {
+      for (let i = 0; i < params.spawnSoldiers; i++) {
+        const a = (Math.PI * 2 * i) / params.spawnSoldiers;
+        run.allies.push({
+          id: generateUid("tro"),
+          skillId: def.id,
+          unitType: "trojan_soldier",
+          unitName: "木馬伏兵",
+          attackType: "melee",
+          x: player.x + Math.cos(a) * 42, y: player.y + Math.sin(a) * 42,
+          vx: 0, vy: 0, hp: 140, maxHp: 140, damage: params.damage * 0.48,
+          critChance: params.critChance, speed: 190, radius: 13,
+          attackCooldown: 0.65, attackTimer: 0.2, attackRange: 48, life: 8.5,
+          color: def.color, secondaryColor: def.secondaryColor || "#fff", alive: true, hitFlash: 0,
+        });
+      }
+    }
+    if (params.bolts > 0) {
+      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 64, 300, params.damage * 0.65, params.critChance, def.color, callbacks);
+    }
+  }
+
+  _triggerTether(appState, def, params, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    if (params.symbiotic) {
+      // 天使共生光束：優先連向存活傭兵，單人無傭兵則自動連向光翼虛影
+      const existIdx = run.tethers.findIndex((t) => t.symbiotic);
+      if (existIdx !== -1) run.tethers.splice(existIdx, 1);
+      run.tethers.push({
+        id: generateUid("tth"),
+        skillId: def.id,
+        symbiotic: true,
+        life: Math.min(20, params.duration || 12),
+        tickInterval: params.tickInterval || 0.25,
+        tickTimer: 0.1,
+        damage: params.damage,
+        critChance: params.critChance,
+        color: def.color,
+        secondaryColor: def.secondaryColor || "#ffffff",
+      });
+      return;
+    }
+
+    const candidates = [...run.enemies]
+      .filter((e) => Math.hypot(e.x - player.x, e.y - player.y) <= (params.range || 280) + 120)
+      .sort((a, b) => (b.isBoss ? 10 : 0) + (b.isElite ? 3 : 0) - ((a.isBoss ? 10 : 0) + (a.isElite ? 3 : 0)));
+    const maxLinks = Math.min(params.maxLinks || 3, candidates.length);
+    if (maxLinks < 1) return;
+    const pickedIds = candidates.slice(0, maxLinks).map((e) => e.id);
+    for (const eid of pickedIds) {
+      const e = run.enemies.find((x) => x.id === eid);
+      if (e) e.tetheredUntil = Math.max(e.tetheredUntil || 0, run.elapsed + (params.duration || 6.5));
+    }
+    run.tethers.push({
+      id: generateUid("tth"),
+      skillId: def.id,
+      symbiotic: false,
+      enemyIds: pickedIds,
+      sharePct: params.sharePct || 0.45,
+      life: params.duration || 6.5,
+      tickInterval: params.tickInterval || 0.35,
+      tickTimer: 0.12,
+      damage: params.damage * 0.45,
+      critChance: params.critChance,
+      slowPct: params.slowPct || 0,
+      freezeDuration: params.freezeDuration || 0,
+      pullStrength: params.pullStrength || 0,
+      color: def.color,
+      secondaryColor: def.secondaryColor || "#f5d0fe",
+    });
+  }
+
+  _triggerBuff(appState, def, params, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    const char = getActiveCharacter(appState.persistent);
+    const maxHp = Math.max(1, run.heroStats.maxHp);
+
+    if (params.stance) {
+      setIndianStance(run, params.stance, char, appState.data);
+      run.heroStats = computeHeroStats(appState.persistent, run, appState.data);
+    }
+    if (params.shieldGainPct > 0) grantHeroShield(run, maxHp * params.shieldGainPct, callbacks, 0.9);
+    if (params.healPct > 0) player.hp = Math.min(maxHp, player.hp + maxHp * params.healPct);
+    if (params.healAllies > 0) {
+      for (const al of run.allies) {
+        if (al.alive) al.hp = Math.min(al.maxHp, al.hp + al.maxHp * params.healAllies);
+      }
+    }
+    if (params.healMerc > 0 && run.merc?.alive) {
+      run.merc.hp = Math.min(run.merc.maxHp, run.merc.hp + run.merc.maxHp * params.healMerc);
+    }
+    if (params.cleanse) {
+      player.slowTimer = 0;
+      player.slowPct = 0;
+      player.curseTimer = 0;
+    }
+    if (params.clearEnemyProjectiles) run.enemyProjectiles.length = 0;
+    if (params.triggerThunderAvatar && run.core?.id === "thunder_charge") {
+      run.core.activeTimer = Math.max(run.core.activeTimer, params.triggerThunderAvatar);
+      run.core.activeLabel = "雷神附體";
+    }
+    if (params.triggerAscend && run.core?.id === "tribulation") {
+      if (player.hp / maxHp < 0.45 && params.safeShieldOnLowHp) {
+        grantHeroShield(run, maxHp * 0.42, callbacks, 0.9);
+      } else {
+        run.core.activeTimer = Math.max(run.core.activeTimer, params.triggerAscend);
+        run.core.activeLabel = "大羅金仙";
+      }
+    }
+    if (params.triggerAragami && run.core?.id === "hyakki_spirit") {
+      run.core.activeTimer = Math.max(run.core.activeTimer, params.triggerAragami);
+      run.core.activeLabel = run.allies.some((a) => a.alive) ? "荒神合體" : "百鬼憑依自身";
+    }
+    if (params.triggerSamadhi && run.core?.id === "seven_chakras") {
+      run.core.samadhiTimer = Math.max(run.core.samadhiTimer, params.triggerSamadhi);
+      run.core.activeTimer = Math.max(run.core.activeTimer, params.triggerSamadhi);
+      run.core.activeLabel = "千瓣蓮花三摩地";
+    }
+    if (params.damage > 0) {
+      const r = params.radius || 180;
+      run.effects.push({ type: "burst_ring", x: player.x, y: player.y, radius: r, color: def.color, secondaryColor: def.secondaryColor || "#ffffff", life: 0.45, maxLife: 0.45 });
+      for (let i = run.enemies.length - 1; i >= 0; i--) {
+        const e = run.enemies[i];
+        if (!e || e.hp <= 0) continue;
+        if (Math.hypot(e.x - player.x, e.y - player.y) <= r + e.radius) {
+          this._dealDamage(appState, e, params.damage, params.critChance, player.x, player.y, 110, def.color, callbacks, {
+            freezeDuration: params.freezeDuration,
+          });
+        }
+      }
+    }
+    if (params.bolts > 0) {
+      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 80, params.radius || 320, params.damage * 0.85, params.critChance, def.color, callbacks);
+    }
+  }
+
+  _strikeRandomBolts(appState, count, boltRadius, scanRadius, dmg, critChance, color, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    const cands = run.enemies.filter((e) => Math.hypot(e.x - player.x, e.y - player.y) <= scanRadius * 1.35);
+    for (let i = 0; i < count; i++) {
+      const picked = cands.length > 0 ? cands[randomInt(0, cands.length - 1)] : null;
+      const tx = picked ? picked.x : player.x + randomFloat(-scanRadius * 0.7, scanRadius * 0.7);
+      const ty = picked ? picked.y : player.y + randomFloat(-scanRadius * 0.7, scanRadius * 0.7);
+      run.effects.push({ type: "bolt", x: tx, y: ty, radius: boltRadius, color, secondaryColor: "#ffffff", life: 0.34, maxLife: 0.34 });
+      for (let j = run.enemies.length - 1; j >= 0; j--) {
+        const e = run.enemies[j];
+        if (!e || e.hp <= 0) continue;
+        if (Math.hypot(e.x - tx, e.y - ty) <= boltRadius + e.radius) {
+          this._dealDamage(appState, e, dmg, critChance, tx, ty, 60, color, callbacks);
+        }
+      }
+    }
+  }
+
+  _updatePlayerProjectiles(appState, dt, callbacks) {
+    const run = appState.run;
+    const rules = appState.data.vessels.combatRules;
+    const player = run.player;
+    for (let i = run.playerProjectiles.length - 1; i >= 0; i--) {
+      const pr = run.playerProjectiles[i];
+      pr.life -= dt;
+      if (pr.life <= 0) {
+        run.playerProjectiles.splice(i, 1);
+        continue;
+      }
+      if (pr.rollGrow) pr.radius = Math.min(68, pr.radius + 14 * dt);
+
+      if (pr.boomerang && !pr.returning && pr.life < (pr.maxLife || 2.2) * 0.45) {
+        pr.returning = true;
+        pr.hitSet.clear();
+      }
+      if (pr.returning) {
+        const dx = player.x - pr.x;
+        const dy = player.y - pr.y;
+        const d = Math.hypot(dx, dy) || 1;
+        pr.vx = (dx / d) * pr.speed * 1.15;
+        pr.vy = (dy / d) * pr.speed * 1.15;
+        if (d < 26) {
+          run.playerProjectiles.splice(i, 1);
+          continue;
+        }
+      } else if (pr.homing) {
+        let best = null;
+        let bestD = Infinity;
+        for (const e of run.enemies) {
+          if (pr.hitSet.has(e.id)) continue;
+          const d = distSq(pr.x, pr.y, e.x, e.y) * (pr.prioritizeBoss && e.isBoss ? 0.2 : 1);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+        if (best) {
+          const dx = best.x - pr.x;
+          const dy = best.y - pr.y;
+          const d = Math.hypot(dx, dy) || 1;
+          pr.vx += ((dx / d) * pr.speed - pr.vx) * Math.min(1, dt * 7);
+          pr.vy += ((dy / d) * pr.speed - pr.vy) * Math.min(1, dt * 7);
+        }
+      }
+
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+
+      if (pr.wallBounce) {
+        if (pr.x < 24 || pr.x > rules.arenaWidth - 24) { pr.vx *= -1; pr.x = clamp(pr.x, 24, rules.arenaWidth - 24); }
+        if (pr.y < 24 || pr.y > rules.arenaHeight - 24) { pr.vy *= -1; pr.y = clamp(pr.y, 24, rules.arenaHeight - 24); }
+      }
+
+      // Check Goetia stargate amplification!
+      if (pr.passThroughStargateBuff && !pr.stargateBuffed && run.domains.length > 0) {
+        for (const dm of run.domains) {
+          if (dm.stargate && Math.hypot(pr.x - dm.x, pr.y - dm.y) <= dm.radius) {
+            pr.stargateBuffed = true;
+            pr.damage *= 1.45;
+            pr.radius *= 1.25;
+            break;
+          }
+        }
+      }
+
+      let consumed = false;
+      for (let j = run.enemies.length - 1; j >= 0; j--) {
+        const e = run.enemies[j];
+        if (!e || e.hp <= 0) continue;
+        if (pr.hitSet.has(e.id)) continue;
+        const hitR = pr.radius + e.radius;
+        if (distSq(pr.x, pr.y, e.x, e.y) <= hitR * hitR) {
+          pr.hitSet.add(e.id);
+          this._dealDamage(appState, e, pr.damage, pr.critChance, pr.x, pr.y, pr.knockback || 35, pr.color, callbacks, {
+            shieldBreakMult: pr.shieldBreakMult,
+            armorShred: pr.armorShred,
+            burnDamagePerTick: pr.burnDamagePerTick,
+            burnDuration: pr.burnDuration,
+            freezeDuration: pr.freezeDuration,
+            bleedDmg: pr.bleedDmg,
+            sinAdd: pr.sinAdd,
+            alchemyElement: pr.alchemyElement,
+          });
+          if (pr.attachTether && e.hp > 0) {
+            e.tetheredUntil = Math.max(e.tetheredUntil || 0, run.elapsed + 4.5);
+          }
+          if (pr.splitCount > 0 && !pr.didSplit) {
+            pr.didSplit = true;
+            for (let k = 0; k < pr.splitCount; k++) {
+              const a = Math.atan2(pr.vy, pr.vx) + (k - (pr.splitCount - 1) / 2) * 0.45;
+              run.playerProjectiles.push({
+                ...pr, id: generateUid("ps"), vx: Math.cos(a) * pr.speed, vy: Math.sin(a) * pr.speed,
+                damage: pr.damage * 0.55, splitCount: 0, didSplit: true, life: 0.75, hitSet: new Set([e.id]),
+              });
+            }
+          }
+          if (pr.bounces > 0) {
+            pr.bounces -= 1;
+            const next = run.enemies.find((x) => !pr.hitSet.has(x.id) && Math.hypot(x.x - pr.x, x.y - pr.y) < 340);
+            if (next) {
+              const dx = next.x - pr.x;
+              const dy = next.y - pr.y;
+              const d = Math.hypot(dx, dy) || 1;
+              pr.vx = (dx / d) * pr.speed;
+              pr.vy = (dy / d) * pr.speed;
+            }
+          } else if (pr.pierce > 0) {
+            pr.pierce -= 1;
+          } else if (!pr.boomerang) {
+            consumed = true;
+            break;
+          }
+        }
+      }
+      if (!consumed) {
+        for (let g = run.goblins.length - 1; g >= 0; g--) {
+          const gb = run.goblins[g];
+          if (pr.hitSet.has(gb.id)) continue;
+          const hitR = pr.radius + gb.radius;
+          if (distSq(pr.x, pr.y, gb.x, gb.y) <= hitR * hitR) {
+            pr.hitSet.add(gb.id);
+            this._dealDamage(appState, gb, pr.damage, pr.critChance, pr.x, pr.y, 40, "#facc15", callbacks);
+            if (pr.pierce <= 0 && !pr.boomerang) { consumed = true; break; }
+          }
+        }
+      }
+      if (consumed) run.playerProjectiles.splice(i, 1);
+    }
+  }
+
+  _updateDomains(appState, dt, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    for (let i = run.domains.length - 1; i >= 0; i--) {
+      const dm = run.domains[i];
+      dm.life -= dt;
+      if (dm.trackBoss) {
+        const b = run.enemies.find((e) => e.isBoss);
+        if (b) { dm.x = b.x; dm.y = b.y; }
+      }
+      if (dm.life <= 0) {
+        if (dm.finalBoomDmg > 0) {
+          run.effects.push({ type: "burst_ring", x: dm.x, y: dm.y, radius: dm.radius * 1.15, color: dm.color, secondaryColor: dm.secondaryColor, life: 0.45, maxLife: 0.45 });
+          for (let j = run.enemies.length - 1; j >= 0; j--) {
+            const e = run.enemies[j];
+            if (!e || e.hp <= 0) continue;
+            if (Math.hypot(e.x - dm.x, e.y - dm.y) <= dm.radius * 1.15 + e.radius) {
+              this._dealDamage(appState, e, dm.finalBoomDmg, dm.critChance, dm.x, dm.y, 120, dm.color, callbacks);
+            }
+          }
+        }
+        run.domains.splice(i, 1);
+        continue;
+      }
+
+      if (dm.blockProjectiles || dm.absorbProjectiles) {
+        for (let p = run.enemyProjectiles.length - 1; p >= 0; p--) {
+          const ep = run.enemyProjectiles[p];
+          if (Math.hypot(ep.x - dm.x, ep.y - dm.y) <= dm.radius + ep.radius) {
+            run.enemyProjectiles.splice(p, 1);
+            if (dm.absorbProjectiles) onCoreEvent(this, appState, "projectile_absorbed", {}, callbacks);
+          }
+        }
+      }
+
+      // Stargate radial shots
+      if (dm.radialShotCount > 0) {
+        dm.radialTimer -= dt;
+        if (dm.radialTimer <= 0) {
+          dm.radialTimer = dm.radialInterval || 1.1;
+          const target = this._findPriorityEnemy(run, 520);
+          const baseA = target ? Math.atan2(target.y - dm.y, target.x - dm.x) : randomFloat(0, Math.PI * 2);
+          for (let s = 0; s < dm.radialShotCount; s++) {
+            const a = baseA + (Math.PI * 2 * s) / dm.radialShotCount;
+            run.playerProjectiles.push({
+              id: generateUid("sg"),
+              x: dm.x, y: dm.y, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, speed: 440,
+              radius: 10, life: 1.4, damage: dm.damage * 0.9, critChance: dm.critChance,
+              pierce: 1, bounces: 0, hitSet: new Set(), color: dm.color, secondaryColor: dm.secondaryColor,
+            });
+          }
+        }
+      }
+
+      // Danlu elixirs
+      if (dm.spawnElixirs) {
+        dm.elixirTimer -= dt;
+        if (dm.elixirTimer <= 0 && run.elixirs.length < 6) {
+          dm.elixirTimer = 2.6;
+          run.elixirs.push({
+            x: dm.x + randomFloat(-dm.radius * 0.6, dm.radius * 0.6),
+            y: dm.y + randomFloat(-dm.radius * 0.6, dm.radius * 0.6),
+            life: 10.0,
+            healPct: 0.16,
+            shieldPct: 0.14,
+          });
+        }
+      }
+
+      // Pull enemies toward center smoothly
+      if (dm.pullStrength > 0) {
+        for (const e of run.enemies) {
+          if (e.isBoss) continue;
+          const dx = dm.x - e.x;
+          const dy = dm.y - e.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 14 && d <= dm.radius) {
+            e.x += (dx / d) * dm.pullStrength * dt;
+            e.y += (dy / d) * dm.pullStrength * dt;
+          }
+        }
+      }
+
+      dm.tickTimer -= dt;
+      if (dm.tickTimer <= 0) {
+        dm.tickTimer = dm.tickInterval || 0.55;
+        if (dm.healPct > 0 && Math.hypot(player.x - dm.x, player.y - dm.y) <= dm.radius) {
+          player.hp = Math.min(run.heroStats.maxHp, player.hp + run.heroStats.maxHp * dm.healPct);
+        }
+        if (dm.shieldGainPct > 0 && Math.hypot(player.x - dm.x, player.y - dm.y) <= dm.radius) {
+          grantHeroShield(run, run.heroStats.maxHp * dm.shieldGainPct, callbacks, 0.85);
+        }
+        if (dm.healMerc > 0 && run.merc?.alive) {
+          run.merc.hp = Math.min(run.merc.maxHp, run.merc.hp + run.merc.maxHp * dm.healMerc);
+        }
+        for (let j = run.enemies.length - 1; j >= 0; j--) {
+          const e = run.enemies[j];
+          if (!e || e.hp <= 0) continue;
+          if (Math.hypot(e.x - dm.x, e.y - dm.y) <= dm.radius + e.radius) {
+            if (dm.edictType) e.edictTimer = run.elapsed + 0.9;
+            if (dm.edictType) e.edictType = dm.edictType;
+            this._dealDamage(appState, e, dm.damage, dm.critChance, dm.x, dm.y, 12, dm.color, callbacks, {
+              slowPct: dm.slowPct, slowDuration: 1.0,
+              armorShred: dm.armorShred, vulnerablePct: dm.vulnerablePct,
+              antiHeal: dm.antiHeal, sealAffixDuration: dm.sealAffixDuration,
+              freezeDuration: dm.freezeDuration,
+              burnDamagePerTick: dm.burnDamagePerTick, burnDuration: dm.burnDuration,
+              blightMark: dm.blightMark, sinAdd: dm.sinAdd,
+              alchemyElement: dm.applyAllAlchemy ? ["sulfur", "mercury", "salt"][Math.floor(run.elapsed * 2) % 3] : dm.alchemyElement,
+            });
+          }
+        }
+      }
+    }
+
+    // Pylon arc lightning between pairs of same-skill pylonArc domains
+    if (run.domains.length >= 2) {
+      const pylonGroups = new Map();
+      for (const dm of run.domains) {
+        if (!dm.pylonArc) continue;
+        if (!pylonGroups.has(dm.skillId)) pylonGroups.set(dm.skillId, []);
+        pylonGroups.get(dm.skillId).push(dm);
+      }
+      for (const list of pylonGroups.values()) {
+        if (list.length < 2) continue;
+        for (let a = 0; a < list.length - 1; a++) {
+          const d1 = list[a];
+          const d2 = list[a + 1];
+          d1._arcTimer = (d1._arcTimer ?? 0.5) - dt;
+          if (d1._arcTimer <= 0) {
+            d1._arcTimer = 0.65;
+            for (let j = run.enemies.length - 1; j >= 0; j--) {
+              const e = run.enemies[j];
+              if (!e || e.hp <= 0) continue;
+              if (distToSegmentSq(e.x, e.y, d1.x, d1.y, d2.x, d2.y) <= (24 + e.radius) * (24 + e.radius)) {
+                this._dealDamage(appState, e, d1.damage * 0.85, d1.critChance, d1.x, d1.y, 18, d1.color, callbacks);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Goetia stargate warp (CD 2.5s when stepping onto a stargate under pressure)
+    if (player.stargateWarpCd > 0) player.stargateWarpCd = Math.max(0, player.stargateWarpCd - dt);
+    if ((player.stargateWarpCd || 0) <= 0) {
+      const gates = run.domains.filter((d) => d.stargate);
+      if (gates.length >= 2) {
+        const curGate = gates.find((g) => Math.hypot(player.x - g.x, player.y - g.y) <= g.radius * 0.72);
+        if (curGate) {
+          const hpLow = player.hp / Math.max(1, run.heroStats.maxHp) < 0.55;
+          let nearCount = 0;
+          for (const e of run.enemies) {
+            if (Math.hypot(e.x - player.x, e.y - player.y) <= 95) {
+              nearCount += 1;
+              if (nearCount >= 3) break;
+            }
+          }
+          if (hpLow || nearCount >= 3) {
+            const dest = gates.find((g) => g.id !== curGate.id);
+            if (dest) {
+              player.x = dest.x;
+              player.y = dest.y;
+              player.invulnTimer = Math.max(player.invulnTimer || 0, 0.45);
+              player.stargateWarpCd = 2.5;
+              this._pushText(run, dest.x, dest.y - 36, "星門折躍!", "#e9d5ff", true);
+              addCoreGauge(this, appState, 8, callbacks);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  _updateAllies(appState, dt, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    const shikiList = run.allies.filter((a) => a.alive && String(a.unitType || "").startsWith("shiki_"));
+
+    for (let i = run.allies.length - 1; i >= 0; i--) {
+      const al = run.allies[i];
+      if (!al.alive) { run.allies.splice(i, 1); continue; }
+      al.life -= dt;
+      if (al.life <= 0) { run.allies.splice(i, 1); continue; }
+      if (al.hitFlash > 0) al.hitFlash = Math.max(0, al.hitFlash - dt);
+
+      if (al.attackType === "voodoo") {
+        // 丑時草人原地不動，定期將傷害以 200% 真傷導向附近精英/首領
+        al.attackTimer -= dt;
+        if (al.attackTimer <= 0) {
+          al.attackTimer = 1.2;
+          const tgt = run.enemies.find((e) => e.isBoss) || run.enemies.find((e) => e.isElite) || run.enemies[0];
+          if (tgt) {
+            this._dealDamage(appState, tgt, 42 * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, al.x, al.y, 0, "#f43f5e", callbacks, { trueDamage: true });
+          }
+        }
+        continue;
+      }
+
+      if (al.shieldPulse > 0) {
+        al.shieldPulseTimer -= dt;
+        if (al.shieldPulseTimer <= 0) {
+          al.shieldPulseTimer = 3.2;
+          grantHeroShield(run, al.shieldPulse, callbacks, 0.8);
+        }
+      }
+
+      let tgt = null;
+      let bestD = Infinity;
+      for (const e of run.enemies) {
+        const d = distSq(al.x, al.y, e.x, e.y) * (e.isBoss ? 0.5 : 1);
+        if (d < bestD) { bestD = d; tgt = e; }
+      }
+
+      const dHero = Math.hypot(player.x - al.x, player.y - al.y);
+      if (dHero > 420) {
+        al.x = player.x + randomFloat(-40, 40);
+        al.y = player.y + randomFloat(-40, 40);
+      } else if (tgt) {
+        const dx = tgt.x - al.x;
+        const dy = tgt.y - al.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > al.attackRange * 0.85) {
+          al.x += (dx / d) * al.speed * dt;
+          al.y += (dy / d) * al.speed * dt;
+        }
+        al.attackTimer -= dt;
+        if (al.attackTimer <= 0 && d <= al.attackRange + tgt.radius + 14) {
+          al.attackTimer = al.attackCooldown;
+          if (al.attackType === "ranged") {
+            run.playerProjectiles.push({
+              id: generateUid("ap"), x: al.x, y: al.y,
+              vx: (dx / d) * 440, vy: (dy / d) * 440, speed: 440, radius: 9, life: 1.2,
+              damage: al.damage, critChance: al.critChance, pierce: al.pierce || 0, bounces: 0,
+              hitSet: new Set(), color: al.color, secondaryColor: al.secondaryColor,
+            });
+          } else {
+            this._dealDamage(appState, tgt, al.damage, al.critChance, al.x, al.y, 40, al.color, callbacks, {
+              fromMinion: true, sinAdd: al.sinAdd || 0, shieldBreakMult: al.shieldBreakMult || 1,
+            });
+          }
+          // Dual-shikigami combo bonus!
+          if (shikiList.length >= 2 && run.core?.id === "hyakki_spirit" && run.core.shikiComboCd <= 0) {
+            run.core.shikiComboCd = 3.2;
+            run.effects.push({ type: "burst_ring", x: tgt.x, y: tgt.y, radius: 105, color: "#f43f5e", secondaryColor: "#fecdd3", life: 0.35, maxLife: 0.35 });
+            this._dealDamage(appState, tgt, al.damage * 1.4, al.critChance + 0.1, tgt.x, tgt.y, 50, "#fecdd3", callbacks, { skipCoreEvent: true });
+          }
+        }
+      } else if (dHero > 78) {
+        al.x += ((player.x - al.x) / dHero) * al.speed * 0.8 * dt;
+        al.y += ((player.y - al.y) / dHero) * al.speed * 0.8 * dt;
+      }
+    }
+  }
+
+  _updateTethers(appState, dt, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    for (let i = run.tethers.length - 1; i >= 0; i--) {
+      const th = run.tethers[i];
+      th.life -= dt;
+      if (th.life <= 0) { run.tethers.splice(i, 1); continue; }
+      th.tickTimer -= dt;
+      if (th.tickTimer > 0) continue;
+      th.tickTimer = th.tickInterval || 0.35;
+
+      if (th.symbiotic) {
+        const companion = run.merc?.alive ? run.merc : run.core?.phantom?.active ? run.core.phantom : null;
+        if (!companion) continue;
+        for (let j = run.enemies.length - 1; j >= 0; j--) {
+          const e = run.enemies[j];
+          if (!e || e.hp <= 0) continue;
+          if (distToSegmentSq(e.x, e.y, player.x, player.y, companion.x, companion.y) <= (18 + e.radius) * (18 + e.radius)) {
+            this._dealDamage(appState, e, th.damage, th.critChance, player.x, player.y, 0, th.color, callbacks);
+          }
+        }
+      } else {
+        const alive = (th.enemyIds || []).map((id) => run.enemies.find((e) => e.id === id)).filter(Boolean);
+        if (alive.length === 0) { run.tethers.splice(i, 1); continue; }
+        for (const e of alive) {
+          e.tetheredUntil = Math.max(e.tetheredUntil || 0, run.elapsed + 0.8);
+          this._dealDamage(appState, e, th.damage, th.critChance, player.x, player.y, 0, th.color, callbacks, {
+            fromTether: true, slowPct: th.slowPct, freezeDuration: th.freezeDuration,
+          });
+        }
+      }
+    }
+  }
+
+  _updateInkMarks(appState, dt, callbacks) {
+    const run = appState.run;
+    for (let i = run.inkMarks.length - 1; i >= 0; i--) {
+      const mk = run.inkMarks[i];
+      mk.timer -= dt;
+      if (mk.timer <= 0) {
+        run.inkMarks.splice(i, 1);
+        run.effects.push({ type: "dash_lane", x1: mk.x1, y1: mk.y1, x2: mk.x2, y2: mk.y2, width: mk.width, color: "#0f172a", secondaryColor: "#fb7185", life: 0.34, maxLife: 0.34 });
+        for (let j = run.enemies.length - 1; j >= 0; j--) {
+          const e = run.enemies[j];
+          if (!e || e.hp <= 0) continue;
+          const hr = mk.width * 0.5 + e.radius;
+          if (distToSegmentSq(e.x, e.y, mk.x1, mk.y1, mk.x2, mk.y2) <= hr * hr) {
+            this._dealDamage(appState, e, mk.damage, mk.critChance, e.x, e.y, 65, "#fb7185", callbacks);
+          }
+        }
+      }
+    }
+  }
+
+  _updateElixirs(appState, dt, callbacks) {
+    const run = appState.run;
+    const player = run.player;
+    for (let i = run.elixirs.length - 1; i >= 0; i--) {
+      const el = run.elixirs[i];
+      el.life -= dt;
+      if (el.life <= 0) { run.elixirs.splice(i, 1); continue; }
+      if (Math.hypot(el.x - player.x, el.y - player.y) <= 44) {
+        const maxHp = run.heroStats.maxHp;
+        player.hp = Math.min(maxHp, player.hp + maxHp * el.healPct);
+        grantHeroShield(run, maxHp * el.shieldPct, callbacks, 0.85);
+        this._pushText(run, player.x, player.y - 34, "仙丹回元!", "#4ade80", false);
+        run.elixirs.splice(i, 1);
       }
     }
   }
@@ -938,10 +1965,54 @@ export class CombatEngine {
     const data = appState.data;
     const player = run.player;
     const isFire = (params.petals || 0) > 0;
+    const maxHp = Math.max(1, run.heroStats.maxHp);
 
     this.audio?.playBurst(isFire ? "fire" : "lightning");
     this.addShake(run, isEcho ? 4.5 : 7);
     pushDecal(run, player.x, player.y, params.radius * 0.55, isFire ? "rgba(249, 115, 22, 0.25)" : "rgba(56, 189, 248, 0.22)", isFire ? "scorch" : "frost", data);
+
+    if (params.clearEnemyProjectiles) run.enemyProjectiles.length = 0;
+    if (params.cleanse) {
+      player.slowTimer = 0;
+      player.slowPct = 0;
+      player.curseTimer = 0;
+    }
+    if (params.healPct > 0) player.hp = Math.min(maxHp, player.hp + maxHp * params.healPct);
+    if (params.healAllies > 0) {
+      for (const al of run.allies || []) {
+        if (al.alive) al.hp = Math.min(al.maxHp, al.hp + al.maxHp * params.healAllies);
+      }
+    }
+    if (params.healMerc > 0 && run.merc?.alive) {
+      run.merc.hp = Math.min(run.merc.maxHp, run.merc.hp + run.merc.maxHp * params.healMerc);
+    }
+    if (params.shieldGainPct > 0) grantHeroShield(run, maxHp * params.shieldGainPct, callbacks, 0.9);
+
+    if (params.sewAllEnemies && run.enemies.length >= 2) {
+      const ids = run.enemies.slice(0, 8).map((e) => e.id);
+      for (const eid of ids) {
+        const e = run.enemies.find((x) => x.id === eid);
+        if (e) e.tetheredUntil = Math.max(e.tetheredUntil || 0, run.elapsed + 6.5);
+      }
+      run.tethers.push({
+        id: generateUid("tth"),
+        skillId: def.id,
+        symbiotic: false,
+        enemyIds: ids,
+        sharePct: 0.55,
+        life: 6.5,
+        tickInterval: 0.35,
+        tickTimer: 0.12,
+        damage: params.damage * 0.2,
+        critChance: params.critChance,
+        color: def.color,
+        secondaryColor: def.secondaryColor || "#f5d0fe",
+      });
+    }
+
+    const waveCount = params.tripleWave ? 3 : params.doubleWave ? 2 : 1;
+    const sinMult = params.consumeSin && run.core?.id === "maat_scale" ? 1 + (run.core.gauge / 100) * 1.1 : 1;
+    if (params.consumeSin && run.core?.id === "maat_scale") run.core.gauge = 0;
 
     run.effects.push({
       type: "burst_ring",
@@ -957,17 +2028,61 @@ export class CombatEngine {
     });
     spawnRingParticles(run, player.x, player.y, isEcho ? 12 : 22, def.secondaryColor || def.color, params.radius * 1.15, data);
 
-    for (let j = run.enemies.length - 1; j >= 0; j--) {
-      const enemy = run.enemies[j];
-      const maxD = params.radius + enemy.radius;
-      if (distSq(player.x, player.y, enemy.x, enemy.y) <= maxD * maxD) {
-        this._dealDamage(appState, enemy, params.damage, params.critChance, player.x, player.y, params.knockback, def.color, callbacks);
-        if (params.burnDamagePerTick > 0 && enemy.hp > 0) {
-          enemy.burnTimer = params.burnDuration;
-          enemy.burnDmg = Math.max(enemy.burnDmg, params.burnDamagePerTick);
+    const dmgOpts = {
+      trueDamage: Boolean(params.trueDamage),
+      shieldBreakMult: params.shieldBreakMult || 1,
+      executePct: params.executePct || 0,
+      armorShred: params.armorShred || 0,
+      vulnerablePct: params.vulnerablePct || 0,
+      slowPct: params.slowPct || 0,
+      slowDuration: params.slowDuration || 1.6,
+      freezeDuration: params.freezeDuration || 0,
+      sealAffixDuration: params.sealAffixDuration || 0,
+      burnDamagePerTick: params.burnDamagePerTick || 0,
+      burnDuration: params.burnDuration || 0,
+      sinAdd: params.sinAdd || 0,
+      alchemyElement: params.alchemyElement || null,
+    };
+
+    let totalBurstDmg = 0;
+    for (let w = 0; w < waveCount; w++) {
+      const waveDmg = params.damage * sinMult * (w === 0 ? 1 : 0.65);
+      for (let j = run.enemies.length - 1; j >= 0; j--) {
+        const enemy = run.enemies[j];
+        if (!enemy || enemy.hp <= 0) continue;
+        const maxD = params.radius + enemy.radius;
+        if (distSq(player.x, player.y, enemy.x, enemy.y) <= maxD * maxD) {
+          if (params.pullStrength > 0 && !enemy.isBoss) {
+            const dx = player.x - enemy.x;
+            const dy = player.y - enemy.y;
+            const d = Math.hypot(dx, dy) || 1;
+            if (d > 48) {
+              enemy.x += (dx / d) * Math.min(d - 32, params.pullStrength * 0.45);
+              enemy.y += (dy / d) * Math.min(d - 32, params.pullStrength * 0.45);
+            }
+          }
+          const wasGoldTarget = params.convertToGold && !enemy.isBoss && enemy.hp / Math.max(1, enemy.maxHp) < 0.25;
+          totalBurstDmg += this._dealDamage(appState, enemy, waveDmg, params.critChance, player.x, player.y, params.knockback, def.color, callbacks, dmgOpts) || 0;
+          if (wasGoldTarget && enemy.hp <= 0) {
+            appState.persistent.shared.currencies.gold = (appState.persistent.shared.currencies.gold || 0) + 15;
+            run.goldEarned = (run.goldEarned || 0) + 15;
+          }
         }
       }
     }
+    if (params.shieldFromDmg > 0 && totalBurstDmg > 0) {
+      grantHeroShield(run, Math.min(maxHp * 0.35, totalBurstDmg * params.shieldFromDmg), callbacks, 0.9);
+    }
+    if (params.cutTethers && run.tethers.length > 0) {
+      for (const th of run.tethers) {
+        if (th.symbiotic) continue;
+        for (const eid of th.enemyIds || []) {
+          const e = run.enemies.find((x) => x.id === eid);
+          if (e) this._dealDamage(appState, e, params.damage * 0.75, params.critChance + 0.1, player.x, player.y, 40, "#f5d0fe", callbacks, { fromTether: true, executePct: params.executePct || 0 });
+        }
+      }
+    }
+
     for (let g = run.goblins.length - 1; g >= 0; g--) {
       const gb = run.goblins[g];
       const maxD = params.radius + gb.radius;
@@ -991,9 +2106,10 @@ export class CombatEngine {
         pushDecal(run, tx, ty, params.boltRadius * 0.45, "rgba(125, 211, 252, 0.28)", "crack", data);
         for (let j = run.enemies.length - 1; j >= 0; j--) {
           const enemy = run.enemies[j];
+          if (!enemy || enemy.hp <= 0) continue;
           const maxD = params.boltRadius + enemy.radius;
           if (distSq(tx, ty, enemy.x, enemy.y) <= maxD * maxD) {
-            this._dealDamage(appState, enemy, params.damage * 0.58, params.critChance, tx, ty, 65, def.secondaryColor || def.color, callbacks);
+            this._dealDamage(appState, enemy, params.damage * 0.58, params.critChance, tx, ty, 65, def.secondaryColor || def.color, callbacks, { skipCoreEvent: true });
           }
         }
       }
@@ -1024,25 +2140,39 @@ export class CombatEngine {
   }
 
   _dealDamage(appState, target, rawDmg, critChance, srcX, srcY, knockback, color, callbacks, options = {}) {
-    if (!target || target.hp <= 0) return;
+    if (!target || target.hp <= 0) return 0;
     const run = appState.run;
     const data = appState.data;
     const fromMerc = Boolean(options.fromMerc);
     const critMult = fromMerc ? (run.merc?.stats?.critDamage || 1.6) : run.heroStats.critDamage;
     const isCrit = Math.random() < critChance;
-    const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? critMult : 1) * randomFloat(0.92, 1.08)));
+
+    let dmgMult = 1;
+    if (target.vulnerableTimer > run.elapsed && (target.vulnerablePct || 0) > 0) {
+      dmgMult += target.vulnerablePct;
+    }
+    if (!options.trueDamage && target.armorShredTimer > run.elapsed && (target.armorShredPct || 0) > 0) {
+      dmgMult += target.armorShredPct * 0.5;
+    }
+    if (options.executePct > 0 && target.hp / Math.max(1, target.maxHp) <= options.executePct) {
+      dmgMult *= target.isBoss ? 1.35 : 5.0;
+    }
+    const baseMult = Math.max(0.1, rawDmg * dmgMult);
+    const dmg = Math.max(1, Math.round(baseMult * (isCrit ? critMult : 1) * randomFloat(0.92, 1.08)));
 
     let rem = dmg;
-    if (target.shield > 0) {
-      const absorbed = Math.min(target.shield, rem);
+    if (!options.trueDamage && target.shield > 0) {
+      const shieldMult = options.shieldBreakMult || 1;
+      const vsShield = Math.round(rem * shieldMult);
+      const absorbed = Math.min(target.shield, vsShield);
       target.shield -= absorbed;
-      rem -= absorbed;
+      rem = Math.max(0, Math.round((vsShield - absorbed) / Math.max(1, shieldMult)));
       if (rem === 0) {
-        pushFloatingText(run, target.x, target.y - target.radius - 4, `${dmg}`, "#60a5fa", false, data);
+        pushFloatingText(run, target.x, target.y - target.radius - 4, `${vsShield}`, "#60a5fa", false, data);
         target.hitFlash = 0.08;
-        run.damageDealt += dmg;
+        run.damageDealt += vsShield;
         this.audio?.playHit(false);
-        return;
+        return vsShield;
       }
     }
 
@@ -1050,6 +2180,39 @@ export class CombatEngine {
     target.hp -= rem;
     target.hitFlash = 0.11;
     run.damageDealt += dmg;
+
+    // 狀態與減益施加
+    if (target.hp > 0) {
+      if (options.burnDamagePerTick > 0) {
+        target.burnTimer = Math.max(target.burnTimer || 0, options.burnDuration || 2.5);
+        target.burnDmg = Math.max(target.burnDmg || 0, options.burnDamagePerTick);
+      }
+      if (options.slowPct > 0) {
+        target.slowPct = Math.max(target.slowPct || 0, options.slowPct);
+        target.slowTimer = Math.max(target.slowTimer || 0, options.slowDuration || 1.6);
+      }
+      if (options.freezeDuration > 0 && !target.isBoss) {
+        target.freezeTimer = Math.max(target.freezeTimer || 0, options.freezeDuration);
+      }
+      if (options.armorShred > 0) {
+        target.armorShredPct = Math.max(target.armorShredPct || 0, options.armorShred);
+        target.armorShredTimer = Math.max(target.armorShredTimer || 0, run.elapsed + 4.0);
+      }
+      if (options.vulnerablePct > 0) {
+        target.vulnerablePct = Math.max(target.vulnerablePct || 0, options.vulnerablePct);
+        target.vulnerableTimer = Math.max(target.vulnerableTimer || 0, run.elapsed + 4.0);
+      }
+      if (options.antiHeal) {
+        target.antiHealUntil = Math.max(target.antiHealUntil || 0, run.elapsed + 4.5);
+      }
+      if (options.sealAffixDuration > 0) {
+        target.affixSealedUntil = Math.max(target.affixSealedUntil || 0, run.elapsed + options.sealAffixDuration);
+      }
+      if (options.blightMark) {
+        target.blightTimer = Math.max(target.blightTimer || 0, run.elapsed + 4.5);
+      }
+    }
+
     const leechEff = run.leechEfficiency ?? 1.0;
     if (fromMerc) {
       const m = run.merc;
@@ -1071,12 +2234,50 @@ export class CombatEngine {
       target.ky += (dy / len) * knockback;
     }
 
-    pushFloatingText(run, target.x, target.y - target.radius, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+    pushFloatingText(run, target.x, target.y - target.radius, isCrit ? `${dmg}!` : `${dmg}`, options.trueDamage ? "#fef08a" : isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+
+    // 觸發八大神系核心事件
+    if (!options.skipCoreEvent) {
+      onCoreEvent(this, appState, "enemy_hit", {
+        enemy: target,
+        isCrit,
+        fromMinion: Boolean(options.fromMinion),
+        sinAdd: options.sinAdd || 0,
+        alchemyElement: options.alchemyElement || null,
+        skipCoreEvent: false,
+      }, callbacks);
+    }
+
+    // 希臘命運金絲傷害共享傳導（嚴格加上 fromTether 與 skipCoreEvent 防護避免無窮遞迴）
+    if (!options.fromTether && !options.skipCoreEvent && target.tetheredUntil > run.elapsed && run.tethers.length > 0) {
+      const sharedIds = new Set();
+      let sharePct = 0.45;
+      for (const th of run.tethers) {
+        if (th.symbiotic || !th.enemyIds?.includes(target.id)) continue;
+        sharePct = Math.max(sharePct, th.sharePct || 0.45);
+        for (const eid of th.enemyIds) {
+          if (eid !== target.id) sharedIds.add(eid);
+        }
+      }
+      if (sharedIds.size > 0) {
+        const shareDmg = Math.max(1, Math.round(dmg * sharePct));
+        for (const eid of sharedIds) {
+          const linked = run.enemies.find((e) => e.id === eid && e.hp > 0);
+          if (linked) {
+            this._dealDamage(appState, linked, shareDmg, 0, target.x, target.y, 0, "#f5d0fe", callbacks, {
+              fromTether: true,
+              skipCoreEvent: true,
+            });
+          }
+        }
+      }
+    }
 
     if (target.hp <= 0) {
       if (target.isGoblin) this._killGoblin(appState, target, callbacks);
       else this._killEnemy(appState, target, callbacks);
     }
+    return dmg;
   }
 
   _killGoblin(appState, gb, callbacks) {
@@ -1113,6 +2314,8 @@ export class CombatEngine {
     if (run.heroStats.lifeOnKill > 0 && run.player.hp > 0 && run.player.hp < run.heroStats.maxHp) {
       run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + run.heroStats.lifeOnKill);
     }
+
+    onCoreEvent(this, appState, "enemy_killed", { enemy }, callbacks);
 
     const activeChar = getActiveCharacter(appState.persistent);
     if (activeChar && (enemy.isBoss || enemy.isElite)) {
@@ -1210,43 +2413,90 @@ export class CombatEngine {
     const armor = run.heroStats.armor;
     const rawMit = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
     const effectiveMit = Math.max(0, rawMit - (run.armorReductionPenalty || 0));
-    const dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit)));
+    let dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit)));
 
-    player.hp -= dmg;
+    // 百分比減傷
+    const dr = Math.min(0.75, Math.max(0, run.heroStats.damageReductionPct || 0));
+    if (dr > 0) dmg = Math.max(1, Math.round(dmg * (1 - dr)));
+
+    // 日本式神分攤傷害（japanese_a4）
+    const activeChar = getActiveCharacter(appState.persistent);
+    if (activeChar?.pantheonId === "japanese" && run.allies?.length > 0) {
+      const shikiUnits = run.allies.filter((a) => a.alive && String(a.unitType || "").startsWith("shiki_"));
+      const perUnit = getTreePassiveValue(activeChar, data, "shikiDamageSharePerUnit", 0);
+      if (perUnit > 0 && shikiUnits.length > 0) {
+        const shareMax = getTreePassiveValue(activeChar, data, "shikiDamageShareMax", 0.18);
+        const rank = activeChar.treeRanks?.japanese_a4 || 1;
+        const shareRatio = Math.min(shareMax, perUnit * rank * shikiUnits.length);
+        const redirected = Math.round(dmg * shareRatio);
+        if (redirected > 0) {
+          dmg = Math.max(1, dmg - redirected);
+          const each = Math.max(1, Math.round(redirected / shikiUnits.length));
+          for (const su of shikiUnits) {
+            su.hp -= each;
+            su.hitFlash = 0.12;
+            if (su.hp <= 0) su.alive = false;
+          }
+        }
+      }
+    }
+
+    // 護盾優先吸收
+    let hpDmg = dmg;
+    if ((player.shield || 0) > 0) {
+      const absorbed = Math.min(player.shield, hpDmg);
+      player.shield -= absorbed;
+      hpDmg -= absorbed;
+      if (absorbed > 0) {
+        pushFloatingText(run, player.x, player.y - 40, `盾-${absorbed}`, "#60a5fa", false, data);
+      }
+    }
+
+    player.hp -= hpDmg;
     player.invulnTimer = data.vessels.protagonist.invulnSeconds;
     this.audio?.playPlayerHurt();
-    this.addShake(run, 6.5);
-    pushFloatingText(run, player.x, player.y - 28, `-${dmg}`, "#fb7185", false, data);
-    spawnRingParticles(run, player.x, player.y, 12, "#fb7185", 95, data);
+    this.addShake(run, hpDmg > 0 ? 6.5 : 3.0);
+    if (hpDmg > 0) {
+      pushFloatingText(run, player.x, player.y - 28, `-${hpDmg}`, "#fb7185", false, data);
+      spawnRingParticles(run, player.x, player.y, 12, "#fb7185", 95, data);
+    }
 
-    // 多詞綴嗜血精英或吸血首領回復
+    // 多詞綴嗜血精英或吸血首領回復（禁癒律法阻斷）
+    const antiHealed = sourceEnemy?.antiHealUntil > run.elapsed;
     const affixes = Array.isArray(sourceEnemy?.affixes) && sourceEnemy.affixes.length > 0
       ? sourceEnemy.affixes
       : sourceEnemy?.affix ? [sourceEnemy.affix] : [];
     const vamp = affixes.find((a) => a.id === "vampiric" && a.lifestealPct);
     const bossLeech = sourceEnemy?.isBoss && sourceEnemy.tpl?.lifestealPct ? sourceEnemy.tpl.lifestealPct : 0;
     const totalLeech = (vamp?.lifestealPct || 0) || bossLeech;
-    if (totalLeech > 0 && sourceEnemy.hp > 0) {
+    if (!antiHealed && totalLeech > 0 && sourceEnemy?.hp > 0) {
       const heal = Math.round(sourceEnemy.maxHp * totalLeech * (sourceEnemy.isBoss ? 0.35 : 1));
       sourceEnemy.hp = Math.min(sourceEnemy.maxHp, sourceEnemy.hp + heal);
       pushFloatingText(run, sourceEnemy.x, sourceEnemy.y - sourceEnemy.radius - 10, `+${heal}`, "#fb7185", false, data);
+    } else if (antiHealed && sourceEnemy?.edictTimer > run.elapsed) {
+      onCoreEvent(this, appState, "edict_violation", { enemy: sourceEnemy }, {});
     }
 
-    // 寒冰環減速 / 詛咒破甲
+    // 寒冰環減速 / 詛咒破甲（三摩地免疫，狀態抗性縮短）
     let statsDirty = false;
-    if (slowInfo && slowInfo.slowPct > 0) {
-      player.slowPct = slowInfo.slowPct;
-      player.slowTimer = slowInfo.slowDuration;
-      statsDirty = true;
-    }
-    if (curseInfo && curseInfo.duration > 0) {
-      player.curseTimer = Math.max(player.curseTimer || 0, curseInfo.duration);
-      pushFloatingText(run, player.x, player.y - 46, "破甲詛咒", "#c084fc", false, data);
-      statsDirty = true;
+    if (!run.heroStats.statusImmune) {
+      const resMult = Math.max(0.15, 1 - Math.min(0.85, run.heroStats.statusResist || 0));
+      if (slowInfo && slowInfo.slowPct > 0) {
+        player.slowPct = slowInfo.slowPct;
+        player.slowTimer = slowInfo.slowDuration * resMult;
+        statsDirty = true;
+      }
+      if (curseInfo && curseInfo.duration > 0) {
+        player.curseTimer = Math.max(player.curseTimer || 0, curseInfo.duration * resMult);
+        pushFloatingText(run, player.x, player.y - 46, "破甲詛咒", "#c084fc", false, data);
+        statsDirty = true;
+      }
     }
     if (statsDirty) {
       run.heroStats = computeHeroStats(appState.persistent, run, data);
     }
+
+    onCoreEvent(this, appState, "player_hurt", { dmg: hpDmg, sourceEnemy }, {});
   }
 
   _damageMerc(appState, rawDmg, callbacks) {
@@ -1379,6 +2629,7 @@ export class CombatEngine {
           });
           for (let j = run.enemies.length - 1; j >= 0; j--) {
             const e = run.enemies[j];
+            if (!e || e.hp <= 0) continue;
             if (distSq(m.x, m.y, e.x, e.y) <= (aoeR + e.radius) * (aoeR + e.radius)) {
               this._dealDamage(appState, e, mStats.damage, mStats.critChance, m.x, m.y, 120, "#7dd3fc", callbacks, { fromMerc: true });
             }
@@ -1456,6 +2707,7 @@ export class CombatEngine {
           });
           for (let j = run.enemies.length - 1; j >= 0; j--) {
             const e = run.enemies[j];
+            if (!e || e.hp <= 0) continue;
             if (distSq(mp.x, mp.y, e.x, e.y) <= (mp.aoeRadius + e.radius) * (mp.aoeRadius + e.radius)) {
               this._dealDamage(appState, e, mp.damage, mp.critChance, mp.x, mp.y, 45, mp.color, callbacks, { fromMerc: true });
             }
@@ -1533,6 +2785,7 @@ export class CombatEngine {
 
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
+      if (!e || e.hp <= 0) continue;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.walkPhase += dt * (e.isBoss ? 5.5 : 8.5);
 
@@ -1541,9 +2794,20 @@ export class CombatEngine {
         e.burnTickTimer -= dt;
         if (e.burnTickTimer <= 0) {
           e.burnTickTimer = rules.burnTickInterval;
-          this._dealDamage(appState, e, e.burnDmg, 0, e.x, e.y, 0, "#fb923c", callbacks);
+          this._dealDamage(appState, e, e.burnDmg, 0, e.x, e.y, 0, "#fb923c", callbacks, { skipCoreEvent: true });
           if (e.hp <= 0) continue;
         }
+      }
+
+      if (e.slowTimer > 0) {
+        e.slowTimer = Math.max(0, e.slowTimer - dt);
+        if (e.slowTimer === 0) e.slowPct = 0;
+      }
+      if (e.freezeTimer > 0) {
+        e.freezeTimer = Math.max(0, e.freezeTimer - dt);
+        e.vx = 0;
+        e.vy = 0;
+        continue;
       }
 
       const dx = player.x - e.x;
@@ -1552,8 +2816,8 @@ export class CombatEngine {
       const nx = dx / d;
       const ny = dy / d;
 
-      // 多詞綴精英主動技能（寒冰環 / 召雷）
-      if (e.isElite) {
+      // 多詞綴精英主動技能（寒冰環 / 召雷，封印詞綴時跳過）
+      if (e.isElite && !(e.affixSealedUntil > run.elapsed)) {
         const affixes = Array.isArray(e.affixes) ? e.affixes : e.affix ? [e.affix] : [];
         if (!e.affixTimers) e.affixTimers = {};
         for (const af of affixes) {
@@ -1817,8 +3081,26 @@ export class CombatEngine {
         e.vy = ny * e.speed;
       }
 
-      e.x = clamp(e.x + (e.vx + e.kx) * dt, e.radius + 10, rules.arenaWidth - e.radius - 10);
-      e.y = clamp(e.y + (e.vy + e.ky) * dt, e.radius + 10, rules.arenaHeight - e.radius - 10);
+      // 減速與星鑰時光沙漏（範圍 320px 內減緩 70%）
+      let spdMult = e.slowTimer > 0 ? Math.max(0.25, 1 - (e.slowPct || 0)) : 1;
+      if (run.timeSlowTimer > 0 && d <= 320) {
+        spdMult *= Math.max(0.2, 1 - (run.timeSlowPct || 0.7));
+      }
+      const effDt = dt * spdMult;
+
+      // 天界律法違規偵測（禁行 halt = 移動中；禁武 disarm = 衝鋒或攻擊中）
+      if (e.edictTimer > run.elapsed && (!e._edictIcd || run.elapsed >= e._edictIcd)) {
+        const moveSpd = Math.hypot(e.vx, e.vy);
+        const violatedHalt = (e.edictType === "halt" || e.edictType === "all_three") && moveSpd > 25;
+        const violatedDisarm = (e.edictType === "disarm" || e.edictType === "all_three") && (e.chargeState === "charging" || (e.fireTimer !== undefined && e.fireTimer < 0.08));
+        if (violatedHalt || violatedDisarm) {
+          e._edictIcd = run.elapsed + 1.1;
+          onCoreEvent(this, appState, "edict_violation", { enemy: e }, callbacks);
+        }
+      }
+
+      e.x = clamp(e.x + (e.vx + e.kx) * effDt, e.radius + 10, rules.arenaWidth - e.radius - 10);
+      e.y = clamp(e.y + (e.vy + e.ky) * effDt, e.radius + 10, rules.arenaHeight - e.radius - 10);
       const decay = Math.exp(-8 * dt);
       e.kx *= decay;
       e.ky *= decay;
@@ -1958,6 +3240,7 @@ export class CombatEngine {
         drop.y += ((player.y - drop.y) / d) * rules.xpGemMagnetSpeed * 0.72 * dt;
       }
       if (dSq <= lootR * lootR) {
+        onCoreEvent(this, appState, "pickup", { kind: drop.type }, callbacks);
         callbacks.onLootPickup?.(drop);
         run.worldDrops.splice(i, 1);
       }
@@ -2026,17 +3309,24 @@ export class CombatEngine {
 
     if (run) {
       this._renderDecals(ctx, run);
+      this._renderDomains(ctx, run);
       this._renderTelegraphs(ctx, run);
       this._renderShrines(ctx, run, data);
+      this._renderElixirs(ctx, run);
       this._renderDrops(ctx, run, data);
       this._renderOrbitGuides(ctx, run, data);
       this._renderEffectsUnder(ctx, run);
+      this._renderInkMarks(ctx, run);
+      this._renderTethers(ctx, run);
       this._renderGoblins(ctx, run);
       this._renderEnemies(ctx, run);
+      this._renderAllies(ctx, run);
       this._renderMercenary(ctx, run);
       this._renderActiveSkills(ctx, run, data, "channel", treeRanks);
+      this._renderCoreVisuals(ctx, run);
       this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data, haloColor);
       this._renderActiveSkills(ctx, run, data, "orbit", treeRanks);
+      this._renderPlayerProjectiles(ctx, run);
       this._renderProjectiles(ctx, run);
       this._renderParticles(ctx, run);
       this._renderFloatingTexts(ctx, run);
@@ -2177,9 +3467,9 @@ export class CombatEngine {
     }
     ctx.restore();
 
-    const innerDef = data.maps.skills.get("eastern_bagua_inner");
-    const midDef = data.maps.skills.get("norse_mjolnir_orbit");
-    const outerDef = data.maps.skills.get("eastern_feijian_outer");
+    const innerDef = data.maps.skills.get("eastern_b3") || data.maps.skills.get("norse_b3");
+    const midDef = data.maps.skills.get("norse_b1") || data.maps.skills.get("angelic_c1");
+    const outerDef = data.maps.skills.get("eastern_a3") || data.maps.skills.get("japanese_c6");
     if (innerDef) {
       for (let i = 0; i < 3; i++) {
         const a = -t * 1.45 + (Math.PI * 2 * i) / 3;
@@ -2480,9 +3770,255 @@ export class CombatEngine {
         ctx.beginPath();
         ctx.arc(ef.x, ef.y, ef.radius * (0.4 + 0.6 * t), 0, Math.PI * 2);
         ctx.stroke();
+      } else if (ef.type === "dash_lane") {
+        ctx.globalAlpha = (1 - t) * 0.88;
+        ctx.strokeStyle = ef.color || "#38bdf8";
+        ctx.lineWidth = Math.max(4, (ef.width || 42) * (1 - t * 0.55));
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(ef.x1, ef.y1);
+        ctx.lineTo(ef.x2, ef.y2);
+        ctx.stroke();
+        ctx.strokeStyle = ef.secondaryColor || "#ffffff";
+        ctx.lineWidth = Math.max(2, (ef.width || 42) * 0.35 * (1 - t * 0.5));
+        ctx.beginPath();
+        ctx.moveTo(ef.x1, ef.y1);
+        ctx.lineTo(ef.x2, ef.y2);
+        ctx.stroke();
       }
       ctx.restore();
     }
+  }
+
+  _renderDomains(ctx, run) {
+    if (!run.domains?.length) return;
+    const pylonGroups = new Map();
+    for (const dm of run.domains) {
+      const alpha = Math.min(1, dm.life / Math.max(0.4, Math.min(1.0, dm.maxLife * 0.3)));
+      ctx.save();
+      ctx.globalAlpha = 0.22 * alpha;
+      ctx.fillStyle = dm.blackHoleVisual ? "#0f0720" : dm.color || "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(dm.x, dm.y, dm.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.72 * alpha;
+      ctx.strokeStyle = dm.secondaryColor || dm.color || "#38bdf8";
+      ctx.lineWidth = dm.stargate || dm.blackHoleVisual ? 3.2 : 2.2;
+      ctx.setLineDash(dm.edictType ? [10, 6] : dm.stargate ? [6, 4] : []);
+      ctx.beginPath();
+      ctx.arc(dm.x, dm.y, dm.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (dm.stargate || dm.mandalaVisual || dm.blackHoleVisual || dm.pyramidTag) {
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.55 * alpha;
+        ctx.beginPath();
+        const spin = this.ambientTime * (dm.blackHoleVisual ? 2.4 : 1.1);
+        const sides = dm.pyramidTag ? 3 : dm.stargate ? 6 : 8;
+        for (let k = 0; k <= sides; k++) {
+          const a = spin + (Math.PI * 2 * k) / sides;
+          const px = dm.x + Math.cos(a) * dm.radius * 0.62;
+          const py = dm.y + Math.sin(a) * dm.radius * 0.62;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (dm.pylonArc) {
+        if (!pylonGroups.has(dm.skillId)) pylonGroups.set(dm.skillId, []);
+        pylonGroups.get(dm.skillId).push(dm);
+      }
+    }
+    // Render lightning arcs between paired pylonArc domains
+    for (const list of pylonGroups.values()) {
+      if (list.length < 2) continue;
+      ctx.save();
+      ctx.strokeStyle = list[0].secondaryColor || list[0].color || "#a78bfa";
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.65;
+      for (let i = 0; i < list.length - 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(list[i].x, list[i].y);
+        ctx.lineTo(list[i + 1].x, list[i + 1].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _renderInkMarks(ctx, run) {
+    if (!run.inkMarks?.length) return;
+    for (const mk of run.inkMarks) {
+      ctx.save();
+      ctx.globalAlpha = 0.62;
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = mk.width * 0.55;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(mk.x1, mk.y1);
+      ctx.lineTo(mk.x2, mk.y2);
+      ctx.stroke();
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(mk.x1, mk.y1);
+      ctx.lineTo(mk.x2, mk.y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _renderElixirs(ctx, run) {
+    if (!run.elixirs?.length) return;
+    for (const el of run.elixirs) {
+      const bob = Math.sin(this.ambientTime * 4 + el.x) * 3;
+      ctx.save();
+      ctx.fillStyle = "rgba(74, 222, 128, 0.25)";
+      ctx.beginPath();
+      ctx.arc(el.x, el.y + bob, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#4ade80";
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(el.x, el.y + bob, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _renderTethers(ctx, run) {
+    if (!run.tethers?.length) return;
+    for (const th of run.tethers) {
+      ctx.save();
+      ctx.strokeStyle = th.color || "#c084fc";
+      ctx.lineWidth = th.symbiotic ? 4.5 : 2.6;
+      ctx.globalAlpha = 0.78;
+      if (th.symbiotic) {
+        const comp = run.merc?.alive ? run.merc : run.core?.phantom?.active ? run.core.phantom : null;
+        if (comp) {
+          ctx.beginPath();
+          ctx.moveTo(run.player.x, run.player.y);
+          ctx.lineTo(comp.x, comp.y);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(run.player.x, run.player.y);
+          ctx.lineTo(comp.x, comp.y);
+          ctx.stroke();
+        }
+      } else {
+        const alive = (th.enemyIds || []).map((id) => run.enemies.find((e) => e.id === id)).filter(Boolean);
+        for (let i = 0; i < alive.length - 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(alive[i].x, alive[i].y);
+          ctx.lineTo(alive[i + 1].x, alive[i + 1].y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  _renderAllies(ctx, run) {
+    if (!run.allies?.length) return;
+    for (const al of run.allies) {
+      if (!al.alive) continue;
+      ctx.save();
+      const r = al.radius || 14;
+      ctx.fillStyle = al.hitFlash > 0 ? "#ffffff" : al.color || "#eab308";
+      ctx.strokeStyle = al.secondaryColor || "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(al.x, al.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny HP bar above ally
+      const hpPct = Math.max(0, Math.min(1, al.hp / Math.max(1, al.maxHp)));
+      ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
+      ctx.fillRect(al.x - r, al.y - r - 7, r * 2, 3.5);
+      ctx.fillStyle = "#4ade80";
+      ctx.fillRect(al.x - r, al.y - r - 7, r * 2 * hpPct, 3.5);
+      ctx.restore();
+    }
+  }
+
+  _renderPlayerProjectiles(ctx, run) {
+    if (!run.playerProjectiles?.length) return;
+    for (const pr of run.playerProjectiles) {
+      ctx.save();
+      const r = pr.radius || 10;
+      const sprite = pr.sprite ? this.assets?.getImage?.(pr.sprite) : null;
+      if (sprite) {
+        const ang = Math.atan2(pr.vy, pr.vx);
+        ctx.translate(pr.x, pr.y);
+        ctx.rotate(ang + (pr.boomerang ? this.ambientTime * 14 : 0));
+        ctx.drawImage(sprite, -r * 1.4, -r * 1.4, r * 2.8, r * 2.8);
+      } else {
+        ctx.fillStyle = pr.color || "#38bdf8";
+        ctx.strokeStyle = pr.stargateBuffed ? "#fde047" : pr.secondaryColor || "#ffffff";
+        ctx.lineWidth = pr.stargateBuffed ? 3 : 1.8;
+        ctx.beginPath();
+        ctx.arc(pr.x, pr.y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _renderCoreVisuals(ctx, run) {
+    const px = run.player.x;
+    const py = run.player.y;
+    const core = run.core;
+    ctx.save();
+
+    // Player shield halo ring
+    if ((run.player.shield || 0) > 0) {
+      const shPct = Math.min(1, run.player.shield / Math.max(1, run.player.maxShield || run.heroStats.maxHp * 0.45));
+      ctx.strokeStyle = core?.safetyShieldActive ? "rgba(250, 204, 21, 0.85)" : "rgba(96, 165, 250, 0.78)";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(px, py, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * shPct);
+      ctx.stroke();
+    }
+
+    // Active core transformation aura
+    if (core && (core.activeTimer > 0 || core.samadhiTimer > 0)) {
+      ctx.strokeStyle = core.color || "#38bdf8";
+      ctx.globalAlpha = 0.55 + Math.sin(this.ambientTime * 8) * 0.2;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.arc(px, py, 42 + Math.sin(this.ambientTime * 5) * 4, this.ambientTime, this.ambientTime + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Angelic Lightwing Phantom solo fallback orb
+    if (core?.phantom?.active) {
+      const ph = core.phantom;
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = "#fef08a";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ph.x, ph.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.arc(ph.x, ph.y, 20 + Math.sin(this.ambientTime * 6) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _renderTelegraphs(ctx, run) {

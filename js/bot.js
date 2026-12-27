@@ -101,6 +101,34 @@ export function createBotController() {
 
     const eventSeek = cfg.eventSeekRadius ?? 540;
     const eventSeekSq = eventSeek * eventSeek;
+    const hpRatio = player.hp / Math.max(1, run.heroStats?.maxHp || 1);
+
+    // 優先撿取仙丹（HP < 80%）與遇險折躍至星門（HP < 55% 且遭包圍）
+    if (hpRatio < 0.8 && run.elixirs?.length > 0) {
+      let bestEl = null;
+      let bestElDist = 420;
+      for (const el of run.elixirs) {
+        const d = Math.hypot(el.x - player.x, el.y - player.y);
+        if (d < bestElDist) { bestElDist = d; bestEl = el; }
+      }
+      if (bestEl && bestElDist > 12) {
+        fx += ((bestEl.x - player.x) / bestElDist) * 2.1;
+        fy += ((bestEl.y - player.y) / bestElDist) * 2.1;
+      }
+    }
+    if (hpRatio < 0.55 && run.domains?.length >= 2) {
+      const gates = run.domains.filter((dm) => dm.stargate);
+      if (gates.length >= 2) {
+        const nearEnemies = run.enemies.filter((e) => Math.hypot(e.x - player.x, e.y - player.y) < 120).length;
+        if (nearEnemies >= 3) {
+          const g = gates[0];
+          const gd = Math.hypot(g.x - player.x, g.y - player.y) || 1;
+          fx += ((g.x - player.x) / gd) * 2.4;
+          fy += ((g.y - player.y) / gd) * 2.4;
+        }
+      }
+    }
+
     if (!insideDangerTelegraph && (!nearestEnemy || nearestDist > cfg.kiteMinDistance * 0.72)) {
       let bestEvent = null;
       let bestEvScore = -Infinity;
@@ -201,6 +229,18 @@ export function createBotController() {
       }
     }
 
+    const patternWeights = {
+      orbit: 1.4,
+      projectile: 1.35,
+      domain: 1.25,
+      minion: 1.3,
+      dash_strike: 1.2,
+      tether: 1.15,
+      burst: 1.2,
+      channel: 1.1,
+      buff: 1.0,
+    };
+
     let bestIdx = 0;
     let bestScore = -Infinity;
 
@@ -215,7 +255,7 @@ export function createBotController() {
         score = 3.4;
       } else {
         if (c.type === "new") score += 4.2;
-        if (c.pattern === "orbit") score += 1.4;
+        score += patternWeights[c.pattern] || 1.0;
         const pKey = `${c.pattern}:${c.orbitLayer || ""}`;
         if (!ownedPatterns.has(pKey)) score += 2.2;
         score += (treeRanks[c.skillId] || 0) * 0.55;

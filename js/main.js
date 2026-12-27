@@ -27,6 +27,7 @@ import {
   deleteCharacter,
   getActiveCharacter,
   getCharDifficultyProgress,
+  getEquippedActiveSkillIds,
   getInvestedActiveSkillIds,
   getMaxActiveSkillSlots,
   getNextStageId,
@@ -37,6 +38,7 @@ import {
   respecDivinityTree,
   switchCharacter,
   syncLegacyStageArrays,
+  toggleActiveSkillLoadout,
   transitionState,
 } from "./state.js";
 import { clearSave, importSaveJson, loadGame, saveGame } from "./storage.js";
@@ -70,6 +72,11 @@ async function bootstrap() {
   const migratedNotice = Boolean(persistent.migratedFromV1);
   if (migratedNotice) {
     delete persistent.migratedFromV1;
+    saveGame(persistent);
+  }
+  const migratedTreeNotice = Boolean(persistent.migratedTreeV2);
+  if (migratedTreeNotice) {
+    delete persistent.migratedTreeV2;
     saveGame(persistent);
   }
 
@@ -184,10 +191,10 @@ async function bootstrap() {
     audio.unlock();
     const char = getActiveCharacter(appState.persistent);
     if (!char) return;
-    if (getInvestedActiveSkillIds(char, data).length === 0) {
+    if (getEquippedActiveSkillIds(char, data).length === 0) {
       appState.drawerTab = "tree";
       appState.drawerOpen = true;
-      ui.showToast("請先在「神格樹」投入至少 1 點主動神明再出擊！", "warn");
+      ui.showToast("請先在「神格樹」配置至少 1 招出戰主動技再出擊！", "warn");
       ui.renderAll(true);
       return;
     }
@@ -370,6 +377,7 @@ async function bootstrap() {
       const res = addCharacter(appState.persistent, bloodlineId, customName, data);
       if (res.ok) {
         appState.run = null;
+        appState.selectedTreeBranchIdx = 0;
         appState.selectedGearItemId = null;
         appState.selectedForgeItemId = null;
         appState.createCharOpen = false;
@@ -381,6 +389,7 @@ async function bootstrap() {
       const res = switchCharacter(appState.persistent, charId);
       if (res.ok) {
         appState.run = null;
+        appState.selectedTreeBranchIdx = 0;
         appState.selectedGearItemId = null;
         appState.selectedForgeItemId = null;
         appState.pendingDeleteCharId = null;
@@ -412,6 +421,15 @@ async function bootstrap() {
       if (res.ok) {
         audio.playForge("clean");
         recalculateStats();
+      }
+      return res;
+    },
+    onToggleActiveSkill: (skillId) => {
+      const res = toggleActiveSkillLoadout(appState.persistent, skillId, data);
+      if (res.ok) {
+        audio.playCharmPlace();
+        recalculateStats();
+        persist();
       }
       return res;
     },
@@ -647,6 +665,9 @@ async function bootstrap() {
   if (migratedNotice) {
     ui.showToast("已自動將舊版 v1.0 存檔無痛遷移至 v2.0 共享倉庫！", "mythic");
   }
+  if (migratedTreeNotice) {
+    ui.showToast("神格樹已升級至八神系 240 招！已免費自動洗點並返還所有神格點數，請重新配置。", "mythic");
+  }
 
   const bootLoading = document.getElementById("boot-loading");
   if (bootLoading) bootLoading.remove();
@@ -720,6 +741,21 @@ async function bootstrap() {
           (data.maps.subBossIds || []).length +
           (data.maps.finalBossIds || []).length,
         maxActiveSkillSlots: c ? getMaxActiveSkillSlots(c, data) : 6,
+      };
+    },
+    getPhase4BSummary: () => {
+      const c = getActiveCharacter(appState.persistent);
+      return {
+        pantheonCount: data.maps.activePantheons.length,
+        bloodlineCount: data.maps.activeBloodlines.length,
+        branchCount: data.maps.branchesById.size,
+        skillCount: data.maps.skills.size,
+        maxNodeBaseRank: data.vessels.characterProgression?.maxNodeBaseRank ?? 20,
+        activeLoadoutIds: c ? getEquippedActiveSkillIds(c, data) : [],
+        coreId: appState.run?.core?.id || null,
+        coreGauge: appState.run?.core?.gauge || 0,
+        coreTier: appState.run?.core?.tier || 0,
+        playerShield: appState.run?.player?.shield || 0,
       };
     },
     getRunSummary: () =>

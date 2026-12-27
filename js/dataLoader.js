@@ -53,10 +53,15 @@ export function buildDataMaps(raw) {
   const pantheons = new Map();
   const activePantheons = [];
   const branchesByPantheon = new Map();
+  const branchesById = new Map();
   for (const p of raw.pantheons.pantheons) {
     pantheons.set(p.id, p);
     if (p.enabled) activePantheons.push(p);
-    branchesByPantheon.set(p.id, Array.isArray(p.branches) ? p.branches : []);
+    const list = Array.isArray(p.branches) ? p.branches : [];
+    branchesByPantheon.set(p.id, list);
+    for (const br of list) {
+      branchesById.set(br.id, { ...br, pantheonId: p.id });
+    }
   }
 
   const bloodlines = new Map();
@@ -81,7 +86,7 @@ export function buildDataMaps(raw) {
     }
   }
   for (const list of treeNodesByPantheon.values()) {
-    list.sort((a, b) => (a.tier || 1) - (b.tier || 1));
+    list.sort((a, b) => (a.tier || 1) - (b.tier || 1) || (a.col || 0) - (b.col || 0) || String(a.id).localeCompare(String(b.id)));
   }
 
   const bases = new Map();
@@ -236,6 +241,7 @@ export function buildDataMaps(raw) {
       pantheons,
       activePantheons,
       branchesByPantheon,
+      branchesById,
       bloodlines,
       activeBloodlines,
       skills,

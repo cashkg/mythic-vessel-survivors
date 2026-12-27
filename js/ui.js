@@ -18,6 +18,7 @@ import {
   getMercModel,
   getMercRepairCost,
 } from "./mercenary.js";
+import { getCoreHudDescriptor } from "./pantheonCore.js";
 import {
   canConvertRune,
   canSocketRuneIntoItem,
@@ -41,6 +42,7 @@ import {
   getDifficultyDef,
   getDivinityRespecCost,
   getEffectiveSkillParams,
+  getEquippedActiveSkillIds,
   getInvestedPointsTotal,
   getMaxActiveSkillSlots,
   getNextStageId,
@@ -64,6 +66,12 @@ const PATTERN_LABELS = {
   orbit_outer: "外圈環繞",
   burst: "爆發",
   channel: "引導",
+  projectile: "彈道",
+  domain: "領域",
+  minion: "召喚",
+  dash_strike: "突進斬",
+  tether: "連線",
+  buff: "狀態/變身",
   passive: "被動",
   heal: "祝福",
 };
@@ -481,6 +489,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               </div>
               <div class="bl-sub" style="color:${pDef?.color || "#e2e8f0"}">${escapeHtml(pDef?.name || "")} · ${escapeHtml(pDef?.archetype || "")}</div>
               <div class="bl-desc">${escapeHtml(bl.description)}</div>
+              <div class="bl-pills">
+                ${bl.microTalent ? `<span class="bl-pill" title="${escapeHtml(bl.microTalent.description)}">✦ ${escapeHtml(bl.microTalent.name)}</span>` : ""}
+                ${pDef?.coreSystem ? `<span class="bl-pill core" style="color:${pDef.coreSystem.color || pDef.color}">◆ ${escapeHtml(pDef.coreSystem.shortName || pDef.coreSystem.name)}</span>` : ""}
+              </div>
             </button>
           `;
         })
@@ -827,9 +839,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         if (!def) return "";
         const params = getEffectiveSkillParams(def, s.level, run.heroStats, appState.data, char.treeRanks);
         let cdPct = 0;
-        if (def.pattern === "burst" && params.cooldown > 0) {
-          cdPct = Math.max(0, Math.min(100, (s.cooldownTimer / params.cooldown) * 100));
-        } else if (def.pattern === "channel" && !s.channelActive && params.cooldown > 0) {
+        if (def.pattern !== "orbit" && def.pattern !== "passive" && !s.channelActive && params.cooldown > 0 && s.cooldownTimer > 0) {
           cdPct = Math.max(0, Math.min(100, (s.cooldownTimer / params.cooldown) * 100));
         }
         const art = def.sprite ? `<img class="sk-png" src="${escapeHtml(def.sprite)}" alt="">` : `<span class="sk-ico">${escapeHtml(def.icon)}</span>`;
@@ -938,6 +948,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         </div>
         <div class="hud-bottom">
           <div class="hud-skills">
+            <div class="hud-core-slot" id="hud-core-slot"></div>
             <div class="skill-pill-row" id="hud-skills-slot"></div>
           </div>
           <button class="potion-orb" id="hud-potion-btn" data-action="drink-potion" title="喝水 (Q / Space)">
@@ -954,13 +965,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const xpFillEl = document.getElementById("hud-xp-fill");
     if (xpFillEl) xpFillEl.style.width = `${xpPct}%`;
 
+    const shieldVal = Math.max(0, Math.round(run.player.shield || 0));
+    const shieldPct = shieldVal > 0 ? Math.max(0, Math.min(100, (shieldVal / Math.max(1, run.heroStats.maxHp)) * 100)) : 0;
     const leftSlot = document.getElementById("hud-left-slot");
     const nextLeft = `
       <div class="hp-pill-row">
         <span class="lv-badge">局L${run.level}</span>
         <span class="lv-badge lv-char">角Lv.${char.level}</span>
         ${char.unspentPoints > 0 ? `<span class="pts-dot-hud">+${char.unspentPoints}點</span>` : ""}
-        <div class="bar-track hp-track"><div class="bar-fill hp-fill" style="width:${hpPct}%"></div><span class="bar-text">${Math.round(run.player.hp)} / ${run.heroStats.maxHp}</span></div>
+        <div class="bar-track hp-track">
+          <div class="bar-fill hp-fill" style="width:${hpPct}%"></div>
+          ${shieldPct > 0 ? `<div class="hp-shield-fill" style="width:${shieldPct}%"></div>` : ""}
+          <span class="bar-text">${Math.round(run.player.hp)} / ${run.heroStats.maxHp}${shieldVal > 0 ? ` (+${shieldVal}盾)` : ""}</span>
+        </div>
       </div>
       <div class="hud-mini-stats">
         ${diffBadge}
@@ -988,6 +1005,26 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
     const fsBtn = document.getElementById("hud-fs-btn");
     if (fsBtn) fsBtn.textContent = document.fullscreenElement || document.webkitFullscreenElement ? "⤫" : "⛶";
+
+    const coreSlot = document.getElementById("hud-core-slot");
+    const coreDesc = getCoreHudDescriptor(run, appState.data);
+    if (coreSlot && coreDesc) {
+      const pipsHtml = coreDesc.maxPips > 0
+        ? `<span class="hud-core-pips">${Array.from({ length: coreDesc.maxPips }, (_, idx) => `<span class="hud-core-pip ${idx < coreDesc.pips ? "on" : ""}"></span>`).join("")}</span>`
+        : "";
+      const nextCore = `
+        <div class="hud-core-bar ${coreDesc.active ? "active" : ""} ${coreDesc.lowHpLock ? "low-lock" : ""}" style="--cc:${coreDesc.color}">
+          <span class="hud-core-label">${escapeHtml(coreDesc.label)}</span>
+          <div class="hud-core-track"><div class="hud-core-fill" style="width:${coreDesc.pct}%"></div></div>
+          ${pipsHtml}
+          <span class="hud-core-status">${escapeHtml(coreDesc.statusText)}</span>
+        </div>
+      `;
+      if (coreSlot.dataset.lastHtml !== nextCore) {
+        coreSlot.innerHTML = nextCore;
+        coreSlot.dataset.lastHtml = nextCore;
+      }
+    }
 
     const skillsSlot = document.getElementById("hud-skills-slot");
     const nextSkills = `<span class="hud-slot-cap" title="出戰主動技能欄上限（凡塵6 / 蝕月8 / 神譴10）">主動 ${run.skills.length}/${maxSlots}</span>${skillTiles}${resBadges}${setBadges}`;
@@ -1323,6 +1360,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const char = getChar();
     if (!char) return;
     const pDef = data.maps.pantheons.get(char.pantheonId);
+    const blDef = data.maps.bloodlines.get(char.bloodlineId);
     const stats = computeHeroStats(persistent, appState.run, data);
     const gearSkillBonus = Math.max(0, stats.skillLevelsByPantheon[char.pantheonId] || 0);
     const invested = getInvestedPointsTotal(char);
@@ -1330,93 +1368,157 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const canRespec = invested > 0 && (shared.currencies.gold || 0) >= respecCost;
     const branches = data.maps.branchesByPantheon.get(char.pantheonId) || [];
     const pantheonNodes = data.maps.treeNodesByPantheon.get(char.pantheonId) || [];
+    const maxActiveSlots = getMaxActiveSkillSlots(char, data);
+    const equippedIds = getEquippedActiveSkillIds(char, data);
+    const equippedSet = new Set(equippedIds);
+    const maxNodeCap = data.vessels.characterProgression?.maxNodeBaseRank ?? 20;
 
-    const branchCardsHtml = branches
-      .map((br) => {
-        const nodes = pantheonNodes
-          .filter((n) => n.branchId === br.id)
-          .sort((a, b) => (a.tier || 1) - (b.tier || 1));
-
-        const nodeHtml = nodes
-          .map((n) => {
-            const baseRank = Math.max(0, Math.round(Number(char.treeRanks?.[n.id]) || 0));
-            const maxRank = n.maxBaseRank ?? data.vessels.characterProgression?.maxNodeBaseRank ?? 8;
-            const check = canInvestDivinityNode(char, n.id, data);
-            const effRank = baseRank > 0 ? baseRank + gearSkillBonus : 0;
-            const art = n.sprite
-              ? `<img class="skill-card-png" src="${escapeHtml(n.sprite)}" alt="">`
-              : `<span class="skill-card-ico">${escapeHtml(n.icon)}</span>`;
-
-            let extraLines = "";
-            if (n.synergyFrom?.nodeId) {
-              const srcDef = data.maps.skills.get(n.synergyFrom.nodeId);
-              const srcRank = Math.max(0, Number(char.treeRanks?.[n.synergyFrom.nodeId]) || 0);
-              const pct = Math.round((n.synergyFrom.dmgPctPerRank || 0) * 100);
-              extraLines += `<div class="tree-syn">協同：「${escapeHtml(srcDef?.name || "")}」每級 +${pct}%（目前 +${srcRank * pct}%）</div>`;
-            }
-            if (n.nodeType === "passive") {
-              const bonusParts = [];
-              for (const [k, v] of Object.entries(n.passiveBonuses || {})) {
-                if (k === "pantheonDamageBonus" && v && typeof v === "object") {
-                  for (const [pId, pctVal] of Object.entries(v)) {
-                    const pName = data.maps.pantheons.get(pId)?.shortName || pId;
-                    bonusParts.push(`${pName}傷害 +${Math.round(pctVal * 100)}%/級`);
-                  }
-                } else {
-                  bonusParts.push(`${getStatLabel(k, data)} ${formatStatValue(k, v, data)}/級`);
-                }
-              }
-              if (n.branchDmgPctPerRank) {
-                bonusParts.push(`本支傷害 +${Math.round(n.branchDmgPctPerRank * 100)}%/級`);
-              }
-              extraLines += `<div class="tree-syn">效果：${escapeHtml(bonusParts.join("、"))}</div>`;
-            }
-
-            const rankDisplay =
-              baseRank > 0 && gearSkillBonus > 0
-                ? `Lv.${baseRank}/${maxRank} <span class="gear-plus-lvl">+${gearSkillBonus}</span>`
-                : `Lv.${baseRank}/${maxRank}`;
-
-            const prereqHint = !check.ok && baseRank < maxRank ? `<div class="tree-lock-note">${escapeHtml(check.reason)}</div>` : "";
-            return `
-              <div class="tree-node tier-${n.tier} ${baseRank > 0 ? "invested" : ""} ${n.nodeType === "passive" ? "is-passive" : ""}" style="--nc:${n.color || br.color}">
-                <div class="tree-node-top">
-                  <div class="title-with-ico">
-                    ${art}
-                    <div>
-                      <strong>${escapeHtml(n.name)}</strong>
-                      <div class="tree-node-meta">T${n.tier} · ${escapeHtml(getPatternLabel(n))} · 需 Lv.${n.reqCharLevel || 1}</div>
-                    </div>
-                  </div>
-                  <div class="tree-node-ctrl">
-                    <span class="tree-rank">${rankDisplay}</span>
-                    <button class="btn btn-sm ${check.ok ? "btn-primary" : "btn-ghost"}"
-                      data-action="invest-node" data-node-id="${escapeHtml(n.id)}" ${check.ok ? "" : "disabled"}>
-                      +1
-                    </button>
-                  </div>
-                </div>
-                <p class="muted-sm">${escapeHtml(n.description)}</p>
-                ${extraLines}
-                ${effRank > maxRank ? `<div class="tree-break-cap">突破上限！目前有效 Lv.${effRank}</div>` : ""}
-                ${prereqHint}
-              </div>
-            `;
-          })
-          .join(`<div class="tree-connector">↓</div>`);
-
+    // 城鎮出戰主動欄（Loadout Bar）
+    const loadoutChips = equippedIds
+      .map((sid) => {
+        const sd = data.maps.skills.get(sid);
+        if (!sd) return "";
+        const r = Math.max(1, Number(char.treeRanks?.[sid]) || 1);
         return `
-          <div class="branch-card bevel-sub" style="--bc:${br.color}">
-            <div class="branch-head">
-              <strong>${escapeHtml(br.icon)} ${escapeHtml(br.name)}</strong>
-              <span class="mini-tag" style="color:${br.color}">${escapeHtml(br.shortName)}</span>
-            </div>
-            <div class="muted-sm branch-desc">${escapeHtml(br.description)}</div>
-            <div class="tree-stack">${nodeHtml}</div>
-          </div>
+          <span class="loadout-chip" style="--sc:${sd.color || pDef?.color || "#38bdf8"}">
+            <span>${escapeHtml(sd.icon || "✦")} ${escapeHtml(sd.name)}</span>
+            <small>Lv.${r}</small>
+            <button class="loadout-chip-rm" data-action="toggle-active-skill" data-skill-id="${escapeHtml(sid)}" title="移出出戰欄位">✕</button>
+          </span>
         `;
       })
       .join("");
+    const emptyPips = Array.from({ length: Math.max(0, maxActiveSlots - equippedIds.length) }, () => `<span class="loadout-empty-pip" title="空位（可由城鎮上陣或局內顯聖補齊）"></span>`).join("");
+
+    // 三分系切換頁籤
+    const selIdx = Math.max(0, Math.min(Math.max(0, branches.length - 1), Number(appState.selectedTreeBranchIdx) || 0));
+    appState.selectedTreeBranchIdx = selIdx;
+    const branchTabsHtml = branches
+      .map((br, idx) => {
+        const brNodes = pantheonNodes.filter((n) => n.branchId === br.id);
+        const brPts = brNodes.reduce((sum, n) => sum + Math.max(0, Math.round(Number(char.treeRanks?.[n.id]) || 0)), 0);
+        return `
+          <button class="tree-branch-tab ${idx === selIdx ? "active" : ""}" style="--bc:${br.color}"
+            data-action="select-tree-branch" data-branch-idx="${idx}">
+            <span>${escapeHtml(br.icon)} ${escapeHtml(br.shortName || br.name)}</span>
+            <small>${escapeHtml(br.name)}（${brPts}點）</small>
+          </button>
+        `;
+      })
+      .join("");
+
+    const activeBranch = branches[selIdx] || branches[0];
+    const renderNodeCard = (n, br) => {
+      const baseRank = Math.max(0, Math.round(Number(char.treeRanks?.[n.id]) || 0));
+      const maxRank = n.maxBaseRank ?? maxNodeCap;
+      const check = canInvestDivinityNode(char, n.id, data);
+      const effRank = baseRank > 0 ? baseRank + gearSkillBonus : 0;
+      const art = n.sprite
+        ? `<img class="skill-card-png" src="${escapeHtml(n.sprite)}" alt="">`
+        : `<span class="skill-card-ico">${escapeHtml(n.icon)}</span>`;
+
+      let extraLines = "";
+      if (n.synergyFrom?.nodeId) {
+        const srcDef = data.maps.skills.get(n.synergyFrom.nodeId);
+        const srcRank = Math.max(0, Number(char.treeRanks?.[n.synergyFrom.nodeId]) || 0);
+        const pct = Math.round((n.synergyFrom.dmgPctPerRank || 0) * 100);
+        extraLines += `<div class="tree-syn">協同：「${escapeHtml(srcDef?.name || "")}」每級 +${pct}%（目前 +${srcRank * pct}%）</div>`;
+      }
+      if (n.nodeType === "passive") {
+        const bonusParts = [];
+        for (const [k, v] of Object.entries(n.passiveBonuses || {})) {
+          if (k === "pantheonDamageBonus" && v && typeof v === "object") {
+            for (const [pId, pctVal] of Object.entries(v)) {
+              const pName = data.maps.pantheons.get(pId)?.shortName || pId;
+              bonusParts.push(`${pName}傷害 +${Math.round(pctVal * 100)}%/級`);
+            }
+          } else {
+            bonusParts.push(`${getStatLabel(k, data)} ${formatStatValue(k, v, data)}/級`);
+          }
+        }
+        if (bonusParts.length > 0) {
+          extraLines += `<div class="tree-syn">效果：${escapeHtml(bonusParts.join("、"))}</div>`;
+        }
+      }
+
+      const rankDisplay =
+        baseRank > 0 && gearSkillBonus > 0
+          ? `Lv.${baseRank}/${maxRank} <span class="gear-plus-lvl">+${gearSkillBonus}</span>`
+          : `Lv.${baseRank}/${maxRank}`;
+
+      const reqParts = [`需 Lv.${n.reqCharLevel || 1}`];
+      if (n.reqNodeId) {
+        const rName = data.maps.skills.get(n.reqNodeId)?.name || n.reqNodeId;
+        reqParts.push(`前置：${rName} Lv.${n.reqNodeRank || 1}`);
+      }
+      const isEquipped = equippedSet.has(n.id);
+      const equipBtn =
+        baseRank >= 1 && n.nodeType !== "passive"
+          ? `<button class="btn-equip-skill ${isEquipped ? "equipped" : ""}" data-action="toggle-active-skill" data-skill-id="${escapeHtml(n.id)}">${isEquipped ? "✓ 出戰中" : "上陣"}</button>`
+          : "";
+
+      const prereqHint = !check.ok && baseRank < maxRank ? `<div class="tree-lock-note">${escapeHtml(check.reason)}</div>` : "";
+      return `
+        <div class="tree-node tier-${n.tier} ${baseRank > 0 ? "invested" : ""} ${n.nodeType === "passive" ? "is-passive" : ""}" style="--nc:${n.color || br.color}">
+          <div class="tree-node-top">
+            <div class="title-with-ico">
+              ${art}
+              <div>
+                <strong>${escapeHtml(n.name)}</strong>
+                <div class="tree-node-meta">T${n.tier} · ${escapeHtml(getPatternLabel(n))} · ${escapeHtml(reqParts.join(" · "))}</div>
+              </div>
+            </div>
+            <div class="tree-node-ctrl">
+              <span class="tree-rank">${rankDisplay}</span>
+              ${equipBtn}
+              <button class="btn btn-sm ${check.ok ? "btn-primary" : "btn-ghost"}"
+                data-action="invest-node" data-node-id="${escapeHtml(n.id)}" ${check.ok ? "" : "disabled"}>
+                +1
+              </button>
+            </div>
+          </div>
+          <p class="muted-sm">${escapeHtml(n.description)}</p>
+          ${extraLines}
+          ${effRank > maxRank ? `<div class="tree-break-cap">突破上限！目前有效 Lv.${effRank}</div>` : ""}
+          ${prereqHint}
+        </div>
+      `;
+    };
+
+    const tierLevels = [
+      { tier: 1, req: 1, single: false },
+      { tier: 2, req: 6, single: false },
+      { tier: 3, req: 12, single: false },
+      { tier: 4, req: 18, single: false },
+      { tier: 5, req: 24, single: true },
+      { tier: 6, req: 30, single: true },
+    ];
+    let branchLadderHtml = "";
+    if (activeBranch) {
+      const brNodes = pantheonNodes.filter((n) => n.branchId === activeBranch.id);
+      const rows = tierLevels
+        .map((tl) => {
+          const items = brNodes.filter((n) => (n.tier || 1) === tl.tier).sort((a, b) => (a.col || 0) - (b.col || 0));
+          if (items.length === 0) return "";
+          return `
+            <div class="tree-tier-head">第 ${tl.tier} 階（需求角色 Lv.${tl.req}）</div>
+            <div class="tree-tier-row ${items.length === 1 ? "single" : ""}">
+              ${items.map((n) => renderNodeCard(n, activeBranch)).join("")}
+            </div>
+          `;
+        })
+        .join("");
+      branchLadderHtml = `
+        <div class="branch-card bevel-sub" style="--bc:${activeBranch.color}">
+          <div class="branch-head">
+            <strong>${escapeHtml(activeBranch.icon)} ${escapeHtml(activeBranch.name)}</strong>
+            <span class="mini-tag" style="color:${activeBranch.color}">${escapeHtml(activeBranch.shortName)}</span>
+          </div>
+          <div class="muted-sm branch-desc">${escapeHtml(activeBranch.description)}</div>
+          <div class="tree-ladder">${rows}</div>
+        </div>
+      `;
+    }
 
     const resonanceCards = stats.activeResonances
       .filter((r) => r.pantheon === char.pantheonId || r.stacks > 0)
@@ -1446,14 +1548,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       )
       .join("");
 
-    const maxActiveSlots = getMaxActiveSkillSlots(char, data);
     drawerBody.innerHTML = `
       <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
       <div class="tree-summary bevel-sub">
         <div>
           <strong style="color:${pDef?.color || "#fde68a"}">${escapeHtml(pDef?.icon || "")} ${escapeHtml(pDef?.name || "")}神格樹</strong>
-          <div class="muted-sm">角色 Lv.${char.level} · 已投 ${invested} 點 · 裝備技能加成 +${gearSkillBonus}（可突破基礎上限 8）</div>
-          <div class="muted-sm">出戰主動欄上限：<strong>${maxActiveSlots} 格</strong>（凡塵 6 / 蝕月 8 / 神譴 10，自動帶入已點主動技）</div>
+          <div class="muted-sm">角色 Lv.${char.level} · 已投 ${invested} 點 · 裝備技能加成 +${gearSkillBonus}（可突破基礎上限 ${maxNodeCap}）</div>
         </div>
         <div class="tree-summary-right">
           <div class="pts-pill ${char.unspentPoints > 0 ? "glow" : ""}">可用：<strong>${char.unspentPoints}</strong> 點</div>
@@ -1462,11 +1562,26 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           </button>
         </div>
       </div>
-      <div class="branch-list">${branchCardsHtml}</div>
+      <div class="loadout-bar">
+        <div class="loadout-bar-head">
+          <strong>出戰主動欄（${equippedIds.length} / ${maxActiveSlots} 格）</strong>
+          <span class="muted-sm">凡塵6 / 蝕月8 / 神譴10 · 被動自動常駐</span>
+        </div>
+        <div class="loadout-chips">${loadoutChips}${emptyPips}</div>
+      </div>
+      <div class="core-info-card" style="--cc:${pDef?.coreSystem?.color || pDef?.color || "#38bdf8"}">
+        <div class="core-info-row">
+          <strong style="color:${pDef?.coreSystem?.color || "#38bdf8"}">◆ ${escapeHtml(pDef?.coreSystem?.name || "核心系統")}</strong>
+          <span class="bl-pill">✦ ${escapeHtml(blDef?.microTalent?.name || "")}</span>
+        </div>
+        <div class="muted-sm">${escapeHtml(pDef?.coreSystem?.description || "")}</div>
+        ${blDef?.microTalent ? `<div class="muted-sm">血脈微天賦：${escapeHtml(blDef.microTalent.description)}</div>` : ""}
+      </div>
+      <div class="tree-branch-tabs">${branchTabsHtml}</div>
+      <div class="branch-list">${branchLadderHtml}</div>
       <div class="section-title">神系共鳴</div>
       <div class="card-list">${resonanceCards}</div>
-      <div class="section-title">其餘六大神系（後續開放）</div>
-      <div class="card-list">${lockedPantheons}</div>
+      ${lockedPantheons ? `<div class="section-title">未開放神系</div><div class="card-list">${lockedPantheons}</div>` : ""}
     `;
   }
 
@@ -2753,6 +2868,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           renderTreeTab();
         } else {
           showToast(res?.message || "洗點失敗。", "warn");
+        }
+      } else if (action === "select-tree-branch") {
+        appState.selectedTreeBranchIdx = Math.max(0, Math.min(2, Number(btn.dataset.branchIdx) || 0));
+        renderTreeTab();
+      } else if (action === "toggle-active-skill") {
+        const res = handlers.onToggleActiveSkill?.(btn.dataset.skillId);
+        if (res?.ok) {
+          showToast(res.message, "info");
+          if (appState.state === "TOWN") renderTownView();
+          renderTreeTab();
+        } else {
+          showToast(res?.message || "無法調整出戰主動技。", "warn");
         }
       } else if (action === "switch-inv-mode") {
         appState.inventoryMode = btn.dataset.mode === "stash" ? "stash" : "bag";

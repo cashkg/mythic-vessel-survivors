@@ -1778,9 +1778,343 @@ html, body {
     font-size: 0.6rem;
     padding: 0 5px;
   }
+  .hud-core-bar {
+    min-width: 158px;
+    max-width: calc(100vw - 92px);
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .hud-core-label,
+  .hud-core-status {
+    font-size: 0.6rem;
+  }
   .potion-orb {
     margin-right: 68px;
     width: 52px;
     height: 52px;
   }
+  .tree-tier-row {
+    grid-template-columns: 1fr;
+  }
+  .tree-branch-tabs {
+    gap: 4px;
+  }
+  .tree-branch-tab {
+    padding: 6px 4px;
+    font-size: 0.72rem;
+  }
 }
+
+/* === Phase 4B: 8 Pantheons, Loadout Bar, 6-Tier Ladder & Core Gauge HUD === */
+.bl-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.bl-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+}
+.bl-pill.core {
+  border-color: currentColor;
+}
+
+.loadout-bar {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(212, 168, 72, 0.42);
+}
+.loadout-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  margin-bottom: 6px;
+  color: #fde68a;
+}
+.loadout-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.loadout-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.92);
+  border: 1px solid var(--sc, #38bdf8);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.loadout-chip-rm {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 0.78rem;
+  line-height: 1;
+}
+.loadout-chip-rm:hover {
+  color: #fb7185;
+}
+.loadout-empty-pip {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  background: rgba(2, 6, 23, 0.45);
+}
+
+.core-info-card {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(30, 41, 59, 0.65));
+  border: 1px solid var(--cc, rgba(56, 189, 248, 0.45));
+  display: grid;
+  gap: 4px;
+  font-size: 0.74rem;
+}
+.core-info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tree-branch-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+.tree-branch-tab {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(15, 23, 42, 0.82);
+  color: #cbd5e1;
+  border-radius: 9px;
+  padding: 7px 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tree-branch-tab.active {
+  border-color: var(--bc, #38bdf8);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.92));
+  color: #f8fafc;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.18);
+}
+.tree-branch-tab small {
+  font-size: 0.65rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.tree-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.tree-tier-head {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tree-tier-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(148, 163, 184, 0.2);
+}
+.tree-tier-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tree-tier-row.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.btn-equip-skill {
+  padding: 2px 7px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-equip-skill.equipped {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.72);
+  color: #bbf7d0;
+}
+
+/* HUD Core Gauge bar directly above bottom-left skill row */
+.hud-skills {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.hud-core-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 196px;
+  max-width: 310px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(10, 15, 28, 0.86);
+  border: 1px solid var(--cc, rgba(56, 189, 248, 0.55));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.hud-core-bar.active {
+  box-shadow: 0 0 12px var(--cc, rgba(56, 189, 248, 0.65));
+}
+.hud-core-bar.low-lock {
+  border-color: #facc15;
+}
+.hud-core-label {
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: var(--cc, #38bdf8);
+  white-space: nowrap;
+}
+.hud-core-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 7px;
+  min-width: 56px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+}
+.hud-core-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--cc, #38bdf8), #ffffff);
+  transition: width 0.1s linear;
+}
+.hud-core-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+.hud-core-pip {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(71, 85, 105, 0.7);
+}
+.hud-core-pip.on {
+  background: var(--cc, #38bdf8);
+  box-shadow: 0 0 4px var(--cc, #38bdf8);
+}
+.hud-core-status {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+.hp-shield-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.35), rgba(147, 197, 253, 0.72));
+  border-right: 2px solid #bae6fd;
+  pointer-events: none;
+}
+
+/* Keep 2-col ladder cards strictly inside their grid track on Desktop & Mobile */
+.tree-tier-row .tree-node {
+  min-width: 0;
+  overflow: hidden;
+}
+.tree-tier-row .tree-node-top {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+.tree-tier-row .title-with-ico {
+  min-width: 0;
+  flex: 1 1 118px;
+}
+.tree-tier-row .tree-node-ctrl {
+  flex-wrap: wrap;
+  flex-shrink: 1;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .tree-tier-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .hud-left {
+    padding-right: 4px;
+  }
+  .bar-track.hp-track {
+    overflow: hidden;
+  }
+  .bar-track.hp-track .bar-text {
+    font-size: 0.56rem;
+    white-space: nowrap;
+  }
+  .mythic-banner {
+    top: calc(134px + var(--safe-top));
+  }
+  .hud-core-bar {
+    min-width: 158px;
+    max-width: calc(100vw - 92px);
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .hud-core-label,
+  .hud-core-status {
+    font-size: 0.6rem;
+  }
+  .tree-branch-tabs {
+    gap: 4px;
+  }
+  .tree-branch-tab {
+    padding: 6px 4px;
+    font-size: 0.72rem;
+  }
+  .tree-tier-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+

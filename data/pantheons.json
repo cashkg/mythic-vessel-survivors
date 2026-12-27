@@ -7,7 +7,7 @@
       "shortName": "北歐",
       "bloodlineId": "frostborn",
       "bloodlineName": "極北霜裔",
-      "archetype": "狂戰／雷霆近戰",
+      "archetype": "雷車衝陣／極北霜盾",
       "enabled": true,
       "status": "active",
       "color": "#38bdf8",
@@ -15,32 +15,40 @@
       "icon": "ᛉ",
       "skillLevelStat": "norseSkillLevel",
       "resonanceId": "res_norse_ragnarok",
-      "starterSkillId": "norse_mjolnir_orbit",
-      "description": "雷霆、冰斧與英靈戰意，擅長近中距環繞、天雷爆發與貫星神槍。",
+      "starterSkillId": "norse_a1",
+      "coreSystem": {
+        "id": "thunder_charge",
+        "name": "雷神羊車蓄電槽",
+        "shortName": "雷荷",
+        "gaugeLabel": "雷荷",
+        "color": "#38bdf8",
+        "description": "移動與命中累積雷荷，滿 100 自動喚出雙羊雷車橫掃並進入 6s 雷神附體。"
+      },
+      "description": "極北硬漢搭配雷鎚彈跳、霜盾反震與渡鴉英靈精銳衝鋒。",
       "branches": [
         {
-          "id": "norse_thunder",
-          "name": "雷霆支",
+          "id": "norse_a",
+          "name": "雷霆神鎚與羊車",
           "shortName": "雷霆",
           "icon": "⚡",
           "color": "#38bdf8",
-          "description": "雷鎚環繞搭配虹橋天雷劫，兼顧清群與範圍轟擊。"
+          "description": "飛鎚彈跳與雙羊雷車衝陣，高頻蓄電觸發雷神附體。"
         },
         {
-          "id": "norse_fury",
-          "name": "狂戰支",
-          "shortName": "狂戰",
-          "icon": "🪓",
+          "id": "norse_b",
+          "name": "極北霜戰與冰盾",
+          "shortName": "霜盾",
+          "icon": "❄",
           "color": "#60a5fa",
-          "description": "霜斧貼身防禦與重劈衝擊，強化體魄與擊殺回氣。"
+          "description": "內圈雙斧、冰盾破反與霜鐵戰旗，鑄就極北純硬漢。"
         },
         {
-          "id": "norse_valhalla",
-          "name": "英靈支",
-          "shortName": "英靈",
-          "icon": "⟿",
+          "id": "norse_c",
+          "name": "渡鴉英靈與神槍",
+          "shortName": "渡鴉",
+          "icon": "ᛉ",
           "color": "#7dd3fc",
-          "description": "神槍貫星鎖敵與英靈槍陣，提升迴響與冷卻運轉。"
+          "description": "雙鴉標記銜寶、女武神掠空衝鋒與必中貫星神槍。"
         }
       ]
     },
@@ -50,7 +58,7 @@
       "shortName": "東方",
       "bloodlineId": "xuanzhou",
       "bloodlineName": "玄洲道裔",
-      "archetype": "刺客／劍陣武學",
+      "archetype": "飛劍符爆／渡劫異寶",
       "enabled": true,
       "status": "active",
       "color": "#f59e0b",
@@ -58,32 +66,40 @@
       "icon": "☯",
       "skillLevelStat": "easternSkillLevel",
       "resonanceId": "res_eastern_taiji",
-      "starterSkillId": "eastern_bagua_inner",
-      "description": "八卦玄鏡、御劍外環與九天劫火，兼備內圈護體、暴擊劍幕與灼燒連環。",
+      "starterSkillId": "eastern_a1",
+      "coreSystem": {
+        "id": "tribulation",
+        "name": "修為渡劫槽",
+        "shortName": "靈氣",
+        "gaugeLabel": "渡劫",
+        "color": "#f59e0b",
+        "description": "滿槽且 HP≥45% 降下渡劫天雷並升階 8s；低於 45% 自動轉為護體金光盾。"
+      },
+      "description": "追蹤靈劍、金木水火土五行相生連爆與八卦丹爐封神異寶。",
       "branches": [
         {
-          "id": "eastern_bagua",
-          "name": "卦陣支",
-          "shortName": "卦陣",
-          "icon": "卦",
-          "color": "#10b981",
-          "description": "內圈玄鏡控場與兩儀震波，穩固護甲與範圍掌控。"
-        },
-        {
-          "id": "eastern_sword",
-          "name": "劍道支",
-          "shortName": "劍道",
+          "id": "eastern_a",
+          "name": "劍修極速流",
+          "shortName": "劍修",
           "icon": "🗡",
           "color": "#f59e0b",
-          "description": "外環飛劍幕與貫天劍氣，極大化暴擊率與環繞速度。"
+          "description": "追蹤靈劍、劍丸分裂與萬劍外環，渡劫升階暴擊連斬。"
         },
         {
-          "id": "eastern_flame",
-          "name": "劫火支",
-          "shortName": "劫火",
-          "icon": "火",
-          "color": "#f97316",
-          "description": "劫火陣綻放與業火蓮環，持續燃燒並加速神通流轉。"
+          "id": "eastern_b",
+          "name": "五行符籙連鎖",
+          "shortName": "五行",
+          "icon": "符",
+          "color": "#10b981",
+          "description": "金木水火土五色符籙相生連爆與八卦玄鏡護體。"
+        },
+        {
+          "id": "eastern_c",
+          "name": "封神異寶",
+          "shortName": "異寶",
+          "icon": "鼎",
+          "color": "#fb923c",
+          "description": "金剛琢吸彈、八卦丹爐煉敵成丹與紫霄法相齊催。"
         }
       ]
     },
@@ -93,15 +109,50 @@
       "shortName": "希臘",
       "bloodlineId": "aegean",
       "bloodlineName": "愛琴星民",
-      "archetype": "神射／雷霆標槍遠程",
-      "enabled": false,
-      "status": "locked",
+      "archetype": "桂冠連射／命運金絲",
+      "enabled": true,
+      "status": "active",
       "color": "#a78bfa",
       "accentColor": "#ddd6fe",
       "icon": "Ω",
       "skillLevelStat": "greekSkillLevel",
       "resonanceId": "res_greek_olympus",
-      "description": "後續版本開放：穿透星箭、多重散射與雷霆標槍連鎖。"
+      "starterSkillId": "greek_a1",
+      "coreSystem": {
+        "id": "laurel_streak",
+        "name": "英雄桂冠連擊槽",
+        "shortName": "桂冠",
+        "gaugeLabel": "桂冠",
+        "color": "#a78bfa",
+        "description": "持續輸出與青銅弧盾吞彈推升 1–5 階桂冠，大幅強化攻速、移速與射線規模。"
+      },
+      "description": "貫日星箭、避雷銅矛電網、青銅弧盾防彈與命運金絲傳導共傷。",
+      "branches": [
+        {
+          "id": "greek_a",
+          "name": "日輪星穹射藝",
+          "shortName": "星射",
+          "icon": "➶",
+          "color": "#a78bfa",
+          "description": "貫日金箭與月銀雙矢，疊滿五階英雄桂冠極速齊射。"
+        },
+        {
+          "id": "greek_b",
+          "name": "奧林帕斯諸神兵裝",
+          "shortName": "兵裝",
+          "icon": "⛨",
+          "color": "#818cf8",
+          "description": "避雷銅矛電網、青銅弧盾吞彈與海潮漩渦聚怪。"
+        },
+        {
+          "id": "greek_c",
+          "name": "命運與奇蹟神殿",
+          "shortName": "命運",
+          "icon": "✂",
+          "color": "#c084fc",
+          "description": "命運金絲傳導共享傷害、攻城木馬與斷命金剪斬殺。"
+        }
+      ]
     },
     {
       "id": "egyptian",
@@ -109,15 +160,50 @@
       "shortName": "埃及",
       "bloodlineId": "hemit",
       "bloodlineName": "赫米特砂裔",
-      "archetype": "冥界喚靈／詛咒",
-      "enabled": false,
-      "status": "locked",
+      "archetype": "陵墓大軍／天平真傷",
+      "enabled": true,
+      "status": "active",
       "color": "#eab308",
       "accentColor": "#fef08a",
       "icon": "☥",
       "skillLevelStat": "egyptianSkillLevel",
       "resonanceId": "res_egyptian_duat",
-      "description": "後續版本開放：聖甲蟲軍團、瘟疫降抗詛咒與太陽屍爆。"
+      "starterSkillId": "egyptian_a1",
+      "coreSystem": {
+        "id": "maat_scale",
+        "name": "真理罪業天平",
+        "shortName": "天平",
+        "gaugeLabel": "罪業",
+        "color": "#eab308",
+        "description": "全軍與技能累積罪業砝碼，滿 100 爆發無視護甲真傷清算並轉化為護盾。"
+      },
+      "description": "常駐 8–12 單位陵墓大軍、滾日金字塔控場與真理天平真傷清算。",
+      "branches": [
+        {
+          "id": "egyptian_a",
+          "name": "陵墓大軍統帥",
+          "shortName": "大軍",
+          "icon": "☥",
+          "color": "#eab308",
+          "description": "常駐聖甲蟲、沙布提、鷹首與胡狼大軍碾壓戰場。"
+        },
+        {
+          "id": "egyptian_b",
+          "name": "沙暴與金字塔",
+          "shortName": "金塔",
+          "icon": "△",
+          "color": "#f59e0b",
+          "description": "滾日巨球、方尖碑連線脈衝與金字塔超重力聖域。"
+        },
+        {
+          "id": "egyptian_c",
+          "name": "真理天平審判",
+          "shortName": "天平",
+          "icon": "⚖",
+          "color": "#fde047",
+          "description": "累積罪業砝碼觸發無視護甲真傷清算並轉化護盾。"
+        }
+      ]
     },
     {
       "id": "angelic",
@@ -125,15 +211,50 @@
       "shortName": "天使",
       "bloodlineId": "dawnpledge",
       "bloodlineName": "曦光誓民",
-      "archetype": "神聖靈氣／審判旋鎚",
-      "enabled": false,
-      "status": "locked",
+      "archetype": "律法敕令／雙人共生",
+      "enabled": true,
+      "status": "active",
       "color": "#fef08a",
       "accentColor": "#ffffff",
       "icon": "✠",
       "skillLevelStat": "angelicSkillLevel",
       "resonanceId": "res_angelic_choir",
-      "description": "後續版本開放：常駐神聖靈氣、審判旋鎚與聖盾格擋。"
+      "starterSkillId": "angelic_a1",
+      "coreSystem": {
+        "id": "heaven_edict",
+        "name": "天界律法裁定",
+        "shortName": "審判",
+        "gaugeLabel": "審判",
+        "color": "#fef08a",
+        "description": "敵人違規觸發天罰並累積審判槽，滿 100 引爆大審判書卷；共生光束串聯傭兵或光翼虛影。"
+      },
+      "description": "禁行／禁武／禁癒律法領域、共生光束祝聖傭兵與座天使幾何光輪。",
+      "branches": [
+        {
+          "id": "angelic_a",
+          "name": "天界律法敕令",
+          "shortName": "律法",
+          "icon": "✠",
+          "color": "#fef08a",
+          "description": "頒布禁行／禁武／禁癒敕令，違規降下金雷並累積審判。"
+        },
+        {
+          "id": "angelic_b",
+          "name": "聖歌交響與翼光",
+          "shortName": "聖歌",
+          "icon": "♪",
+          "color": "#fde68a",
+          "description": "共生光束祝聖傭兵並肩切割，配晨鐘七號角交響。"
+        },
+        {
+          "id": "angelic_c",
+          "name": "座天使幾何聖域",
+          "shortName": "聖域",
+          "icon": "◈",
+          "color": "#facc15",
+          "description": "座天使雙層交錯光輪、生命質點與六翼立方消彈陣。"
+        }
+      ]
     },
     {
       "id": "japanese",
@@ -141,15 +262,50 @@
       "shortName": "日本",
       "bloodlineId": "ashihara",
       "bloodlineName": "葦原秘裔",
-      "archetype": "陰陽繪卷／式神御靈",
-      "enabled": false,
-      "status": "locked",
+      "archetype": "式神合體／水墨居合",
+      "enabled": true,
+      "status": "active",
       "color": "#f43f5e",
       "accentColor": "#fecdd3",
       "icon": "⛩",
       "skillLevelStat": "japaneseSkillLevel",
       "resonanceId": "res_japanese_shinto",
-      "description": "後續版本開放：陰陽繪卷副手、式神召喚與黃泉穢火咒印。"
+      "starterSkillId": "japanese_a1",
+      "coreSystem": {
+        "id": "hyakki_spirit",
+        "name": "百鬼靈能・荒神降靈",
+        "shortName": "百鬼",
+        "gaugeLabel": "靈能",
+        "color": "#f43f5e",
+        "description": "滿 100 自動融合式神（無式神則憑依自身）顯化荒神 10s，全屏傾瀉妖法與雷墨。"
+      },
+      "description": "精銳五類式神雙合擊、水墨二次爆墨居合、八咫鏡反彈與丑時草人真傷。",
+      "branches": [
+        {
+          "id": "japanese_a",
+          "name": "陰陽式神軍勢",
+          "shortName": "式神",
+          "icon": "狐",
+          "color": "#f43f5e",
+          "description": "精銳五類式神雙合擊與百鬼靈能荒神合體降靈。"
+        },
+        {
+          "id": "japanese_b",
+          "name": "刀劍三神器流",
+          "shortName": "神器",
+          "icon": "刀",
+          "color": "#fb7185",
+          "description": "水墨居合二次爆墨、八咫神鏡反彈與神聖勾玉追蹤。"
+        },
+        {
+          "id": "japanese_c",
+          "name": "黃泉百鬼夜行",
+          "shortName": "黃泉",
+          "icon": "⛩",
+          "color": "#be123c",
+          "description": "黃泉穢火擴散、彼岸花吸血域與丑時草人轉導真傷。"
+        }
+      ]
     },
     {
       "id": "indian",
@@ -157,15 +313,50 @@
       "shortName": "印度",
       "bloodlineId": "vanlin",
       "bloodlineName": "梵林行者",
-      "archetype": "元素風暴／化身召喚",
-      "enabled": false,
-      "status": "locked",
+      "archetype": "聖獸三態／七脈輪",
+      "enabled": true,
+      "status": "active",
       "color": "#2dd4bf",
       "accentColor": "#99f6e4",
       "icon": "ॐ",
       "skillLevelStat": "indianSkillLevel",
       "resonanceId": "res_indian_trimurti",
-      "description": "後續版本開放：風暴火山領域、聖獸靈體與降神化身形態。"
+      "starterSkillId": "indian_a1",
+      "coreSystem": {
+        "id": "seven_chakras",
+        "name": "七脈輪逐層開竅",
+        "shortName": "脈輪",
+        "gaugeLabel": "脈輪",
+        "color": "#2dd4bf",
+        "description": "依序點亮 1–7 脈輪，滿輪進入 8s 千瓣蓮花三摩地（免疫異常、攻速與範圍暴增）。"
+      },
+      "description": "金翅／金剛／獅王三態流轉、千手曼荼羅法相與第三眼破盾核束。",
+      "branches": [
+        {
+          "id": "indian_a",
+          "name": "聖獸法相變身",
+          "shortName": "法相",
+          "icon": "ॐ",
+          "color": "#2dd4bf",
+          "description": "金翅／金剛／獅王三態流轉，永久保留舊態核心屬性。"
+        },
+        {
+          "id": "indian_b",
+          "name": "千手曼荼羅神兵",
+          "shortName": "千手",
+          "icon": "☸",
+          "color": "#14b8a6",
+          "description": "聖金法輪彈跳、千手四兵虛影與層爆彩砂曼荼羅壇城。"
+        },
+        {
+          "id": "indian_c",
+          "name": "七脈輪與三相業力",
+          "shortName": "脈輪",
+          "icon": "莲",
+          "color": "#5eead4",
+          "description": "逐層點亮七脈輪開啟三摩地，並施展第三眼破盾核束。"
+        }
+      ]
     },
     {
       "id": "goetia",
@@ -173,15 +364,50 @@
       "shortName": "星鑰",
       "bloodlineId": "starkey",
       "bloodlineName": "星鑰遺民",
-      "archetype": "三元魔陣／空間閃現",
-      "enabled": false,
-      "status": "locked",
+      "archetype": "星門折躍／三原煉金",
+      "enabled": true,
+      "status": "active",
       "color": "#c084fc",
       "accentColor": "#e9d5ff",
       "icon": "✡",
       "skillLevelStat": "goetiaSkillLevel",
       "resonanceId": "res_goetia_sigils",
-      "description": "後續版本開放：冰火雷三元魔陣與空間門閃現。"
+      "starterSkillId": "goetia_a1",
+      "coreSystem": {
+        "id": "conjunction",
+        "name": "天體大合相星盤",
+        "shortName": "星盤",
+        "gaugeLabel": "合相",
+        "color": "#c084fc",
+        "description": "星體與施法推進星盤，滿 100 生成微黑洞超新星；搭配硫磺／水銀／原鹽大煉成核爆。"
+      },
+      "description": "雙向星門折躍增幅、所羅門魔典借力與三原質點石成金核爆。",
+      "branches": [
+        {
+          "id": "goetia_a",
+          "name": "空間星門折躍",
+          "shortName": "星門",
+          "icon": "✡",
+          "color": "#c084fc",
+          "description": "成對雙向星門折躍增幅、公轉星點合相黑洞與沙漏時停。"
+        },
+        {
+          "id": "goetia_b",
+          "name": "七十二柱魔典借力",
+          "shortName": "魔典",
+          "icon": "📖",
+          "color": "#a855f7",
+          "description": "所羅門秘銀契約借力七十二柱封印投影，以印制魔。"
+        },
+        {
+          "id": "goetia_c",
+          "name": "煉金三原質反應",
+          "shortName": "煉金",
+          "icon": "⚗",
+          "color": "#e879f9",
+          "description": "硫磺／水銀／原鹽三原質催化核爆與點石成金噴金泉。"
+        }
+      ]
     }
   ]
 }

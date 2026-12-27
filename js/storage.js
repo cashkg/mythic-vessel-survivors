@@ -216,18 +216,24 @@ function sanitizeCharacter(rawChar, data, usedIds) {
   const level = Math.max(1, Math.min(maxLvl, Math.round(Number(rawChar.level) || 1)));
   const xp = Math.max(0, Math.round(Number(rawChar.xp) || 0));
 
-  // 消毒神格樹並強制維護 sum(treeRanks) + unspentPoints === level 不變量
+  // 消毒神格樹並處理舊版技能樹（Phase 4B）免費自動洗點遷移
   const allowedNodeIds = new Set(
     (data.maps.treeNodesByPantheon.get(pantheon.id) || []).filter((n) => n.enabled).map((n) => n.id)
   );
   const treeRanks = {};
   let invested = 0;
+  let hasLegacyRemovedKey = false;
   if (rawChar.treeRanks && typeof rawChar.treeRanks === "object") {
     for (const [nodeId, val] of Object.entries(rawChar.treeRanks)) {
-      if (!allowedNodeIds.has(nodeId)) continue;
+      const rawRank = Math.round(Number(val) || 0);
+      if (rawRank <= 0) continue;
+      if (!allowedNodeIds.has(nodeId)) {
+        hasLegacyRemovedKey = true;
+        continue;
+      }
       const nodeDef = data.maps.skills.get(nodeId);
-      const maxBase = nodeDef?.maxBaseRank ?? data.vessels.characterProgression?.maxNodeBaseRank ?? 8;
-      const rank = Math.max(0, Math.min(maxBase, Math.round(Number(val) || 0)));
+      const maxBase = nodeDef?.maxBaseRank ?? data.vessels.characterProgression?.maxNodeBaseRank ?? 20;
+      const rank = Math.max(0, Math.min(maxBase, rawRank));
       if (rank > 0) {
         const room = Math.max(0, level - invested);
         const clamped = Math.min(rank, room);
@@ -238,7 +244,52 @@ function sanitizeCharacter(rawChar, data, usedIds) {
       }
     }
   }
+
+  let migratedTree = false;
+  if (hasLegacyRemovedKey) {
+    // 免費自動洗點：清空殘餘無效點數，改投入該神系新 starterSkillId 1 點並全額退還剩餘點數
+    for (const k of Object.keys(treeRanks)) delete treeRanks[k];
+    invested = 0;
+    const starterId = pantheon.starterSkillId;
+    if (starterId && allowedNodeIds.has(starterId)) {
+      treeRanks[starterId] = 1;
+      invested = 1;
+    }
+    migratedTree = true;
+  }
   const unspentPoints = Math.max(0, level - invested);
+
+  const maxSlots = data?.vessels?.protagonist?.activeSkillSlotTiers?.judgmentOrFearUnlocked ?? 10;
+  const activeSkillIds = [];
+  if (!migratedTree && Array.isArray(rawChar.activeSkillIds)) {
+    for (const sid of rawChar.activeSkillIds) {
+      const nodeDef = data.maps.skills.get(sid);
+      if (
+        nodeDef &&
+        nodeDef.enabled &&
+        nodeDef.nodeType !== "passive" &&
+        nodeDef.pantheon === pantheon.id &&
+        (treeRanks[sid] || 0) >= 1 &&
+        !activeSkillIds.includes(sid)
+      ) {
+        activeSkillIds.push(sid);
+      }
+      if (activeSkillIds.length >= maxSlots) break;
+    }
+  }
+  if (activeSkillIds.length === 0) {
+    if (pantheon.starterSkillId && (treeRanks[pantheon.starterSkillId] || 0) >= 1) {
+      activeSkillIds.push(pantheon.starterSkillId);
+    } else {
+      for (const [sid, r] of Object.entries(treeRanks)) {
+        const nd = data.maps.skills.get(sid);
+        if (r >= 1 && nd && nd.nodeType !== "passive" && activeSkillIds.length < maxSlots) {
+          activeSkillIds.push(sid);
+          break;
+        }
+      }
+    }
+  }
 
   const charmBox = [];
   if (Array.isArray(rawChar.charmBox)) {
@@ -307,7 +358,7 @@ function sanitizeCharacter(rawChar, data, usedIds) {
 
   const merc = sanitizeMercState(rawChar.merc, data, usedIds);
 
-  return {
+  const sanitizedChar = {
     id: typeof rawChar.id === "string" && rawChar.id ? rawChar.id : `chr_mig_${Math.random().toString(36).slice(2, 8)}`,
     name: String(rawChar.name || `${chosenBl.name}・行者`).trim().slice(0, 14) || `${chosenBl.name}・行者`,
     bloodlineId: chosenBl.id,
@@ -316,6 +367,7 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     xp,
     unspentPoints,
     treeRanks,
+    activeSkillIds,
     selectedStageId,
     selectedDifficultyId,
     unlockedDifficulties,
@@ -329,6 +381,8 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     charmBox,
     createdAt: Number(rawChar.createdAt) || Date.now(),
   };
+  if (migratedTree) sanitizedChar._migratedTree = true;
+  return sanitizedChar;
 }
 
 export function migrateV1ToV2(rawV1, data) {
@@ -366,7 +420,8 @@ export function migrateV1ToV2(rawV1, data) {
   const maxLvl = data.vessels.characterProgression?.maxCharacterLevel ?? 99;
   const derivedLevel = Math.max(1, Math.min(maxLvl, 1 + Math.floor(runsCleared * 1.5 + totalKills / 120)));
 
-  const treeRanks = { norse_mjolnir_orbit: 1 };
+  const starterId = data.maps.pantheons.get("norse")?.starterSkillId || "norse_a1";
+  const treeRanks = { [starterId]: 1 };
   const char = sanitizeCharacter(
     {
       id: "chr_v1_migrated",
@@ -427,11 +482,18 @@ export function sanitizePersistentState(raw, data) {
   const usedIds = new Set();
   const maxSlots = data.vessels.characterProgression?.maxCharacterSlots ?? 8;
   const characters = [];
+  let migratedTreeV2 = false;
   if (Array.isArray(raw.characters)) {
     for (const rawChar of raw.characters) {
       if (characters.length >= maxSlots) break;
       const cleaned = sanitizeCharacter(rawChar, data, usedIds);
-      if (cleaned) characters.push(cleaned);
+      if (cleaned) {
+        if (cleaned._migratedTree) {
+          migratedTreeV2 = true;
+          delete cleaned._migratedTree;
+        }
+        characters.push(cleaned);
+      }
     }
   }
 
@@ -452,6 +514,7 @@ export function sanitizePersistentState(raw, data) {
     shared,
     updatedAt: Date.now(),
   };
+  if (migratedTreeV2) result.migratedTreeV2 = true;
   backfillCodexFromState(result);
   return result;
 }

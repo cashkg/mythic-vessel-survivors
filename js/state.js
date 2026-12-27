@@ -17,6 +17,7 @@ import {
   randomInt,
 } from "./loot.js";
 import { collectMercAuraBonuses, computeMercStats, createDefaultMercState } from "./mercenary.js";
+import { getCoreStatModifiers, initPantheonCore } from "./pantheonCore.js";
 
 export const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
@@ -89,8 +90,10 @@ export function createCharacter(bloodlineId, customName, data) {
 
   const starterSkillId = pantheon.starterSkillId;
   const treeRanks = {};
+  const activeSkillIds = [];
   if (starterSkillId && data.maps.skills.has(starterSkillId)) {
     treeRanks[starterSkillId] = 1;
+    activeSkillIds.push(starterSkillId);
   }
 
   const safeName = String(customName || "").trim().slice(0, 14) || `${bl.name}・行者`;
@@ -111,6 +114,7 @@ export function createCharacter(bloodlineId, customName, data) {
     xp: 0,
     unspentPoints: Object.keys(treeRanks).length > 0 ? 0 : 1,
     treeRanks,
+    activeSkillIds,
     selectedStageId: firstStageId,
     selectedDifficultyId: data.maps.difficultyOrder?.[0]?.id || "mortal",
     unlockedDifficulties: [data.maps.difficultyOrder?.[0]?.id || "mortal"],
@@ -342,11 +346,26 @@ export function investDivinityNode(persistent, nodeId, data) {
   if (!char.treeRanks) char.treeRanks = {};
   char.treeRanks[nodeId] = check.nextRank;
   char.unspentPoints = Math.max(0, (char.unspentPoints || 0) - 1);
+
+  let autoEquipped = false;
+  if (check.node.nodeType !== "passive" && check.nextRank === 1) {
+    if (!Array.isArray(char.activeSkillIds)) {
+      char.activeSkillIds = getEquippedActiveSkillIds(char, data);
+    }
+    const maxSlots = getMaxActiveSkillSlots(char, data);
+    if (!char.activeSkillIds.includes(nodeId) && char.activeSkillIds.length < maxSlots) {
+      char.activeSkillIds.push(nodeId);
+      autoEquipped = true;
+    }
+  }
   return {
     ok: true,
     node: check.node,
     rank: check.nextRank,
-    message: `已點高「${check.node.name}」至 Lv.${check.nextRank}！`,
+    autoEquipped,
+    message: autoEquipped
+      ? `已點高「${check.node.name}」至 Lv.${check.nextRank}（已自動上陣）！`
+      : `已點高「${check.node.name}」至 Lv.${check.nextRank}！`,
   };
 }
 
@@ -362,6 +381,7 @@ export function respecDivinityTree(persistent, data) {
   }
   persistent.shared.currencies.gold = gold - cost;
   char.treeRanks = {};
+  char.activeSkillIds = [];
   char.unspentPoints = Math.max(1, char.level || 1);
   return {
     ok: true,
@@ -380,6 +400,54 @@ export function getInvestedActiveSkillIds(char, data) {
     }
   }
   return ids;
+}
+
+export function getEquippedActiveSkillIds(char, data) {
+  if (!char) return [];
+  const maxSlots = getMaxActiveSkillSlots(char, data);
+  const invested = getInvestedActiveSkillIds(char, data);
+  const investedSet = new Set(invested);
+  if (Array.isArray(char.activeSkillIds) && char.activeSkillIds.length > 0) {
+    const valid = [];
+    for (const id of char.activeSkillIds) {
+      if (investedSet.has(id) && !valid.includes(id)) valid.push(id);
+      if (valid.length >= maxSlots) break;
+    }
+    if (valid.length > 0) return valid;
+  }
+  return invested.slice(0, maxSlots);
+}
+
+export function toggleActiveSkillLoadout(persistent, skillId, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { ok: false, message: "找不到目前角色。" };
+  const node = data.maps.skills.get(skillId);
+  if (!node || !node.enabled || node.nodeType === "passive") {
+    return { ok: false, message: "只有主動神技可以配置出戰欄位。" };
+  }
+  if (node.pantheon !== char.pantheonId) {
+    return { ok: false, message: "只能配置所屬神系的神技。" };
+  }
+  if ((char.treeRanks?.[skillId] || 0) < 1) {
+    return { ok: false, message: "需先投資至少 1 點才能上陣。" };
+  }
+  const current = getEquippedActiveSkillIds(char, data);
+  const maxSlots = getMaxActiveSkillSlots(char, data);
+  const idx = current.indexOf(skillId);
+  if (idx !== -1) {
+    if (current.length <= 1) {
+      return { ok: false, message: "至少需保留 1 招出戰主動技。" };
+    }
+    current.splice(idx, 1);
+    char.activeSkillIds = current;
+    return { ok: true, equipped: false, activeSkillIds: [...current], message: `已將「${node.name}」移出出戰欄位。` };
+  }
+  if (current.length >= maxSlots) {
+    return { ok: false, message: `出戰主動欄已滿（上限 ${maxSlots} 格），請先卸下其他技能。` };
+  }
+  current.push(skillId);
+  char.activeSkillIds = current;
+  return { ok: true, equipped: true, activeSkillIds: [...current], message: `已將「${node.name}」排入出戰欄位（${current.length}/${maxSlots}）！` };
 }
 
 export function computePantheonStacks(equippedItems, activeSkills, data) {
@@ -438,6 +506,11 @@ export function computeHeroStats(persistent, run, data) {
     extraOrbitCount: 0,
     orbitSpeedBonus: 0,
     burstEchoChance: 0,
+    statusResist: 0,
+    minionHpPct: 0,
+    minionDmgPct: 0,
+    damageReductionPct: 0,
+    statusImmune: false,
     pantheonDamageBonus: {},
     branchDamageBonus: {},
     skillLevelsByPantheon: {},
@@ -556,7 +629,7 @@ export function computeHeroStats(persistent, run, data) {
 
   const skillList = run
     ? run.skills
-    : getInvestedActiveSkillIds(char, data).map((id) => ({ id, level: char?.treeRanks?.[id] || 1 }));
+    : getEquippedActiveSkillIds(char, data).map((id) => ({ id, level: char?.treeRanks?.[id] || 1 }));
   const stacks = computePantheonStacks(equipped, skillList, data);
   stats.pantheonStacks = stacks;
 
@@ -643,12 +716,25 @@ export function computeHeroStats(persistent, run, data) {
     stats.burstEchoChance += mercAura.special?.burstEchoChance || 0;
   }
 
-  // 寒冰減速與詛咒破甲異常狀態
-  if (run?.player?.slowTimer > 0 && run.player.slowPct > 0) {
-    stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct);
+  // 八大神系核心機制與八族血脈微天賦補正
+  const coreMods = getCoreStatModifiers(run, char, data);
+  for (const [k, v] of Object.entries(coreMods)) {
+    if (k === "statusImmune") {
+      if (v) stats.statusImmune = true;
+    } else if (k in stats) {
+      stats[k] += Number(v) || 0;
+    }
   }
-  if (run?.player?.curseTimer > 0) {
-    stats.armor *= 0.75;
+
+  // 寒冰減速與詛咒破甲異常狀態（三摩地免疫）
+  if (!stats.statusImmune) {
+    const resistMult = Math.max(0.15, 1 - Math.min(0.85, Math.max(0, stats.statusResist || 0)));
+    if (run?.player?.slowTimer > 0 && run.player.slowPct > 0) {
+      stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct * resistMult);
+    }
+    if (run?.player?.curseTimer > 0) {
+      stats.armor *= 1 - 0.25 * resistMult;
+    }
   }
 
   stats.maxHp = Math.max(1, Math.round(stats.maxHp));
@@ -658,6 +744,8 @@ export function computeHeroStats(persistent, run, data) {
   stats.critChance = Math.min(rules.maxCritChance, Math.max(0, stats.critChance));
   stats.burstEchoChance = Math.min(1, Math.max(0, stats.burstEchoChance));
   stats.lifeLeechPct = Math.min(0.25, Math.max(0, stats.lifeLeechPct));
+  stats.statusResist = Math.min(0.85, Math.max(0, stats.statusResist));
+  stats.damageReductionPct = Math.min(0.75, Math.max(0, stats.damageReductionPct));
   return stats;
 }
 
@@ -693,6 +781,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
     const count = Math.min((p.maxCount || rawCount) + heroStats.extraOrbitCount, rawCount);
     const angularSpeed = (b.angularSpeed + (p.angularSpeed || 0) * delta) * (1 + heroStats.orbitSpeedBonus);
     return {
+      ...b,
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
@@ -714,6 +803,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
     const countKey = b.bolts !== undefined ? "bolts" : "petals";
     const countVal = (b[countKey] || 0) + (p[countKey] || 0) * delta;
     return {
+      ...b,
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
@@ -732,6 +822,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
 
   if (skillDef.pattern === "channel") {
     return {
+      ...b,
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
@@ -746,7 +837,122 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
     };
   }
 
-  return { effectiveLevel: level, synergyBonus, branchBonus, critChance };
+  if (skillDef.pattern === "projectile") {
+    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0);
+    const count = p.maxCount ? Math.min(p.maxCount, rawCount) : rawCount;
+    const bounces = (b.bounces || 0) + (p.bouncesEvery ? Math.floor(delta / p.bouncesEvery) : 0);
+    const pierce = (b.pierce || 0) + (p.pierceEvery ? Math.floor(delta / p.pierceEvery) : 0);
+    return {
+      ...b,
+      effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
+      cooldown: Math.max(0.28, ((b.cooldown || 1.2) + (p.cooldown || 0) * delta) * cdrMult / Math.max(1, Math.min(1.6, aspdMult))),
+      count,
+      speed: b.speed || 500,
+      radius: (b.radius || 12) * (1 + heroStats.areaPct * 0.25),
+      life: b.life || 2.2,
+      pierce,
+      bounces,
+      knockback: (b.knockback || 35) + (p.knockback || 0) * delta,
+      burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
+      burnDuration: b.burnDuration || 0,
+      critChance,
+    };
+  }
+
+  if (skillDef.pattern === "domain") {
+    return {
+      ...b,
+      effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
+      cooldown: Math.max(0.8, ((b.cooldown || 4.0) + (p.cooldown || 0) * delta) * cdrMult),
+      radius: ((b.radius || 140) + (p.radius || 0) * delta) * areaMult,
+      duration: (b.duration || 5.0) + (p.duration || 0) * delta,
+      tickInterval: Math.max(0.2, (b.tickInterval || 0.55) / Math.max(1, Math.min(1.5, aspdMult))),
+      maxCount: b.maxCount || 2,
+      burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
+      burnDuration: b.burnDuration || 0,
+      critChance,
+    };
+  }
+
+  if (skillDef.pattern === "minion") {
+    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0);
+    const count = p.maxCount ? Math.min(p.maxCount, rawCount) : rawCount;
+    const minionDmgMult = dmgMult * (1 + (heroStats.minionDmgPct || 0));
+    const minionHpMult = 1 + (heroStats.minionHpPct || 0);
+    return {
+      ...b,
+      effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
+      count,
+      damage: ((b.damage || 18) + (p.damage || 0) * delta) * minionDmgMult,
+      hp: Math.round(((b.hp || 120) + (p.hp || 0) * delta) * minionHpMult),
+      cooldown: Math.max(2.0, ((b.cooldown || 7.0) + (p.cooldown || 0) * delta) * cdrMult),
+      duration: b.duration || 999,
+      speed: b.speed || 170,
+      radius: b.radius || 15,
+      attackCooldown: Math.max(0.32, (b.attackCooldown || 0.72) / Math.max(1, Math.min(1.5, aspdMult))),
+      attackRange: b.attackRange || (b.attackType === "ranged" ? 260 : 52),
+      critChance,
+    };
+  }
+
+  if (skillDef.pattern === "dash_strike") {
+    return {
+      ...b,
+      effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
+      damage: ((b.damage || 40) + (p.damage || 0) * delta) * dmgMult,
+      cooldown: Math.max(0.6, ((b.cooldown || 2.8) + (p.cooldown || 0) * delta) * cdrMult),
+      width: ((b.width || 48) + (p.width || 0) * delta) * (1 + heroStats.areaPct * 0.25),
+      length: ((b.length || 340) + (p.length || 0) * delta) * (1 + heroStats.areaPct * 0.2),
+      lanes: b.lanes || 1,
+      knockback: b.knockback || 120,
+      critChance,
+    };
+  }
+
+  if (skillDef.pattern === "tether") {
+    const rawLinks = (b.maxLinks || 2) + (p.maxLinksEvery ? Math.floor(delta / p.maxLinksEvery) : 0);
+    return {
+      ...b,
+      effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
+      cooldown: Math.max(0.6, ((b.cooldown || 2.4) + (p.cooldown || 0) * delta) * cdrMult),
+      maxLinks: Math.min(10, rawLinks),
+      range: ((b.range || 260) + (p.range || 0) * delta) * (1 + heroStats.areaPct * 0.2),
+      sharePct: Math.min(0.85, (b.sharePct || 0.45) + (p.sharePct || 0) * delta),
+      duration: b.duration || 6.0,
+      tickInterval: Math.max(0.18, (b.tickInterval || 0.35)),
+      critChance,
+    };
+  }
+
+  if (skillDef.pattern === "buff") {
+    return {
+      ...b,
+      effectiveLevel: level,
+      synergyBonus,
+      branchBonus,
+      cooldown: Math.max(1.5, ((b.cooldown || 8.0) + (p.cooldown || 0) * delta) * cdrMult),
+      duration: (b.duration || 6.0) + (p.duration || 0) * delta,
+      damage: ((b.damage || 0) + (p.damage || 0) * delta) * dmgMult,
+      radius: ((b.radius || 180) + (p.radius || 0) * delta) * areaMult,
+      shieldGainPct: (b.shieldGainPct || 0) + (p.shieldGainPct || 0) * delta,
+      critChance,
+    };
+  }
+
+  return { ...b, effectiveLevel: level, synergyBonus, branchBonus, critChance };
 }
 
 export function getDifficultyDef(diffId, data) {
@@ -1000,7 +1206,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
   const arenaW = data.vessels.combatRules.arenaWidth;
   const arenaH = data.vessels.combatRules.arenaHeight;
   const maxSkillSlots = getMaxActiveSkillSlots(char, data);
-  const startSkillIds = getInvestedActiveSkillIds(char, data).slice(0, maxSkillSlots);
+  const startSkillIds = getEquippedActiveSkillIds(char, data).slice(0, maxSkillSlots);
 
   const skills = startSkillIds.map((id) => {
     const treeRank = Math.max(1, Math.round(Number(char.treeRanks?.[id]) || 1));
@@ -1084,6 +1290,8 @@ export function createRunState(persistent, stageId, data, options = {}) {
       vy: 0,
       facing: 0,
       hp: 0,
+      shield: 0,
+      maxShield: 0,
       invulnTimer: 0,
       contactCooldown: 0,
       slowTimer: 0,
@@ -1099,6 +1307,16 @@ export function createRunState(persistent, stageId, data, options = {}) {
     skills,
     enemies: [],
     enemyProjectiles: [],
+    playerProjectiles: [],
+    domains: [],
+    allies: [],
+    tethers: [],
+    inkMarks: [],
+    elixirs: [],
+    stargates: [],
+    timeSlowTimer: 0,
+    timeSlowPct: 0,
+    core: null,
     telegraphs: [],
     effects: [],
     echoQueue: [],
@@ -1152,8 +1370,10 @@ export function createRunState(persistent, stageId, data, options = {}) {
     heroStats: null,
   };
 
+  run.core = initPantheonCore(run, char, data);
   run.heroStats = computeHeroStats(persistent, run, data);
   run.player.hp = run.heroStats.maxHp;
+  run.player.maxShield = Math.round(run.heroStats.maxHp * 0.45);
   return run;
 }
 
@@ -1193,8 +1413,8 @@ export function buildLevelUpChoices(run, data, rng = Math.random, persistent = n
       }
     } else if (run.skills.length < maxSlots) {
       const isTreeUnlocked = (treeRanks[sDef.id] || 0) >= 1;
-      const allowTier1Fallback = unlockedActiveCount < 3 && sDef.tier === 1;
-      if (isTreeUnlocked || allowTier1Fallback || !persistent) {
+      const allowEpiphany = (sDef.reqCharLevel || 1) <= 6;
+      if (isTreeUnlocked || allowEpiphany || !persistent) {
         const baseRank = Math.max(1, treeRanks[sDef.id] || 1);
         candidates.push({
           type: "new",
@@ -1207,6 +1427,7 @@ export function buildLevelUpChoices(run, data, rng = Math.random, persistent = n
           nextLevel: baseRank,
           icon: sDef.icon,
           color: sDef.color,
+          epiphany: !isTreeUnlocked,
           description: isTreeUnlocked
             ? sDef.description
             : `【同系顯聖】臨時召喚入陣：${sDef.description}`,
@@ -1344,6 +1565,7 @@ export function createAppState(persistent, data) {
     fullscreenActive: false,
     drawerOpen: false,
     drawerTab: "tree",
+    selectedTreeBranchIdx: 0,
     townMode: "campaign",
     inventoryMode: "bag",
     selectedGearItemId: null,

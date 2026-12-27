@@ -12,7 +12,7 @@
       "h": 1,
       "minIlvl": 1,
       "weight": 34,
-      "scale": 1.0,
+      "scale": 1,
       "icon": "◆",
       "color": "#60a5fa",
       "canRollSkill": false
@@ -79,23 +79,250 @@
     }
   ],
   "prefixes": [
-    { "id": "ch_pre_hp", "group": "maxHp", "name": "長生", "stat": "maxHp", "min": 14, "max": 28, "weight": 95, "minIlvl": 1 },
-    { "id": "ch_pre_armor", "group": "armor", "name": "厚土", "stat": "armor", "min": 4, "max": 8, "weight": 85, "minIlvl": 1 },
-    { "id": "ch_pre_dmg", "group": "damagePct", "name": "鋒芒", "stat": "damagePct", "min": 0.03, "max": 0.06, "weight": 85, "minIlvl": 1 },
-    { "id": "ch_pre_area", "group": "areaPct", "name": "廣域", "stat": "areaPct", "min": 0.03, "max": 0.06, "weight": 72, "minIlvl": 2 },
-    { "id": "ch_pre_mf", "group": "magicFind", "name": "聚運", "stat": "magicFind", "min": 0.05, "max": 0.11, "weight": 68, "minIlvl": 1 },
-    { "id": "ch_pre_norse_sk", "group": "norseSkillLevel", "name": "極北神印", "stat": "norseSkillLevel", "min": 1, "max": 1, "weight": 22, "minIlvl": 6, "shapes": ["square_2x2"], "pantheonTag": "norse" },
-    { "id": "ch_pre_eastern_sk", "group": "easternSkillLevel", "name": "玄洲神印", "stat": "easternSkillLevel", "min": 1, "max": 1, "weight": 22, "minIlvl": 6, "shapes": ["square_2x2"], "pantheonTag": "eastern" }
+    {
+      "id": "ch_pre_hp",
+      "group": "maxHp",
+      "name": "長生",
+      "stat": "maxHp",
+      "min": 14,
+      "max": 28,
+      "weight": 95,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_pre_armor",
+      "group": "armor",
+      "name": "厚土",
+      "stat": "armor",
+      "min": 4,
+      "max": 8,
+      "weight": 85,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_pre_dmg",
+      "group": "damagePct",
+      "name": "鋒芒",
+      "stat": "damagePct",
+      "min": 0.03,
+      "max": 0.06,
+      "weight": 85,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_pre_area",
+      "group": "areaPct",
+      "name": "廣域",
+      "stat": "areaPct",
+      "min": 0.03,
+      "max": 0.06,
+      "weight": 72,
+      "minIlvl": 2
+    },
+    {
+      "id": "ch_pre_mf",
+      "group": "magicFind",
+      "name": "聚運",
+      "stat": "magicFind",
+      "min": 0.05,
+      "max": 0.11,
+      "weight": 68,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_pre_norse_sk",
+      "group": "norseSkillLevel",
+      "name": "北歐神印",
+      "stat": "norseSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "norse"
+    },
+    {
+      "id": "ch_pre_eastern_sk",
+      "group": "easternSkillLevel",
+      "name": "東方神印",
+      "stat": "easternSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "eastern"
+    },
+    {
+      "id": "ch_pre_greek_sk",
+      "group": "greekSkillLevel",
+      "name": "希臘神印",
+      "stat": "greekSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "greek"
+    },
+    {
+      "id": "ch_pre_egyptian_sk",
+      "group": "egyptianSkillLevel",
+      "name": "埃及神印",
+      "stat": "egyptianSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "egyptian"
+    },
+    {
+      "id": "ch_pre_angelic_sk",
+      "group": "angelicSkillLevel",
+      "name": "天使神印",
+      "stat": "angelicSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "angelic"
+    },
+    {
+      "id": "ch_pre_japanese_sk",
+      "group": "japaneseSkillLevel",
+      "name": "日本神印",
+      "stat": "japaneseSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "japanese"
+    },
+    {
+      "id": "ch_pre_indian_sk",
+      "group": "indianSkillLevel",
+      "name": "印度神印",
+      "stat": "indianSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "indian"
+    },
+    {
+      "id": "ch_pre_goetia_sk",
+      "group": "goetiaSkillLevel",
+      "name": "星鑰神印",
+      "stat": "goetiaSkillLevel",
+      "min": 1,
+      "max": 1,
+      "weight": 16,
+      "minIlvl": 6,
+      "shapes": [
+        "square_2x2"
+      ],
+      "pantheonTag": "goetia"
+    }
   ],
   "suffixes": [
-    { "id": "ch_suf_crit", "group": "critChance", "name": "銳眼", "stat": "critChance", "min": 0.015, "max": 0.03, "weight": 80, "minIlvl": 1 },
-    { "id": "ch_suf_cdmg", "group": "critDamage", "name": "剛烈", "stat": "critDamage", "min": 0.05, "max": 0.11, "weight": 72, "minIlvl": 2 },
-    { "id": "ch_suf_cdr", "group": "cooldownReduction", "name": "迅轉", "stat": "cooldownReduction", "min": 0.02, "max": 0.035, "weight": 66, "minIlvl": 2 },
-    { "id": "ch_suf_spd", "group": "moveSpeed", "name": "疾足", "stat": "moveSpeed", "min": 5, "max": 10, "weight": 82, "minIlvl": 1 },
-    { "id": "ch_suf_gold", "group": "goldGainPct", "name": "招財", "stat": "goldGainPct", "min": 0.07, "max": 0.14, "weight": 76, "minIlvl": 1 },
-    { "id": "ch_suf_aspd", "group": "attackSpeedPct", "name": "連勢", "stat": "attackSpeedPct", "min": 0.03, "max": 0.06, "weight": 65, "minIlvl": 2 },
-    { "id": "ch_suf_leech", "group": "lifeLeechPct", "name": "微汲", "stat": "lifeLeechPct", "min": 0.008, "max": 0.016, "weight": 42, "minIlvl": 4 },
-    { "id": "ch_suf_lok", "group": "lifeOnKill", "name": "養生", "stat": "lifeOnKill", "min": 0.8, "max": 1.6, "weight": 62, "minIlvl": 1 }
+    {
+      "id": "ch_suf_crit",
+      "group": "critChance",
+      "name": "銳眼",
+      "stat": "critChance",
+      "min": 0.015,
+      "max": 0.03,
+      "weight": 80,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_suf_cdmg",
+      "group": "critDamage",
+      "name": "剛烈",
+      "stat": "critDamage",
+      "min": 0.05,
+      "max": 0.11,
+      "weight": 72,
+      "minIlvl": 2
+    },
+    {
+      "id": "ch_suf_cdr",
+      "group": "cooldownReduction",
+      "name": "迅轉",
+      "stat": "cooldownReduction",
+      "min": 0.02,
+      "max": 0.035,
+      "weight": 66,
+      "minIlvl": 2
+    },
+    {
+      "id": "ch_suf_spd",
+      "group": "moveSpeed",
+      "name": "疾足",
+      "stat": "moveSpeed",
+      "min": 5,
+      "max": 10,
+      "weight": 82,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_suf_gold",
+      "group": "goldGainPct",
+      "name": "招財",
+      "stat": "goldGainPct",
+      "min": 0.07,
+      "max": 0.14,
+      "weight": 76,
+      "minIlvl": 1
+    },
+    {
+      "id": "ch_suf_aspd",
+      "group": "attackSpeedPct",
+      "name": "連勢",
+      "stat": "attackSpeedPct",
+      "min": 0.03,
+      "max": 0.06,
+      "weight": 65,
+      "minIlvl": 2
+    },
+    {
+      "id": "ch_suf_leech",
+      "group": "lifeLeechPct",
+      "name": "微汲",
+      "stat": "lifeLeechPct",
+      "min": 0.008,
+      "max": 0.016,
+      "weight": 42,
+      "minIlvl": 4
+    },
+    {
+      "id": "ch_suf_lok",
+      "group": "lifeOnKill",
+      "name": "養生",
+      "stat": "lifeOnKill",
+      "min": 0.8,
+      "max": 1.6,
+      "weight": 62,
+      "minIlvl": 1
+    }
   ],
   "starterCharms": [
     {
@@ -110,7 +337,14 @@
       "color": "#60a5fa",
       "identified": true,
       "affixes": [
-        { "id": "ch_pre_hp", "name": "長生", "kind": "prefix", "group": "maxHp", "stat": "maxHp", "value": 20 }
+        {
+          "id": "ch_pre_hp",
+          "name": "長生",
+          "kind": "prefix",
+          "group": "maxHp",
+          "stat": "maxHp",
+          "value": 20
+        }
       ]
     },
     {
@@ -125,8 +359,22 @@
       "color": "#38bdf8",
       "identified": true,
       "affixes": [
-        { "id": "ch_pre_mf", "name": "聚運", "kind": "prefix", "group": "magicFind", "stat": "magicFind", "value": 0.1 },
-        { "id": "ch_suf_spd", "name": "疾足", "kind": "suffix", "group": "moveSpeed", "stat": "moveSpeed", "value": 10 }
+        {
+          "id": "ch_pre_mf",
+          "name": "聚運",
+          "kind": "prefix",
+          "group": "magicFind",
+          "stat": "magicFind",
+          "value": 0.1
+        },
+        {
+          "id": "ch_suf_spd",
+          "name": "疾足",
+          "kind": "suffix",
+          "group": "moveSpeed",
+          "stat": "moveSpeed",
+          "value": 10
+        }
       ]
     }
   ]
