@@ -809,14 +809,45 @@ export function buildEffectiveStageForDifficulty(stageId, diffId, data) {
   };
 }
 
+export function getMaxActiveSkillSlots(char, data) {
+  const tiers = data?.vessels?.protagonist?.activeSkillSlotTiers;
+  const fallback = data?.vessels?.protagonist?.maxSkillSlots ?? 6;
+  if (!tiers) return fallback;
+  if (char?.fearRealm?.unlocked || char?.unlockedDifficulties?.includes("judgment")) {
+    return tiers.judgmentOrFearUnlocked ?? 10;
+  }
+  if (char?.unlockedDifficulties?.includes("eclipse")) {
+    return tiers.eclipseUnlocked ?? 8;
+  }
+  return tiers.base ?? fallback;
+}
+
 export function createFearRunStage(tier, data, rng = Math.random) {
   const fr = data.realms.fearRealm;
   const safeTier = Math.max(1, Math.round(Number(tier) || 1));
   const realms = data.maps.activeRealms;
   const chosenRealm = realms[randomInt(0, realms.length - 1, rng)] || realms[0];
   const baseStage = chosenRealm.stages?.[chosenRealm.stages.length - 1] || data.maps.stageOrder[data.maps.stageOrder.length - 1];
-  const bossIds = realms.map((r) => r.bossId || r.stages?.[0]?.bossId).filter((id) => id && data.maps.enemies.has(id));
-  const chosenBossId = bossIds[randomInt(0, bossIds.length - 1, rng)] || baseStage.bossId;
+  const finalBossPool = (data.maps.finalBossIds && data.maps.finalBossIds.length > 0)
+    ? data.maps.finalBossIds
+    : realms.map((r) => r.bossId || r.stages?.[0]?.bossId).filter((id) => id && data.maps.enemies.has(id));
+  const chosenBossId = finalBossPool[randomInt(0, finalBossPool.length - 1, rng)] || baseStage.bossId;
+
+  // 從全部 64 隻小首領池隨機不重複抽選 8 隻作為波次小王
+  const mbPool = [...(data.maps.miniBossIds || [])];
+  for (let i = mbPool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = mbPool[i];
+    mbPool[i] = mbPool[j];
+    mbPool[j] = tmp;
+  }
+  const waveCounts = Array.isArray(fr.waveCounts) && fr.waveCounts.length > 0
+    ? fr.waveCounts
+    : [24, 26, 28, 30, 32, 34, 36, 38];
+  const waves = waveCounts.map((mobCount, idx) => ({
+    mobCount,
+    miniBossId: mbPool.length > 0 ? mbPool[idx % mbPool.length] : null,
+  }));
 
   const allAffixes = fr.affixes || [];
   const affixCount = safeTier >= 5 ? 2 : 1;
@@ -864,12 +895,14 @@ export function createFearRunStage(tier, data, rng = Math.random) {
     fearAffixes,
     eliteShieldPct,
     durationSeconds: fr.durationSeconds || 90,
+    waves,
+    finalBossTier: "final",
     ilvl: (fr.baseIlvl || 76) + safeTier * (fr.ilvlPerTier || 3),
     enemyScale,
     dmgScale,
     speedScale,
-    spawnIntervalStart: Math.max(0.45, 0.74 - tExp * 0.01),
-    spawnIntervalEnd: Math.max(0.24, 0.31 - tExp * 0.005),
+    spawnIntervalStart: Math.max(0.38, 0.50 - tExp * 0.008),
+    spawnIntervalEnd: Math.max(0.24, 0.34 - tExp * 0.004),
     maxActiveEnemies: Math.min(125, (fr.maxActiveEnemiesBase || 92) + Math.floor(safeTier / 2) * 2),
     eliteChance: Math.min(0.65, (fr.eliteChanceBase || 0.28) + tExp * 0.01),
     eliteAffixCount: fr.eliteAffixCount || 3,
@@ -887,8 +920,15 @@ export function createFearRunStage(tier, data, rng = Math.random) {
 }
 
 export function recordStageClearProgress(char, run, data) {
-  const result = { unlockedStageId: null, unlockedDifficultyId: null, unlockedFearRealm: false, nextFearTier: null };
+  const result = {
+    unlockedStageId: null,
+    unlockedDifficultyId: null,
+    unlockedFearRealm: false,
+    unlockedActiveSlots: null,
+    nextFearTier: null,
+  };
   if (!char || !run) return result;
+  const prevSlots = getMaxActiveSkillSlots(char, data);
 
   if (run.mode === "fear") {
     if (!char.fearRealm) char.fearRealm = { unlocked: true, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
@@ -939,6 +979,11 @@ export function recordStageClearProgress(char, run, data) {
     }
   }
 
+  const nextSlots = getMaxActiveSkillSlots(char, data);
+  if (nextSlots > prevSlots) {
+    result.unlockedActiveSlots = nextSlots;
+  }
+
   syncLegacyStageArrays(char, data);
   return result;
 }
@@ -954,7 +999,8 @@ export function createRunState(persistent, stageId, data, options = {}) {
 
   const arenaW = data.vessels.combatRules.arenaWidth;
   const arenaH = data.vessels.combatRules.arenaHeight;
-  const startSkillIds = getInvestedActiveSkillIds(char, data).slice(0, data.vessels.protagonist.maxSkillSlots);
+  const maxSkillSlots = getMaxActiveSkillSlots(char, data);
+  const startSkillIds = getInvestedActiveSkillIds(char, data).slice(0, maxSkillSlots);
 
   const skills = startSkillIds.map((id) => {
     const treeRank = Math.max(1, Math.round(Number(char.treeRanks?.[id]) || 1));
@@ -997,6 +1043,11 @@ export function createRunState(persistent, stageId, data, options = {}) {
     };
   }
 
+  const waveCfg = data.realms.waveConfig || {};
+  const stageWaves = Array.isArray(stage.waves) && stage.waves.length > 0
+    ? stage.waves
+    : [{ mobCount: 24, miniBossId: null }];
+
   const run = {
     characterId: char.id,
     pantheonId: char.pantheonId,
@@ -1013,6 +1064,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
     goldMult: stage.goldMult || 1.0,
     eliteAffixCount: stage.eliteAffixCount || 1,
     fearTempestTimer: 5.0,
+    maxSkillSlots,
     stageId: stage.id,
     stage,
     elapsed: 0,
@@ -1062,6 +1114,21 @@ export function createRunState(persistent, stageId, data, options = {}) {
     goblinTimer: eventsCfg.treasureGoblin?.initialDelay ?? 16,
     shakeMag: 0,
     spawnTimer: 0.25,
+    wave: {
+      phase: "WAVE_COMBAT",
+      currentWave: 1,
+      totalWaves: stageWaves.length,
+      waveMobQuota: stageWaves[0].mobCount || 24,
+      waveSpawned: 0,
+      waveDefeated: 0,
+      breatherTimer: 0,
+      escortTimer: waveCfg.miniBossEscortInterval ?? 10.0,
+      activeBossId: null,
+      activeBossTier: null,
+      miniBossesDefeated: 0,
+      totalMiniBosses: stageWaves.length,
+      bossNamesDefeated: [],
+    },
     bossSpawned: false,
     bossDefeated: false,
     bossIdRef: null,
@@ -1069,6 +1136,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
     pendingLevelUps: 0,
     kills: 0,
     elitesKilled: 0,
+    miniBossesKilled: 0,
     goblinsKilled: 0,
     shrinesUsed: 0,
     damageDealt: 0,
@@ -1091,11 +1159,11 @@ export function createRunState(persistent, stageId, data, options = {}) {
 
 export function buildLevelUpChoices(run, data, rng = Math.random, persistent = null) {
   const maxInRunBonus = data.vessels.characterProgression?.maxInRunBonusLevel ?? 6;
-  const maxSlots = data.vessels.protagonist.maxSkillSlots;
   const choiceCount = data.vessels.progression.levelUpChoiceCount;
   const pantheonId = run.pantheonId;
   const pDef = data.maps.pantheons.get(pantheonId);
   const char = persistent ? getActiveCharacter(persistent) : null;
+  const maxSlots = run.maxSkillSlots || getMaxActiveSkillSlots(char, data);
   const treeRanks = char?.treeRanks || {};
 
   const ownedMap = new Map(run.skills.map((s) => [s.id, s]));
@@ -1227,11 +1295,12 @@ export function applyLevelUpChoice(persistent, run, choice, data) {
 
   const maxInRunBonus = data.vessels.characterProgression?.maxInRunBonusLevel ?? 6;
   const char = getActiveCharacter(persistent);
+  const maxSlots = run.maxSkillSlots || getMaxActiveSkillSlots(char, data);
   const existing = run.skills.find((s) => s.id === choice.skillId);
   if (existing) {
     existing.runBonusLevel = Math.min(maxInRunBonus, (existing.runBonusLevel || 0) + 1);
     existing.level = (existing.treeRank || 1) + existing.runBonusLevel;
-  } else if (run.skills.length < data.vessels.protagonist.maxSkillSlots) {
+  } else if (run.skills.length < maxSlots) {
     const treeRank = Math.max(1, Math.round(Number(char?.treeRanks?.[choice.skillId]) || 1));
     run.skills.push({
       id: choice.skillId,

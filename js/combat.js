@@ -517,39 +517,172 @@ export class CombatEngine {
     }
   }
 
-  _updateSpawner(run, dt, data, callbacks) {
-    const stage = run.stage;
-    const progress = clamp(run.elapsed / Math.max(1, stage.durationSeconds), 0, 1);
-
-    if (!run.bossSpawned && run.elapsed >= stage.durationSeconds) {
-      run.bossSpawned = true;
-      const boss = this._spawnEnemy(stage.bossId, run, data, false, true);
-      if (boss) {
-        run.bossIdRef = boss.id;
-        this.audio?.playBossSpawn();
-        this.addShake(run, 10);
-        callbacks.onBossSpawn?.(boss);
-      }
-    }
-
-    if (run.enemies.length >= stage.maxActiveEnemies) return;
-
-    run.spawnTimer -= dt;
-    if (run.spawnTimer <= 0) {
-      const interval = stage.spawnIntervalStart + (stage.spawnIntervalEnd - stage.spawnIntervalStart) * progress;
-      run.spawnTimer = Math.max(0.22, interval);
-      const count = run.bossSpawned ? 1 : progress > 0.65 ? 2 : 1;
-      for (let i = 0; i < count; i++) {
-        if (run.enemies.length >= stage.maxActiveEnemies) break;
-        const picked = weightedPick(stage.enemyPool, (e) => e.weight);
-        if (!picked) continue;
-        const isElite = Math.random() < stage.eliteChance;
-        this._spawnEnemy(picked.id, run, data, isElite, false);
+  _dissolveEscorts(run, data) {
+    for (let i = run.enemies.length - 1; i >= 0; i--) {
+      const e = run.enemies[i];
+      if (e.isEscort && !e.isBoss) {
+        spawnRingParticles(run, e.x, e.y, 10, e.outlineColor || "#fbbf24", 75, data);
+        run.enemies.splice(i, 1);
       }
     }
   }
 
-  _spawnEnemy(enemyId, run, data, isElite, isBoss, posOverride = null) {
+  _updateSpawner(run, dt, data, callbacks) {
+    const stage = run.stage;
+    const wave = run.wave;
+    if (!wave) return;
+    const waveCfg = data.realms.waveConfig || {};
+    const stageWaves = Array.isArray(stage.waves) && stage.waves.length > 0
+      ? stage.waves
+      : [{ mobCount: 24, miniBossId: null }];
+
+    if (wave.phase === "CLEARED") return;
+
+    if (wave.phase === "WAVE_COMBAT") {
+      const waveDef = stageWaves[wave.currentWave - 1] || stageWaves[0];
+      if (wave.waveSpawned < wave.waveMobQuota) {
+        if (run.enemies.length >= stage.maxActiveEnemies) return;
+        run.spawnTimer -= dt;
+        if (run.spawnTimer <= 0) {
+          const baseStart = stage.spawnIntervalStart || 0.58;
+          const baseEnd = stage.spawnIntervalEnd || 0.4;
+          const waveFrac = wave.totalWaves > 1 ? (wave.currentWave - 1) / (wave.totalWaves - 1) : 0;
+          const interval = baseStart + (baseEnd - baseStart) * waveFrac;
+          run.spawnTimer = Math.max(0.28, interval);
+          const batchSize = run.mode === "fear" || wave.currentWave >= 3 ? 3 : 2;
+          const room = Math.min(batchSize, wave.waveMobQuota - wave.waveSpawned, stage.maxActiveEnemies - run.enemies.length);
+          for (let i = 0; i < room; i++) {
+            const picked = weightedPick(stage.enemyPool, (e) => e.weight);
+            if (!picked) continue;
+            const isElite = Math.random() < stage.eliteChance;
+            const spawned = this._spawnEnemy(picked.id, run, data, isElite, false, null, { isWaveMob: true, isEscort: false });
+            if (spawned) wave.waveSpawned += 1;
+          }
+        }
+      } else if (run.enemies.length === 0) {
+        // 該波全部小怪消滅，刷新波次小首領
+        if (waveDef?.miniBossId && data.maps.enemies.has(waveDef.miniBossId)) {
+          const mb = this._spawnEnemy(waveDef.miniBossId, run, data, false, true, null, { bossTier: "miniboss" });
+          if (mb) {
+            wave.phase = "MINIBOSS";
+            wave.activeBossId = mb.id;
+            wave.activeBossTier = "miniboss";
+            wave.escortTimer = waveCfg.miniBossEscortInterval ?? 10.0;
+            run.bossIdRef = mb.id;
+            this.audio?.playBossSpawn();
+            this.addShake(run, 8);
+            callbacks.onMiniBossSpawn?.(mb, wave.currentWave, wave.totalWaves);
+          } else {
+            wave.phase = "WAVE_BREATHER";
+            wave.breatherTimer = 1.0;
+          }
+        } else {
+          wave.phase = "WAVE_BREATHER";
+          wave.breatherTimer = 1.0;
+        }
+      }
+      return;
+    }
+
+    if (wave.phase === "MINIBOSS") {
+      const activeBoss = run.enemies.find((e) => e.id === wave.activeBossId);
+      if (!activeBoss) {
+        // 防呆：若小王已離場則安全推進至喘息階段
+        this._dissolveEscorts(run, data);
+        wave.activeBossId = null;
+        wave.activeBossTier = null;
+        run.bossIdRef = null;
+        wave.phase = "WAVE_BREATHER";
+        wave.breatherTimer = waveCfg.breatherSeconds ?? 1.5;
+        return;
+      }
+      wave.escortTimer -= dt;
+      if (wave.escortTimer <= 0) {
+        const interval = waveCfg.miniBossEscortInterval ?? 10.0;
+        wave.escortTimer = interval;
+        const maxEscorts = waveCfg.miniBossMaxEscorts ?? 8;
+        const escortCount = waveCfg.miniBossEscortCount ?? 3;
+        const activeEscorts = run.enemies.filter((e) => e.isEscort && !e.isBoss).length;
+        const toSpawn = Math.min(escortCount, maxEscorts - activeEscorts, stage.maxActiveEnemies - run.enemies.length);
+        for (let i = 0; i < toSpawn; i++) {
+          const picked = weightedPick(stage.enemyPool, (e) => e.weight);
+          if (!picked) continue;
+          const ang = randomFloat(0, Math.PI * 2);
+          const dist = randomFloat(65, 130);
+          this._spawnEnemy(picked.id, run, data, false, false, { x: activeBoss.x + Math.cos(ang) * dist, y: activeBoss.y + Math.sin(ang) * dist }, { isWaveMob: false, isEscort: true });
+        }
+        if (toSpawn > 0) {
+          pushFloatingText(run, activeBoss.x, activeBoss.y - activeBoss.radius - 18, "護衛增援！", "#fbbf24", true, data);
+        }
+      }
+      return;
+    }
+
+    if (wave.phase === "WAVE_BREATHER") {
+      wave.breatherTimer -= dt;
+      if (wave.breatherTimer <= 0) {
+        if (wave.currentWave < wave.totalWaves) {
+          wave.currentWave += 1;
+          const nextWave = stageWaves[wave.currentWave - 1] || stageWaves[stageWaves.length - 1];
+          wave.waveMobQuota = nextWave.mobCount || 24;
+          wave.waveSpawned = 0;
+          wave.waveDefeated = 0;
+          wave.phase = "WAVE_COMBAT";
+          run.spawnTimer = 0.25;
+          callbacks.onWaveStart?.(wave.currentWave, wave.totalWaves);
+        } else {
+          const bossTier = stage.finalBossTier || "final";
+          const boss = this._spawnEnemy(stage.bossId, run, data, false, true, null, { bossTier });
+          if (boss) {
+            run.bossSpawned = true;
+            run.bossIdRef = boss.id;
+            wave.phase = "FINAL_BOSS";
+            wave.activeBossId = boss.id;
+            wave.activeBossTier = bossTier;
+            wave.escortTimer = waveCfg.finalBossEscortInterval ?? 12.0;
+            this.audio?.playBossSpawn();
+            this.addShake(run, 11);
+            callbacks.onBossSpawn?.(boss);
+          } else {
+            run.bossDefeated = true;
+            wave.phase = "CLEARED";
+          }
+        }
+      }
+      return;
+    }
+
+    if (wave.phase === "FINAL_BOSS") {
+      const activeBoss = run.enemies.find((e) => e.id === wave.activeBossId);
+      if (!activeBoss && !run.bossDefeated) {
+        this._dissolveEscorts(run, data);
+        run.bossDefeated = true;
+        run.bossIdRef = null;
+        wave.activeBossId = null;
+        wave.phase = "CLEARED";
+        return;
+      }
+      if (!activeBoss) return;
+      wave.escortTimer -= dt;
+      if (wave.escortTimer <= 0) {
+        const interval = waveCfg.finalBossEscortInterval ?? 12.0;
+        wave.escortTimer = interval;
+        const maxEscorts = waveCfg.finalBossMaxEscorts ?? 6;
+        const escortCount = waveCfg.finalBossEscortCount ?? 3;
+        const activeEscorts = run.enemies.filter((e) => e.isEscort && !e.isBoss).length;
+        const toSpawn = Math.min(escortCount, maxEscorts - activeEscorts, stage.maxActiveEnemies - run.enemies.length);
+        for (let i = 0; i < toSpawn; i++) {
+          const picked = weightedPick(stage.enemyPool, (e) => e.weight);
+          if (!picked) continue;
+          const ang = randomFloat(0, Math.PI * 2);
+          const dist = randomFloat(75, 145);
+          this._spawnEnemy(picked.id, run, data, false, false, { x: activeBoss.x + Math.cos(ang) * dist, y: activeBoss.y + Math.sin(ang) * dist }, { isWaveMob: false, isEscort: true });
+        }
+      }
+    }
+  }
+
+  _spawnEnemy(enemyId, run, data, isElite, isBoss, posOverride = null, opts = {}) {
     const tpl = data.maps.enemies.get(enemyId);
     if (!tpl) return null;
     const rules = data.vessels.combatRules;
@@ -558,7 +691,11 @@ export class CombatEngine {
     const dmgScale = run.stage.dmgScale || stageScale;
     const spdScale = run.stage.speedScale || 1;
     const xpScale = run.xpMult || 1;
-    const timeScale = 1 + (run.elapsed / Math.max(1, run.stage.durationSeconds)) * 0.45;
+    const waveProg = clamp(((run.wave?.currentWave || 1) - 1) / Math.max(1, run.wave?.totalWaves || 4), 0, 1);
+    const waveScale = isBoss ? 1.0 : 1 + waveProg * 0.32;
+    const resolvedBossTier = isBoss ? (opts.bossTier || tpl.bossTier || "final") : null;
+    const isMiniBoss = isBoss && resolvedBossTier === "miniboss";
+    const isSubBoss = isBoss && resolvedBossTier === "subboss";
     let x;
     let y;
     if (posOverride && typeof posOverride.x === "number" && typeof posOverride.y === "number") {
@@ -566,12 +703,12 @@ export class CombatEngine {
       y = clamp(posOverride.y, 48, rules.arenaHeight - 48);
     } else {
       const ang = randomFloat(0, Math.PI * 2);
-      const spawnDist = isBoss ? 360 : randomFloat(380, 510);
+      const spawnDist = isBoss ? 340 : randomFloat(320, 460);
       x = clamp(run.player.x + Math.cos(ang) * spawnDist, 48, rules.arenaWidth - 48);
       y = clamp(run.player.y + Math.sin(ang) * spawnDist, 48, rules.arenaHeight - 48);
     }
 
-    const hpMult = stageScale * timeScale * (isElite ? eliteCfg.hpMultiplier : 1);
+    const hpMult = stageScale * waveScale * (isElite ? eliteCfg.hpMultiplier : 1);
     const dmgMult = dmgScale * (isElite ? eliteCfg.damageMultiplier : 1);
     let spdMult = spdScale * (isElite ? eliteCfg.speedMultiplier : 1);
     const radMult = isElite ? eliteCfg.radiusMultiplier : 1;
@@ -580,6 +717,7 @@ export class CombatEngine {
     const affixes = [];
     let affix = null;
     let shieldPctTotal = isElite ? (run.stage.eliteShieldPct || 0) : 0;
+    if (isBoss && tpl.shieldPct > 0) shieldPctTotal += tpl.shieldPct;
     if (isElite && Array.isArray(data.realms.eliteAffixes) && data.realms.eliteAffixes.length > 0) {
       const desired = Math.min(data.realms.eliteAffixes.length, Math.max(1, run.eliteAffixCount || 1));
       const pool = [...data.realms.eliteAffixes];
@@ -595,8 +733,16 @@ export class CombatEngine {
     const shield = maxShield;
     const affixLabel = affixes.length > 0 ? `[${affixes.map((a) => a.label).join("・")}] ` : "精英・";
 
+    const resolvedTcId = isMiniBoss
+      ? (run.stage.eliteTcId || tpl.tcId)
+      : isBoss
+      ? (run.stage.bossTcId || tpl.tcId)
+      : isElite
+      ? run.stage.eliteTcId
+      : tpl.tcId;
+
     const enemy = {
-      id: generateUid(isBoss ? "boss" : "enm"),
+      id: generateUid(isMiniBoss ? "mboss" : isBoss ? "boss" : "enm"),
       templateId: tpl.id,
       name: isElite ? `${affixLabel}${tpl.name}` : tpl.name,
       ai: tpl.ai,
@@ -624,7 +770,12 @@ export class CombatEngine {
       outlineColor: isElite ? (affix?.color || eliteCfg.auraColor) : (tpl.outlineColor || tpl.tintColor),
       isElite,
       isBoss,
-      tcId: isBoss ? (run.stage.bossTcId || tpl.tcId) : isElite ? run.stage.eliteTcId : tpl.tcId,
+      bossTier: resolvedBossTier,
+      isMiniBoss,
+      isSubBoss,
+      isWaveMob: Boolean(opts.isWaveMob),
+      isEscort: Boolean(opts.isEscort),
+      tcId: resolvedTcId,
       hitFlash: 0,
       walkPhase: randomFloat(0, Math.PI * 2),
       burnTimer: 0,
@@ -639,6 +790,8 @@ export class CombatEngine {
       explodeTimer: 0,
       slamTimer: tpl.slamCooldown ? tpl.slamCooldown * 0.7 : 3.5,
       novaTimer: tpl.novaCooldown ? tpl.novaCooldown * 0.85 : 5.0,
+      vortexTimer: tpl.vortexCooldown ? tpl.vortexCooldown * 0.75 : 6.0,
+      bossSummonTimer: tpl.summonCooldown ? tpl.summonCooldown * 0.8 : 7.5,
       tpl,
     };
     run.enemies.push(enemy);
@@ -955,6 +1108,7 @@ export class CombatEngine {
     run.kills += 1;
     appState.persistent.shared.stats.totalKills = (appState.persistent.shared.stats.totalKills || 0) + 1;
     if (enemy.isElite) run.elitesKilled += 1;
+    if (enemy.isWaveMob && run.wave) run.wave.waveDefeated += 1;
 
     if (run.heroStats.lifeOnKill > 0 && run.player.hp > 0 && run.player.hp < run.heroStats.maxHp) {
       run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + run.heroStats.lifeOnKill);
@@ -962,7 +1116,8 @@ export class CombatEngine {
 
     const activeChar = getActiveCharacter(appState.persistent);
     if (activeChar && (enemy.isBoss || enemy.isElite)) {
-      const charXpBonus = Math.max(1, Math.round(enemy.xp * (enemy.isBoss ? 1.5 : 0.35)));
+      const bonusMult = enemy.isMiniBoss ? 0.95 : enemy.isBoss ? 1.5 : 0.35;
+      const charXpBonus = Math.max(1, Math.round(enemy.xp * bonusMult));
       const res = grantCharacterXp(activeChar, charXpBonus, data);
       run.charXpEarned = (run.charXpEarned || 0) + charXpBonus;
       if (res.leveledUp) {
@@ -974,8 +1129,8 @@ export class CombatEngine {
 
     spawnRingParticles(run, enemy.x, enemy.y, enemy.isBoss ? 34 : enemy.isElite ? 18 : 9, enemy.outlineColor, enemy.isBoss ? 220 : 110, data);
     if (enemy.isBoss) {
-      this.addShake(run, 13);
-      pushDecal(run, enemy.x, enemy.y, 85, "rgba(250, 204, 21, 0.25)", "crack", data);
+      this.addShake(run, enemy.isMiniBoss ? 10 : 13);
+      pushDecal(run, enemy.x, enemy.y, enemy.isMiniBoss ? 68 : 85, "rgba(250, 204, 21, 0.25)", "crack", data);
     }
 
     run.xpGems.push({
@@ -987,7 +1142,18 @@ export class CombatEngine {
     });
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
-    const drops = rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl, magicFind: effMf }, data);
+    const waveCfg = data.realms.waveConfig || {};
+    const drops = [];
+    if (enemy.isMiniBoss) {
+      const rolls = waveCfg.miniBossLootRolls ?? 2;
+      for (let r = 0; r < rolls; r++) {
+        drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf }, data));
+      }
+      const tier = run.stage.tier || 1;
+      drops.push({ type: "gold", amount: randomInt(25 * tier, 50 * tier) });
+    } else {
+      drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl, magicFind: effMf }, data));
+    }
     const dropCap = data.vessels.combatRules.dropCap;
     for (const drop of drops) {
       if (run.worldDrops.length >= dropCap && drop.type !== "equipment") continue;
@@ -1008,9 +1174,28 @@ export class CombatEngine {
       });
     }
 
-    if (enemy.isBoss) {
+    if (enemy.isMiniBoss) {
+      run.miniBossesKilled = (run.miniBossesKilled || 0) + 1;
+      if (run.wave) {
+        run.wave.miniBossesDefeated += 1;
+        run.wave.bossNamesDefeated.push(enemy.name);
+        run.wave.activeBossId = null;
+        run.wave.activeBossTier = null;
+        run.wave.phase = "WAVE_BREATHER";
+        run.wave.breatherTimer = waveCfg.breatherSeconds ?? 1.5;
+      }
+      run.bossIdRef = null;
+      this._dissolveEscorts(run, data);
+      callbacks.onMiniBossDefeated?.(enemy, run.wave?.currentWave || 1, run.wave?.totalWaves || 4);
+    } else if (enemy.isBoss) {
+      this._dissolveEscorts(run, data);
       run.bossDefeated = true;
       run.bossIdRef = null;
+      if (run.wave) {
+        run.wave.bossNamesDefeated.push(enemy.name);
+        run.wave.activeBossId = null;
+        run.wave.phase = "CLEARED";
+      }
       callbacks.onBossDefeated?.(enemy);
     }
   }
@@ -1034,13 +1219,15 @@ export class CombatEngine {
     pushFloatingText(run, player.x, player.y - 28, `-${dmg}`, "#fb7185", false, data);
     spawnRingParticles(run, player.x, player.y, 12, "#fb7185", 95, data);
 
-    // 多詞綴嗜血精英回復
+    // 多詞綴嗜血精英或吸血首領回復
     const affixes = Array.isArray(sourceEnemy?.affixes) && sourceEnemy.affixes.length > 0
       ? sourceEnemy.affixes
       : sourceEnemy?.affix ? [sourceEnemy.affix] : [];
     const vamp = affixes.find((a) => a.id === "vampiric" && a.lifestealPct);
-    if (vamp && sourceEnemy.hp > 0) {
-      const heal = Math.round(sourceEnemy.maxHp * vamp.lifestealPct);
+    const bossLeech = sourceEnemy?.isBoss && sourceEnemy.tpl?.lifestealPct ? sourceEnemy.tpl.lifestealPct : 0;
+    const totalLeech = (vamp?.lifestealPct || 0) || bossLeech;
+    if (totalLeech > 0 && sourceEnemy.hp > 0) {
+      const heal = Math.round(sourceEnemy.maxHp * totalLeech * (sourceEnemy.isBoss ? 0.35 : 1));
       sourceEnemy.hp = Math.min(sourceEnemy.maxHp, sourceEnemy.hp + heal);
       pushFloatingText(run, sourceEnemy.x, sourceEnemy.y - sourceEnemy.radius - 10, `+${heal}`, "#fb7185", false, data);
     }
@@ -1460,6 +1647,7 @@ export class CombatEngine {
             if (merc && distSq(e.x, e.y, merc.x, merc.y) <= (expR + 18) * (expR + 18)) {
               this._damageMerc(appState, e.damage, callbacks);
             }
+            if (e.isWaveMob && run.wave) run.wave.waveDefeated += 1;
             run.enemies.splice(i, 1);
             continue;
           }
@@ -1479,8 +1667,17 @@ export class CombatEngine {
         e.summonTimer = (e.summonTimer ?? (e.tpl.summonCooldown || 5.2)) - dt;
         if (e.summonTimer <= 0 && d < 560) {
           e.summonTimer = e.tpl.summonCooldown || 5.2;
-          if (run.enemies.length < run.stage.maxActiveEnemies && e.tpl.summonId) {
-            const minion = this._spawnEnemy(e.tpl.summonId, run, data, false, false, { x: e.x + randomFloat(-36, 36), y: e.y + randomFloat(-36, 36) });
+          const activeEscorts = run.enemies.filter((x) => x.isEscort && !x.isBoss).length;
+          if (activeEscorts < 8 && run.enemies.length < run.stage.maxActiveEnemies && e.tpl.summonId) {
+            const minion = this._spawnEnemy(
+              e.tpl.summonId,
+              run,
+              data,
+              false,
+              false,
+              { x: e.x + randomFloat(-36, 36), y: e.y + randomFloat(-36, 36) },
+              { isWaveMob: false, isEscort: true }
+            );
             if (minion) spawnRingParticles(run, minion.x, minion.y, 10, e.outlineColor, 72, data);
           }
         }
@@ -1539,7 +1736,7 @@ export class CombatEngine {
           for (let s = 0; s < cntSlam; s++) {
             const ox = s === 0 ? 0 : randomFloat(-110, 110);
             const oy = s === 0 ? 0 : randomFloat(-110, 110);
-            run.telegraphs.push({
+            const tg = {
               x: clamp(player.x + ox, 60, rules.arenaWidth - 60),
               y: clamp(player.y + oy, 60, rules.arenaHeight - 60),
               radius: e.tpl.slamRadius,
@@ -1547,7 +1744,15 @@ export class CombatEngine {
               duration: e.tpl.slamWindup + s * 0.16,
               damage: e.tpl.slamDamage * (run.stage.dmgScale || run.stage.enemyScale || 1),
               color: e.outlineColor,
-            });
+            };
+            if (e.tpl.slamSlowPct > 0) {
+              tg.slowPct = e.tpl.slamSlowPct;
+              tg.slowDuration = e.tpl.slamSlowDuration || 2.2;
+            }
+            if (e.tpl.slamCurseDuration > 0) {
+              tg.curseDuration = e.tpl.slamCurseDuration;
+            }
+            run.telegraphs.push(tg);
           }
         }
         e.novaTimer -= dt;
@@ -1559,6 +1764,52 @@ export class CombatEngine {
           for (let k = 0; k < cnt; k++) {
             const ang = baseAng + (Math.PI * 2 * k) / cnt;
             this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(ang), Math.sin(ang), e.tpl.projectileSpeed, e.damage * 0.85, e.tpl.projectileRadius, e.tpl.projectileColor, data);
+          }
+        }
+        if (e.tpl.vortexCooldown) {
+          e.vortexTimer = (e.vortexTimer ?? e.tpl.vortexCooldown * 0.75) - dt;
+          if (e.vortexTimer <= 0) {
+            e.vortexTimer = e.tpl.vortexCooldown;
+            const vRad = e.tpl.vortexRadius || 260;
+            const vStr = e.tpl.vortexStrength || 150;
+            run.effects.push({
+              type: "burst_ring",
+              x: e.x,
+              y: e.y,
+              radius: vRad,
+              color: e.outlineColor || "#a855f7",
+              secondaryColor: e.tintColor || "#e9d5ff",
+              petals: 0,
+              isEcho: true,
+              life: 0.42,
+              maxLife: 0.42,
+            });
+            if (d > 40 && d <= vRad) {
+              const pull = Math.min(vStr * dt * 6.5, 220 * dt);
+              player.x = clamp(player.x - nx * pull, 36, rules.arenaWidth - 36);
+              player.y = clamp(player.y - ny * pull, 36, rules.arenaHeight - 36);
+            }
+          }
+        }
+        if (e.tpl.summonMinionId && data.maps.enemies.has(e.tpl.summonMinionId)) {
+          e.bossSummonTimer = (e.bossSummonTimer ?? e.tpl.summonCooldown ?? 8.5) - dt;
+          if (e.bossSummonTimer <= 0) {
+            e.bossSummonTimer = e.tpl.summonCooldown || 8.5;
+            const activeEscorts = run.enemies.filter((x) => x.isEscort && !x.isBoss).length;
+            const maxToSummon = Math.min(e.tpl.summonCount || 2, 8 - activeEscorts, run.stage.maxActiveEnemies - run.enemies.length);
+            for (let s = 0; s < maxToSummon; s++) {
+              const ang = randomFloat(0, Math.PI * 2);
+              const minion = this._spawnEnemy(
+                e.tpl.summonMinionId,
+                run,
+                data,
+                false,
+                false,
+                { x: e.x + Math.cos(ang) * 56, y: e.y + Math.sin(ang) * 56 },
+                { isWaveMob: false, isEscort: true }
+              );
+              if (minion) spawnRingParticles(run, minion.x, minion.y, 10, e.outlineColor, 72, data);
+            }
           }
         }
       } else {
@@ -2288,11 +2539,38 @@ export class CombatEngine {
       ctx.ellipse(0, e.radius * 0.8, e.radius * 1.05, e.radius * 0.42, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // 精英、首領或章節異色光環
-      if (e.isElite || e.isBoss || e.tintColor) {
-        ctx.strokeStyle = e.isElite || e.isBoss ? e.outlineColor : e.tintColor;
-        ctx.lineWidth = e.isBoss ? 3.5 : e.isElite ? 2.2 : 1.5;
-        ctx.globalAlpha = e.isElite || e.isBoss ? 0.78 : 0.42;
+      // 精英、首領雙環光環與柔和底色暈光
+      if (e.isBoss) {
+        const tierColor = e.isMiniBoss ? "#fbbf24" : e.isSubBoss ? "#fb923c" : (e.outlineColor || "#e879f9");
+        const pulse = 1 + Math.sin(this.ambientTime * 4.2 + e.walkPhase) * 0.08;
+        const grad = ctx.createRadialGradient(0, -e.radius * 0.1, e.radius * 0.2, 0, -e.radius * 0.1, e.radius * 1.9);
+        grad.addColorStop(0, `${e.tintColor || tierColor}55`);
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, -e.radius * 0.1, e.radius * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = tierColor;
+        ctx.lineWidth = e.isMiniBoss ? 2.8 : 3.6;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.ellipse(0, e.radius * 0.68, e.radius * 1.32 * pulse, e.radius * 0.56 * pulse, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = e.outlineColor || tierColor;
+        ctx.lineWidth = 1.8;
+        ctx.globalAlpha = 0.58;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.ellipse(0, e.radius * 0.68, e.radius * 1.56, e.radius * 0.66, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+      } else if (e.isElite || e.tintColor) {
+        ctx.strokeStyle = e.isElite ? e.outlineColor : e.tintColor;
+        ctx.lineWidth = e.isElite ? 2.2 : 1.5;
+        ctx.globalAlpha = e.isElite ? 0.78 : 0.42;
         ctx.beginPath();
         ctx.ellipse(0, e.radius * 0.68, e.radius * 1.28, e.radius * 0.54, 0, 0, Math.PI * 2);
         ctx.stroke();
@@ -2308,6 +2586,7 @@ export class CombatEngine {
         else if (e.ai === "exploder" && e.explodeState === "windup") ctx.filter = "brightness(1.8) saturate(1.8)";
         ctx.scale(flipX, 1);
         ctx.drawImage(img, -drawSize / 2, -drawSize * 0.58 + bob, drawSize, drawSize);
+        ctx.scale(flipX, 1);
         ctx.filter = "none";
       } else {
         ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
@@ -2315,6 +2594,58 @@ export class CombatEngine {
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 首領階層王冠徽記與護盾弧
+      if (e.isBoss) {
+        if (e.shield > 0 && e.maxShield > 0) {
+          ctx.strokeStyle = "rgba(96, 165, 250, 0.78)";
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(0, -e.radius * 0.08, e.radius * 1.18, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const cy = -drawSize * 0.58 - 4 + bob;
+        const crownCol = e.isMiniBoss ? "#fbbf24" : e.isSubBoss ? "#fb923c" : "#fde047";
+        ctx.fillStyle = crownCol;
+        ctx.strokeStyle = "#020617";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        if (e.isMiniBoss) {
+          // 3-spike crown for mini-boss
+          ctx.moveTo(-11, cy + 4);
+          ctx.lineTo(-12, cy - 6);
+          ctx.lineTo(-5, cy - 1);
+          ctx.lineTo(0, cy - 9);
+          ctx.lineTo(5, cy - 1);
+          ctx.lineTo(12, cy - 6);
+          ctx.lineTo(11, cy + 4);
+        } else if (e.isSubBoss) {
+          // Horned crown for sub-boss
+          ctx.moveTo(-14, cy + 4);
+          ctx.lineTo(-17, cy - 11);
+          ctx.lineTo(-8, cy - 2);
+          ctx.lineTo(0, cy - 12);
+          ctx.lineTo(8, cy - 2);
+          ctx.lineTo(17, cy - 11);
+          ctx.lineTo(14, cy + 4);
+        } else {
+          // 5-spike royal crown for final boss
+          ctx.moveTo(-16, cy + 5);
+          ctx.lineTo(-18, cy - 8);
+          ctx.lineTo(-11, cy - 1);
+          ctx.lineTo(-7, cy - 11);
+          ctx.lineTo(-3, cy - 2);
+          ctx.lineTo(0, cy - 15);
+          ctx.lineTo(3, cy - 2);
+          ctx.lineTo(7, cy - 11);
+          ctx.lineTo(11, cy - 1);
+          ctx.lineTo(18, cy - 8);
+          ctx.lineTo(16, cy + 5);
+        }
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
       }
@@ -2462,7 +2793,18 @@ export class CombatEngine {
 
     if (run.bossIdRef) {
       const b = run.enemies.find((e) => e.id === run.bossIdRef);
-      if (b) drawMarker(b.x, b.y, "#fb7185", "首領");
+      if (b) {
+        const bCol = b.isMiniBoss ? "#fbbf24" : b.isSubBoss ? "#fb923c" : "#fb7185";
+        const bLbl = b.isMiniBoss ? "小王" : b.isSubBoss ? "副王" : "大王";
+        drawMarker(b.x, b.y, bCol, bLbl);
+      }
+    }
+    const wave = run.wave;
+    const stragglerCap = data.realms.waveConfig?.stragglerArrowThreshold ?? 6;
+    if (wave?.phase === "WAVE_COMBAT" && wave.waveSpawned >= wave.waveMobQuota && run.enemies.length > 0 && run.enemies.length <= stragglerCap) {
+      for (const e of run.enemies) {
+        drawMarker(e.x, e.y, "#f87171", "殘怪");
+      }
     }
     for (const gb of run.goblins) drawMarker(gb.x, gb.y, "#facc15", "哥布林");
     for (const sh of run.shrines) {

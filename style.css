@@ -1596,6 +1596,97 @@ html, body {
   font-weight: 900;
 }
 
+/* Phase 4A：波次進度、階層首領血條與主動欄上限 */
+.boss-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+.boss-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  border: 1px solid currentColor;
+}
+.boss-tier-badge.tier-miniboss {
+  color: #fde68a;
+  background: rgba(146, 64, 14, 0.72);
+}
+.boss-tier-badge.tier-subboss {
+  color: #fed7aa;
+  background: rgba(154, 52, 18, 0.8);
+}
+.boss-tier-badge.tier-final {
+  color: #f5d0fe;
+  background: rgba(88, 28, 135, 0.84);
+}
+.boss-wave-tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+.boss-shield-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #38bdf8, #93c5fd);
+  box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+  transition: width 0.1s linear;
+}
+.wave-breather-pill {
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.9), rgba(30, 64, 175, 0.68), rgba(15, 23, 42, 0.9));
+  border: 1px solid #38bdf8;
+  border-radius: 9px;
+  padding: 4px 12px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #e0f2fe;
+  text-align: center;
+  animation: wavePulse 0.9s infinite alternate;
+}
+@keyframes wavePulse {
+  from { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.25); }
+  to { box-shadow: 0 0 12px 2px rgba(56, 189, 248, 0.55); }
+}
+.stage-timer-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.stage-clock {
+  font-size: 0.7rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+.hud-slot-cap {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: rgba(10, 15, 28, 0.88);
+  border: 1px solid rgba(212, 168, 72, 0.45);
+  color: #fde68a;
+  font-size: 0.64rem;
+  font-weight: 900;
+  align-self: center;
+  white-space: nowrap;
+}
+
 @media (max-width: 640px) {
   .diff-bar {
     grid-template-columns: repeat(2, 1fr);
@@ -1620,5 +1711,76 @@ html, body {
   }
   .drawer {
     width: 100vw;
+  }
+}
+
+@media (max-width: 480px) {
+  .hud-top {
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: flex-start;
+  }
+  .hud-left {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+  .hp-pill-row {
+    flex-wrap: nowrap;
+    gap: 3px;
+    min-width: 0;
+  }
+  .lv-badge {
+    padding: 1px 4px;
+    font-size: 0.62rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .pts-dot-hud {
+    font-size: 0.6rem;
+    padding: 1px 4px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .bar-track.hp-track {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 68px;
+  }
+  .hud-right {
+    flex: 0 0 auto;
+    gap: 3px;
+  }
+  .hud-center {
+    order: 3;
+    flex: 1 1 100%;
+    margin-top: 2px;
+  }
+  .boss-bar-wrap,
+  .stage-timer,
+  .wave-breather-pill {
+    width: 100%;
+    max-width: 100%;
+  }
+  .boss-track {
+    width: 100%;
+  }
+  .hud-ico-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+    border-radius: 7px;
+  }
+  .toast-container {
+    top: calc(134px + var(--safe-top));
+  }
+  .hud-slot-cap {
+    font-size: 0.6rem;
+    padding: 0 5px;
+  }
+  .potion-orb {
+    margin-right: 68px;
+    width: 52px;
+    height: 52px;
   }
 }

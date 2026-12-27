@@ -8,6 +8,11 @@
     "race": null,
     "raceNote": "主角為承載神系力量的凡人導體，可透過八大文明血脈分身體驗各神系三分支神格樹。",
     "maxSkillSlots": 6,
+    "activeSkillSlotTiers": {
+      "base": 6,
+      "eclipseUnlocked": 8,
+      "judgmentOrFearUnlocked": 10
+    },
     "startingSkillIds": ["norse_mjolnir_orbit"],
     "hitboxRadius": 16,
     "invulnSeconds": 0.45,

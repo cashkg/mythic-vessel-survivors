@@ -28,6 +28,7 @@ import {
   getActiveCharacter,
   getCharDifficultyProgress,
   getInvestedActiveSkillIds,
+  getMaxActiveSkillSlots,
   getNextStageId,
   investDivinityNode,
   moveItemBagToStash,
@@ -247,6 +248,9 @@ async function bootstrap() {
     }
     if (progressRes.unlockedFearRealm) {
       ui.showToast("🔥 已擊穿神譴第 8 章！無上限「恐懼領域」正式開啟！", "mythic");
+    }
+    if (progressRes.unlockedActiveSlots) {
+      ui.showToast(`⚡ 主動技能欄擴充至 ${progressRes.unlockedActiveSlots} 格！`, "mythic");
     }
 
     transitionState(appState, GAME_STATES.STAGE_CLEAR);
@@ -705,6 +709,19 @@ async function bootstrap() {
         autoRepairMerc: Boolean(appState.persistent.shared.bot?.autoRepairMerc),
       };
     },
+    getPhase4ASummary: () => {
+      const c = getActiveCharacter(appState.persistent);
+      return {
+        miniBossCount: (data.maps.miniBossIds || []).length,
+        subBossCount: (data.maps.subBossIds || []).length,
+        finalBossCount: (data.maps.finalBossIds || []).length,
+        totalBosses:
+          (data.maps.miniBossIds || []).length +
+          (data.maps.subBossIds || []).length +
+          (data.maps.finalBossIds || []).length,
+        maxActiveSkillSlots: c ? getMaxActiveSkillSlots(c, data) : 6,
+      };
+    },
     getRunSummary: () =>
       appState.run
         ? {
@@ -716,12 +733,26 @@ async function bootstrap() {
             elapsed: appState.run.elapsed,
             kills: appState.run.kills,
             elitesKilled: appState.run.elitesKilled,
+            miniBossesKilled: appState.run.miniBossesKilled || 0,
             goblinsKilled: appState.run.goblinsKilled,
             shrinesUsed: appState.run.shrinesUsed,
             hp: appState.run.player.hp,
             mercAlive: Boolean(appState.run.merc?.alive),
             mercHp: appState.run.merc?.hp ?? 0,
             skills: appState.run.skills.length,
+            maxSkillSlots: appState.run.maxSkillSlots || 6,
+            wave: appState.run.wave
+              ? {
+                  phase: appState.run.wave.phase,
+                  currentWave: appState.run.wave.currentWave,
+                  totalWaves: appState.run.wave.totalWaves,
+                  waveMobQuota: appState.run.wave.waveMobQuota,
+                  waveSpawned: appState.run.wave.waveSpawned,
+                  waveDefeated: appState.run.wave.waveDefeated,
+                  activeBossTier: appState.run.wave.activeBossTier,
+                }
+              : null,
+            activeEnemies: appState.run.enemies.length,
             runesFound: appState.run.runesFound || 0,
             charmsFound: appState.run.charmsFound || 0,
             unidentifiedFound: appState.run.unidentifiedFound,
@@ -763,8 +794,14 @@ async function bootstrap() {
       onStageClear: () => finishStageClear(),
       onGameOver: () => finishGameOver(),
       onLootPickup: (drop) => handleLootPickup(drop),
-      onBossSpawn: (boss) => ui.showToast(`首領降臨：${boss.name}！`, "warn"),
-      onBossDefeated: (boss) => ui.showToast(`擊敗首領：${boss.name}！`, "mythic"),
+      onWaveStart: (waveNum, totalWaves) => ui.showToast(`第 ${waveNum}/${totalWaves} 波怪物來襲！`, "info"),
+      onMiniBossSpawn: (boss, waveNum, totalWaves) =>
+        ui.showToast(`第 ${waveNum}/${totalWaves} 波小首領現身：${boss.name}！`, "warn"),
+      onMiniBossDefeated: (boss) => ui.showToast(`討伐小首領：${boss.name}！`, "mythic"),
+      onBossSpawn: (boss) =>
+        ui.showToast(`${boss.isSubBoss ? "關底副王降臨" : "關底大首領降臨"}：${boss.name}！`, "warn"),
+      onBossDefeated: (boss) =>
+        ui.showToast(`${boss.isSubBoss ? "擊敗副王" : "擊敗關底大首領"}：${boss.name}！`, "mythic"),
       onEventNotice: (msg, tone) => ui.showToast(msg, tone || "info"),
     });
 

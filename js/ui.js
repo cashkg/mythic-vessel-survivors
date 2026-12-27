@@ -42,6 +42,7 @@ import {
   getDivinityRespecCost,
   getEffectiveSkillParams,
   getInvestedPointsTotal,
+  getMaxActiveSkillSlots,
   getNextStageId,
   resetAltarRanks,
   upgradeAltarRank,
@@ -620,7 +621,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               <span class="tag-reserved">無上限終局模式</span>
             </div>
             <p class="muted-sm" style="margin:0">
-              通關「<strong>神譴</strong>」難度第 8 章《七十二柱深淵・魔王座》即可正式開啟無上限恐懼領域。每場隨機抽選 1 座章節地圖與 1 尊邪惡首領，並疊加 1～2 條恐懼詞綴。
+              通關「<strong>神譴</strong>」難度第 8 章《星淵王座》即可正式開啟無上限恐懼領域。每層固定 <strong>8 波清怪＋8 尊隨機小 Boss＋第 9 波隨機大 Boss</strong>，並疊加 1～2 條恐懼詞綴。
             </p>
             <div class="section-title" style="margin:4px 0 0">恐懼詞綴預覽（6 種）</div>
             <div class="fear-affix-grid">${allAffixesHtml}</div>
@@ -701,11 +702,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               const isSelected = char.selectedStageId === st.id;
               const adjIlvl = st.ilvl + (diff.ilvlOffset || 0);
               const bossName = data.maps.enemies.get(st.bossId)?.name || "";
+              const waveCount = Array.isArray(st.waves) ? st.waves.length : 4;
+              const endTag = st.finalBossTier === "subboss" ? "副王" : "大Boss";
               return `
                 <button class="stage-chip ${isSelected ? "selected" : ""} ${isCleared ? "cleared" : ""}"
                   data-action="select-stage" data-stage-id="${escapeHtml(st.id)}" ${isUnlocked ? "" : "disabled"}>
                   <span class="stage-name">${escapeHtml(st.name)} ${isCleared ? "✓" : ""}</span>
-                  <span class="stage-meta">iLvl ${adjIlvl} · ${st.durationSeconds}s${bossName ? ` · ${escapeHtml(bossName)}` : ""}${isUnlocked ? "" : " · 未解鎖"}</span>
+                  <span class="stage-meta">iLvl ${adjIlvl} · ${waveCount}波＋${endTag}${bossName ? ` · ${escapeHtml(bossName)}` : ""}${isUnlocked ? "" : " · 未解鎖"}</span>
                 </button>
               `;
             })
@@ -811,9 +814,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     if (!run || !char) return;
     const hpPct = Math.max(0, Math.min(100, (run.player.hp / Math.max(1, run.heroStats.maxHp)) * 100));
     const xpPct = Math.max(0, Math.min(100, (run.xp / Math.max(1, run.xpToNext)) * 100));
-    const remSec = Math.max(0, Math.ceil(run.stage.durationSeconds - run.elapsed));
+    const elapsedSec = Math.max(0, Math.floor(run.elapsed || 0));
+    const clockStr = `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(elapsedSec % 60).padStart(2, "0")}`;
+    const wave = run.wave || { phase: "WAVE_COMBAT", currentWave: 1, totalWaves: 4, waveMobQuota: 24, waveSpawned: 0 };
     const boss = run.bossIdRef ? run.enemies.find((e) => e.id === run.bossIdRef) : null;
     const diff = getDifficultyDef(run.difficultyId || char.selectedDifficultyId || "mortal", appState.data);
+    const maxSlots = run.maxSkillSlots || getMaxActiveSkillSlots(char, appState.data);
 
     const skillTiles = run.skills
       .map((s) => {
@@ -877,57 +883,133 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       .map((st) => `<span class="res-pill set-pill" style="--rc:${st.color}">${escapeHtml(st.name.slice(0, 2))}${st.count}</span>`)
       .join("");
 
-    const bossHtml = boss
-      ? `
+    let centerHtml = "";
+    if (boss) {
+      const tierCls = boss.isMiniBoss ? "tier-miniboss" : boss.isSubBoss ? "tier-subboss" : "tier-final";
+      const tierText = boss.isMiniBoss ? "小 Boss" : boss.isSubBoss ? "關底副王" : "關底大 Boss";
+      const waveTag = boss.isMiniBoss ? `波 ${wave.currentWave}/${wave.totalWaves}` : "關底";
+      const shieldPct = boss.maxShield > 0 ? Math.max(0, Math.min(100, (boss.shield / boss.maxShield) * 100)) : 0;
+      centerHtml = `
         <div class="boss-bar-wrap">
-          <div class="boss-label">☠ ${escapeHtml(boss.name)}</div>
-          <div class="bar-track boss-track"><div class="bar-fill boss-fill" style="width:${Math.max(0, (boss.hp / boss.maxHp) * 100)}%"></div><span class="bar-text">${Math.max(0, Math.round(boss.hp))} / ${boss.maxHp}</span></div>
+          <div class="boss-head-row">
+            <span class="boss-tier-badge ${tierCls}">${tierText}</span>
+            <span class="boss-wave-tag">${waveTag}</span>
+            <span class="boss-label">${escapeHtml(boss.name)}</span>
+          </div>
+          <div class="bar-track boss-track">
+            <div class="bar-fill boss-fill" style="width:${Math.max(0, (boss.hp / Math.max(1, boss.maxHp)) * 100)}%"></div>
+            ${shieldPct > 0 ? `<div class="boss-shield-fill" style="width:${shieldPct}%"></div>` : ""}
+            <span class="bar-text">${Math.max(0, Math.round(boss.hp))} / ${boss.maxHp}${boss.shield > 0 ? ` (+${Math.round(boss.shield)}盾)` : ""}</span>
+          </div>
         </div>
-      `
-      : `<div class="stage-timer">${escapeHtml(run.stage.name)} · <strong>${remSec}s</strong></div>`;
+      `;
+    } else if (wave.phase === "WAVE_BREATHER") {
+      const nextMsg = wave.currentWave < wave.totalWaves
+        ? `準備迎戰第 ${wave.currentWave + 1} 波…`
+        : "關底首領即將降臨…";
+      centerHtml = `<div class="wave-breather-pill">第 ${wave.currentWave}/${wave.totalWaves} 波清空！${nextMsg} <span class="stage-clock">${clockStr}</span></div>`;
+    } else {
+      const remMobs = Math.max(0, (wave.waveMobQuota - wave.waveSpawned) + run.enemies.length);
+      centerHtml = `
+        <div class="stage-timer">
+          <div class="stage-timer-wave">
+            <span>${escapeHtml(run.stage.name)}</span>
+            <strong>第 ${wave.currentWave}/${wave.totalWaves} 波 · 剩餘 ${remMobs} 怪</strong>
+            <span class="stage-clock">${clockStr}</span>
+          </div>
+        </div>
+      `;
+    }
 
     const potCdPct = run.potion.cooldownTimer > 0 ? Math.min(100, (run.potion.cooldownTimer / appState.data.vessels.potion.cooldownSeconds) * 100) : 0;
 
-    hudOverlay.innerHTML = `
-      <div class="xp-edge-track"><div class="xp-edge-fill" style="width:${xpPct}%"></div></div>
-      <div class="hud-top">
-        <div class="hud-left">
-          <div class="hp-pill-row">
-            <span class="lv-badge">局L${run.level}</span>
-            <span class="lv-badge lv-char">角Lv.${char.level}</span>
-            ${char.unspentPoints > 0 ? `<span class="pts-dot-hud">+${char.unspentPoints}點</span>` : ""}
-            <div class="bar-track hp-track"><div class="bar-fill hp-fill" style="width:${hpPct}%"></div><span class="bar-text">${Math.round(run.player.hp)} / ${run.heroStats.maxHp}</span></div>
-          </div>
-          <div class="hud-mini-stats">
-            ${diffBadge}
-            <span>☠ ${run.kills}</span>
-            <span class="gold-txt">◎ +${run.goldEarned}</span>
-            ${run.unidentifiedFound > 0 ? `<span class="unid-hud">?${run.unidentifiedFound}</span>` : ""}
-            ${mercPillHtml}
-            ${curseBadge}
-            ${buffPills}
+    if (!hudOverlay.dataset.mounted) {
+      hudOverlay.innerHTML = `
+        <div class="xp-edge-track"><div class="xp-edge-fill" id="hud-xp-fill"></div></div>
+        <div class="hud-top">
+          <div class="hud-left" id="hud-left-slot"></div>
+          <div class="hud-center" id="hud-center-slot"></div>
+          <div class="hud-right">
+            <button class="hud-ico-btn" data-action="open-drawer" data-tab="gear" title="管理 / 裝備">☰</button>
+            <button class="hud-ico-btn" id="hud-mute-btn" data-action="toggle-mute" title="靜音切換">🔊</button>
+            <button class="hud-ico-btn" id="hud-fs-btn" data-action="toggle-fullscreen" title="全螢幕">⛶</button>
+            <button class="hud-ico-btn" data-action="go-town" title="返回城鎮">⌂</button>
           </div>
         </div>
-        <div class="hud-center">${bossHtml}</div>
-        <div class="hud-right">
-          <button class="hud-ico-btn" data-action="open-drawer" data-tab="gear" title="管理 / 裝備">☰</button>
-          <button class="hud-ico-btn" data-action="toggle-mute" title="靜音切換">${audio.isMuted() ? "🔇" : "🔊"}</button>
-          <button class="hud-ico-btn" data-action="toggle-fullscreen" title="全螢幕">${document.fullscreenElement || document.webkitFullscreenElement ? "⤫" : "⛶"}</button>
-          <button class="hud-ico-btn" data-action="go-town" title="返回城鎮">⌂</button>
+        <div class="hud-bottom">
+          <div class="hud-skills">
+            <div class="skill-pill-row" id="hud-skills-slot"></div>
+          </div>
+          <button class="potion-orb" id="hud-potion-btn" data-action="drink-potion" title="喝水 (Q / Space)">
+            <span class="orb-liquid" id="hud-potion-liquid"></span>
+            <span class="orb-cd" id="hud-potion-cd"></span>
+            <span class="orb-count" id="hud-potion-count">0</span>
+            <span class="orb-label">藥水</span>
+          </button>
         </div>
+      `;
+      hudOverlay.dataset.mounted = "1";
+    }
+
+    const xpFillEl = document.getElementById("hud-xp-fill");
+    if (xpFillEl) xpFillEl.style.width = `${xpPct}%`;
+
+    const leftSlot = document.getElementById("hud-left-slot");
+    const nextLeft = `
+      <div class="hp-pill-row">
+        <span class="lv-badge">局L${run.level}</span>
+        <span class="lv-badge lv-char">角Lv.${char.level}</span>
+        ${char.unspentPoints > 0 ? `<span class="pts-dot-hud">+${char.unspentPoints}點</span>` : ""}
+        <div class="bar-track hp-track"><div class="bar-fill hp-fill" style="width:${hpPct}%"></div><span class="bar-text">${Math.round(run.player.hp)} / ${run.heroStats.maxHp}</span></div>
       </div>
-      <div class="hud-bottom">
-        <div class="hud-skills">
-          <div class="skill-pill-row">${skillTiles}${resBadges}${setBadges}</div>
-        </div>
-        <button class="potion-orb ${run.potion.charges <= 0 ? "empty" : ""}" data-action="drink-potion" ${run.potion.charges <= 0 || run.potion.cooldownTimer > 0 ? "disabled" : ""} title="喝水 (Q / Space)">
-          <span class="orb-liquid" style="height:${(run.potion.charges / run.potion.maxCharges) * 100}%"></span>
-          ${potCdPct > 0 ? `<span class="orb-cd" style="height:${potCdPct}%"></span>` : ""}
-          <span class="orb-count">${run.potion.charges}</span>
-          <span class="orb-label">藥水</span>
-        </button>
+      <div class="hud-mini-stats">
+        ${diffBadge}
+        <span>☠ ${run.kills}</span>
+        <span class="gold-txt">◎ +${run.goldEarned}</span>
+        ${run.unidentifiedFound > 0 ? `<span class="unid-hud">?${run.unidentifiedFound}</span>` : ""}
+        ${mercPillHtml}
+        ${curseBadge}
+        ${buffPills}
       </div>
     `;
+    if (leftSlot && leftSlot.dataset.lastHtml !== nextLeft) {
+      leftSlot.innerHTML = nextLeft;
+      leftSlot.dataset.lastHtml = nextLeft;
+    }
+
+    const centerSlot = document.getElementById("hud-center-slot");
+    if (centerSlot && centerSlot.dataset.lastHtml !== centerHtml) {
+      centerSlot.innerHTML = centerHtml;
+      centerSlot.dataset.lastHtml = centerHtml;
+    }
+
+    const muteBtn = document.getElementById("hud-mute-btn");
+    if (muteBtn) muteBtn.textContent = audio.isMuted() ? "🔇" : "🔊";
+
+    const fsBtn = document.getElementById("hud-fs-btn");
+    if (fsBtn) fsBtn.textContent = document.fullscreenElement || document.webkitFullscreenElement ? "⤫" : "⛶";
+
+    const skillsSlot = document.getElementById("hud-skills-slot");
+    const nextSkills = `<span class="hud-slot-cap" title="出戰主動技能欄上限（凡塵6 / 蝕月8 / 神譴10）">主動 ${run.skills.length}/${maxSlots}</span>${skillTiles}${resBadges}${setBadges}`;
+    if (skillsSlot && skillsSlot.dataset.lastHtml !== nextSkills) {
+      skillsSlot.innerHTML = nextSkills;
+      skillsSlot.dataset.lastHtml = nextSkills;
+    }
+
+    const potBtn = document.getElementById("hud-potion-btn");
+    if (potBtn) {
+      potBtn.classList.toggle("empty", run.potion.charges <= 0);
+      potBtn.disabled = run.potion.charges <= 0 || run.potion.cooldownTimer > 0;
+    }
+    const potLiq = document.getElementById("hud-potion-liquid");
+    if (potLiq) potLiq.style.height = `${(run.potion.charges / run.potion.maxCharges) * 100}%`;
+    const potCd = document.getElementById("hud-potion-cd");
+    if (potCd) {
+      potCd.style.height = `${potCdPct}%`;
+      potCd.style.display = potCdPct > 0 ? "block" : "none";
+    }
+    const potCnt = document.getElementById("hud-potion-count");
+    if (potCnt) potCnt.textContent = String(run.potion.charges);
   }
 
   function renderLevelUp() {
@@ -990,6 +1072,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     if (unlocks.unlockedFearRealm) {
       unlockBanner += `<div class="unlock-banner">🔥 已擊穿神譴第 8 章！無上限「恐懼領域」正式開啟！</div>`;
     }
+    if (unlocks.unlockedActiveSlots) {
+      unlockBanner += `<div class="unlock-banner">⚡ 主動技能欄擴充至 ${unlocks.unlockedActiveSlots} 格！</div>`;
+    }
+
+    const w = run.wave || { currentWave: 1, totalWaves: 4 };
+    const waveSummaryStr = `${Math.min(w.currentWave, w.totalWaves)}/${w.totalWaves} 波 · ${run.miniBossesKilled || 0} 小王`;
 
     let nextBtnHtml = "";
     if (isFear) {
@@ -1008,6 +1096,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         ${unlockBanner}
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
         <div class="summary-grid">
+          <div>波次 / 小王<strong>${waveSummaryStr}</strong></div>
           <div>擊殺 / 精英<strong>${run.kills} / ${run.elitesKilled}</strong></div>
           <div>角色經驗<strong>+${run.charXpEarned || 0}${run.charLevelsGained > 0 ? ` (↑${run.charLevelsGained})` : ""}</strong></div>
           <div>未鑑定獲得<strong>${run.unidentifiedFound || 0}</strong></div>
@@ -1036,6 +1125,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       ? `恐懼領域 第 ${run.fearTier} 層`
       : `[${run.stage.difficultyName || "凡塵"}] ${run.stage.name}`;
     const mercStatus = run.merc?.alive ? "運作中" : "已損毀（回城修復）";
+    const w = run.wave || { currentWave: 1, totalWaves: 4 };
+    const waveSummaryStr = `${Math.min(w.currentWave, w.totalWaves)}/${w.totalWaves} 波 · ${run.miniBossesKilled || 0} 小王`;
     gameOverOverlay.innerHTML = `
       <div class="modal-card bevel-panel danger-border">
         <div class="eyebrow danger">GAME OVER</div>
@@ -1043,6 +1134,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
         <div class="summary-grid">
           <div>存活時間<strong>${Math.round(run.elapsed)}s</strong></div>
+          <div>波次 / 小王<strong>${waveSummaryStr}</strong></div>
           <div>擊殺數<strong>${run.kills}</strong></div>
           <div>角色經驗<strong>+${run.charXpEarned || 0}${run.charLevelsGained > 0 ? ` (↑${run.charLevelsGained})` : ""}</strong></div>
           <div>保留 / 拆解<strong>${run.itemsKept} / ${run.itemsSalvaged}</strong></div>
@@ -1354,12 +1446,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       )
       .join("");
 
+    const maxActiveSlots = getMaxActiveSkillSlots(char, data);
     drawerBody.innerHTML = `
       <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
       <div class="tree-summary bevel-sub">
         <div>
           <strong style="color:${pDef?.color || "#fde68a"}">${escapeHtml(pDef?.icon || "")} ${escapeHtml(pDef?.name || "")}神格樹</strong>
           <div class="muted-sm">角色 Lv.${char.level} · 已投 ${invested} 點 · 裝備技能加成 +${gearSkillBonus}（可突破基礎上限 8）</div>
+          <div class="muted-sm">出戰主動欄上限：<strong>${maxActiveSlots} 格</strong>（凡塵 6 / 蝕月 8 / 神譴 10，自動帶入已點主動技）</div>
         </div>
         <div class="tree-summary-right">
           <div class="pts-pill ${char.unspentPoints > 0 ? "glow" : ""}">可用：<strong>${char.unspentPoints}</strong> 點</div>

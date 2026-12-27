@@ -139,8 +139,16 @@ export function buildDataMaps(raw) {
   }
 
   const enemies = new Map();
+  const miniBossIds = [];
+  const subBossIds = [];
+  const finalBossIds = [];
   for (const [id, e] of Object.entries(raw.realms.enemies)) {
     enemies.set(id, e);
+    if (e.ai === "boss") {
+      if (e.bossTier === "miniboss") miniBossIds.push(id);
+      else if (e.bossTier === "subboss") subBossIds.push(id);
+      else if (e.bossTier === "final") finalBossIds.push(id);
+    }
   }
 
   const realms = new Map();
@@ -152,6 +160,16 @@ export function buildDataMaps(raw) {
     if (realm.enabled) {
       activeRealms.push(realm);
       for (const stage of realm.stages || []) {
+        if (stage.bossId && !enemies.has(stage.bossId)) {
+          throw new Error(`關卡 ${stage.id} 缺少對應首領定義：${stage.bossId}`);
+        }
+        if (Array.isArray(stage.waves)) {
+          for (const w of stage.waves) {
+            if (w.miniBossId && !enemies.has(w.miniBossId)) {
+              throw new Error(`關卡 ${stage.id} 波次缺少對應小首領定義：${w.miniBossId}`);
+            }
+          }
+        }
         const enriched = { ...stage, realmId: realm.id, realmName: realm.name, pantheon: realm.pantheon, theme: realm.theme };
         stages.set(stage.id, enriched);
         stageOrder.push(enriched);
@@ -238,6 +256,9 @@ export function buildDataMaps(raw) {
       currencies,
       craftStyles,
       enemies,
+      miniBossIds,
+      subBossIds,
+      finalBossIds,
       realms,
       activeRealms,
       stages,

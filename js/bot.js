@@ -35,7 +35,9 @@ export function createBotController() {
 
     let nearestEnemy = null;
     let nearestDist = Infinity;
+    let priorityBoss = null;
     for (const e of run.enemies) {
+      if (run.bossIdRef && e.id === run.bossIdRef) priorityBoss = e;
       const dx = player.x - e.x;
       const dy = player.y - e.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -81,6 +83,19 @@ export function createBotController() {
         const urgency = 1.7 + (safeR - d) / Math.max(1, safeR);
         fx += (dx / d) * urgency * cfg.repulsionWeight * 1.9;
         fy += (dy / d) * urgency * cfg.repulsionWeight * 1.9;
+      }
+    }
+
+    if (!insideDangerTelegraph && nearestEnemy && nearestDist > cfg.dangerRadius * 1.05) {
+      const targetEnemy = priorityBoss || nearestEnemy.e;
+      const tdx = targetEnemy.x - player.x;
+      const tdy = targetEnemy.y - player.y;
+      const td = Math.hypot(tdx, tdy) || 1;
+      const cleaningUp = run.wave && run.wave.waveSpawned >= run.wave.waveMobQuota;
+      const pullWeight = cleaningUp ? 1.55 : 1.15;
+      if (td > cfg.dangerRadius * 0.9) {
+        fx += (tdx / td) * pullWeight;
+        fy += (tdy / td) * pullWeight;
       }
     }
 
