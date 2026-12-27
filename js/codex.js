@@ -4,9 +4,9 @@
 
 export function ensureCodex(shared) {
   if (!shared.codex || typeof shared.codex !== "object") {
-    shared.codex = { runes: [], runewords: [], setPieces: [], mythics: [] };
+    shared.codex = { runes: [], runewords: [], setPieces: [], mythics: [], bosses: [] };
   }
-  for (const k of ["runes", "runewords", "setPieces", "mythics"]) {
+  for (const k of ["runes", "runewords", "setPieces", "mythics", "bosses"]) {
     if (!Array.isArray(shared.codex[k])) shared.codex[k] = [];
   }
   return shared.codex;
@@ -55,6 +55,7 @@ export function getCodexProgress(persistent, data) {
     runewords: { found: codex.runewords.length, total: data.runewords?.runewords?.length || 0, ids: new Set(codex.runewords) },
     setPieces: { found: codex.setPieces.length, total: data.maps?.activeSetPieces?.length || 0, ids: new Set(codex.setPieces) },
     mythics: { found: codex.mythics.length, total: data.maps?.activeMythics?.length || 0, ids: new Set(codex.mythics) },
+    bosses: { found: codex.bosses.length, total: data.maps?.bossIds?.length || 80, ids: new Set(codex.bosses) },
   };
 }
 
@@ -83,7 +84,9 @@ export function computeBreakpointsReport(heroStats, data, difficulty = null) {
   const armor = heroStats.armor || 0;
   const rawArmorRed = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
   const armorPenalty = Math.max(0, Number(difficulty?.armorReductionPenalty) || 0);
-  const effArmorRed = Math.max(0, rawArmorRed - armorPenalty);
+  const armorPenaltyResist = Math.max(0, Number(heroStats.armorPenaltyResist) || 0);
+  const effPenalty = Math.max(0, armorPenalty - armorPenaltyResist);
+  const effArmorRed = Math.max(0, rawArmorRed - effPenalty);
   const leechEff = difficulty?.leechEfficiency !== undefined ? Number(difficulty.leechEfficiency) : 1.0;
   const effLeech = leech * leechEff;
   const diffLabel = difficulty?.name || "凡塵";
@@ -138,7 +141,11 @@ export function computeBreakpointsReport(heroStats, data, difficulty = null) {
       {
         label: `護甲減傷（${diffLabel} 實效）`,
         currentText: `${(effArmorRed * 100).toFixed(1)}%（原始 ${(rawArmorRed * 100).toFixed(1)}%）`,
-        effectText: `護甲 ${Math.round(armor)}${armorPenalty > 0 ? ` · 壓制 -${(armorPenalty * 100).toFixed(0)}%` : " · 無壓制"}`,
+        effectText: `護甲 ${Math.round(armor)}${
+          armorPenalty > 0
+            ? ` · 壓制 -${(effPenalty * 100).toFixed(0)}%${armorPenaltyResist > 0 ? `（已抵消 ${(Math.min(armorPenalty, armorPenaltyResist) * 100).toFixed(0)}%）` : ""}`
+            : " · 無壓制"
+        }`,
         pct: Math.min(100, (effArmorRed / rules.maxArmorReduction) * 100),
         bp: { next: null, gap: 0 },
         unit: "%",

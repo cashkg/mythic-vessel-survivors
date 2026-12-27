@@ -134,6 +134,7 @@ function sanitizeShared(rawShared, data, usedIds) {
     runewords: [...new Set(rawCodex.runewords.filter((id) => data.maps.runewords?.has(id)))],
     setPieces: [...new Set(rawCodex.setPieces.filter((id) => data.maps.setPiecesById?.has(id)))],
     mythics: [...new Set(rawCodex.mythics.filter((id) => data.maps.mythics?.has(id)))],
+    bosses: [...new Set(rawCodex.bosses.filter((id) => data.maps.enemies?.get(id)?.ai === "boss"))],
   };
 
   const altarRanks = {};

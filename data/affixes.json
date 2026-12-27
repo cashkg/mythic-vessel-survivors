@@ -138,6 +138,41 @@
       "format": "int",
       "powerWeight": 48,
       "pantheonTag": "goetia"
+    },
+    "minionHpPct": {
+      "label": "召喚物生命",
+      "format": "pct",
+      "powerWeight": 105
+    },
+    "minionDmgPct": {
+      "label": "召喚物傷害",
+      "format": "pct",
+      "powerWeight": 120
+    },
+    "damageReductionPct": {
+      "label": "承受傷害減免",
+      "format": "pct",
+      "powerWeight": 185
+    },
+    "statusResist": {
+      "label": "異常抗性",
+      "format": "pct",
+      "powerWeight": 95
+    },
+    "bossDamagePct": {
+      "label": "對精英與首領傷害",
+      "format": "pct",
+      "powerWeight": 155
+    },
+    "armorPenaltyResist": {
+      "label": "護甲壓制抵消",
+      "format": "pct",
+      "powerWeight": 190
+    },
+    "mercDamageReductionPct": {
+      "label": "傭兵承受減傷",
+      "format": "pct",
+      "powerWeight": 90
     }
   },
   "rareTitlePrefixes": [

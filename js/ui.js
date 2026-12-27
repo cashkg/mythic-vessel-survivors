@@ -2199,12 +2199,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const data = appState.data;
     const persistent = appState.persistent;
     const sub = appState.codexSubTab || "runewords";
+    const pFilter = appState.codexPantheonFilter || "all";
     const prog = getCodexProgress(persistent, data);
 
     const subBar = `
       <div class="codex-subtabs">
         <button class="btn btn-sm ${sub === "runewords" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="runewords">符文與符文之語</button>
         <button class="btn btn-sm ${sub === "sets" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="sets">套裝與神話</button>
+        <button class="btn btn-sm ${sub === "bosses" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="bosses">首領名冊</button>
         <button class="btn btn-sm ${sub === "breakpoints" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="breakpoints">實戰檔位表</button>
       </div>
     `;
@@ -2276,21 +2278,43 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="rune-pantheon-list">${runeCatalog}</div>
       `;
     } else if (sub === "sets") {
-      const setCards = [...(data.maps.equipmentSets?.values() || [])]
-        .filter((s) => s.enabled)
+      const filterChips = [
+        `<button class="codex-filter-chip ${pFilter === "all" ? "active" : ""}" data-action="filter-codex-pantheon" data-pantheon="all">全部</button>`,
+        ...(data.maps.activePantheons || []).map(
+          (p) =>
+            `<button class="codex-filter-chip ${pFilter === p.id ? "active" : ""}" style="--fc:${p.color || "#38bdf8"}" data-action="filter-codex-pantheon" data-pantheon="${escapeHtml(p.id)}">${escapeHtml(p.icon || "")} ${escapeHtml(p.shortName || p.name)}</button>`
+        ),
+        `<button class="codex-filter-chip ${pFilter === "generic" ? "active" : ""}" style="--fc:#4ade80" data-action="filter-codex-pantheon" data-pantheon="generic">通用</button>`,
+      ].join("");
+
+      const allSets = [...(data.maps.equipmentSets?.values() || [])].filter((s) => s.enabled);
+      const filteredSets = allSets.filter((s) => {
+        if (pFilter === "all") return true;
+        if (pFilter === "generic") return !s.pantheon;
+        return s.pantheon === pFilter;
+      });
+      const setCards = filteredSets
         .map((eqSet) => {
+          const pDef = eqSet.pantheon ? data.maps.pantheons.get(eqSet.pantheon) : null;
+          const badgeText = !eqSet.pantheon
+            ? `通用 ${eqSet.pieces.length} 件`
+            : `${pDef?.shortName || ""}・${eqSet.tier === "endgame" ? "高等 4 件" : "初等 2 件"}`;
           const piecesHtml = (eqSet.pieces || [])
             .map((pc) => {
               const found = prog.setPieces.ids.has(pc.id);
-              return `<div class="stat-line" style="color:${found ? "#4ade80" : "#94a3b8"}">${found ? "✓ " : "？ "}${escapeHtml(pc.name)}（${escapeHtml(data.maps.slots.get(pc.slot)?.name || (pc.slot === "ring" ? "指環" : pc.slot))}）</div>`;
+              const slName = data.maps.slots.get(pc.slot)?.name || (pc.slot === "ring" ? "指環" : pc.slot);
+              return `<div class="stat-line" style="color:${found ? "#4ade80" : "#94a3b8"}">${found ? "✓ " : "？ "}${escapeHtml(pc.name)}（${escapeHtml(slName)}）</div>`;
             })
             .join("");
           const bonusHtml = (eqSet.tierBonuses || [])
             .map((b) => `<div class="stat-unique">${escapeHtml(b.label)}：${escapeHtml(b.description || "")}</div>`)
             .join("");
           return `
-            <div class="info-card" style="border-color:rgba(74,222,128,0.45)">
-              <div class="card-head"><strong style="color:#4ade80">${escapeHtml(eqSet.name)}</strong><span class="mini-tag">${escapeHtml(data.maps.pantheons.get(eqSet.pantheon)?.shortName || "")}</span></div>
+            <div class="info-card" style="border-color:${pDef?.color ? `${pDef.color}66` : "rgba(74,222,128,0.45)"}">
+              <div class="card-head">
+                <strong style="color:#4ade80">${escapeHtml(eqSet.name)}</strong>
+                <span class="mini-tag" style="color:${pDef?.color || "#4ade80"}">${escapeHtml(badgeText)}</span>
+              </div>
               <div class="muted-sm">${escapeHtml(eqSet.description || "")}</div>
               ${piecesHtml}
               ${bonusHtml}
@@ -2299,17 +2323,28 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         })
         .join("");
 
-      const mythicCards = (data.maps.activeMythics || [])
+      const filteredMythics = (data.maps.activeMythics || []).filter((m) => {
+        if (pFilter === "all") return true;
+        if (pFilter === "generic") return false;
+        return m.pantheon === pFilter;
+      });
+      const mythicCards = filteredMythics
         .map((m) => {
           const found = prog.mythics.ids.has(m.id);
+          const pDef = data.maps.pantheons.get(m.pantheon);
+          const slName = data.maps.slots.get(m.slot)?.name || (m.slot === "ring" ? "指環" : m.slot);
+          const afSummary = (m.fixedAffixes || [])
+            .map((af) => `${getStatLabel(af.stat, data)} ${formatStatValue(af.stat, af.value, data)}`)
+            .join(" · ");
           return `
             <div class="info-card codex-card ${found ? "" : "undiscovered"}" style="border-color:${found ? "#d97706" : "rgba(148,163,184,0.28)"}">
               <div class="card-head">
-                <strong style="color:${found ? "#fbbf24" : "#94a3b8"}">${found ? "★ " : "？ "}${escapeHtml(m.name)}</strong>
-                <span class="mini-tag">${escapeHtml(data.maps.slots.get(m.slot)?.name || (m.slot === "ring" ? "指環" : m.slot))}</span>
+                <strong style="color:${found ? "#fbbf24" : "#cbd5e1"}">${found ? "★ " : "？ "}${escapeHtml(m.name)}</strong>
+                <span class="mini-tag" style="color:${pDef?.color || "#fbbf24"}">${escapeHtml(pDef?.shortName || "")} · ${escapeHtml(slName)}</span>
               </div>
-              <div class="muted-sm">${escapeHtml(m.flavor || "")}</div>
-              ${m.uniqueEffect?.label ? `<div class="stat-unique">${escapeHtml(m.uniqueEffect.label)}</div>` : ""}
+              ${m.branchName ? `<div class="muted-sm">對應分支：${escapeHtml(m.branchName)}</div>` : ""}
+              <div class="stat-line">${escapeHtml(afSummary)}</div>
+              ${m.uniqueEffect?.label ? `<div class="stat-unique">◆ ${escapeHtml(m.uniqueEffect.label)}</div>` : ""}
             </div>
           `;
         })
@@ -2317,15 +2352,75 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
       bodyHtml = `
         <div class="codex-bar-row">
-          <div class="bp-head"><span>綠套裝部件收錄</span><strong>${prog.setPieces.found} / ${prog.setPieces.total}</strong></div>
+          <div class="bp-head"><span>綠套裝部件收錄（共 ${allSets.length} 套）</span><strong>${prog.setPieces.found} / ${prog.setPieces.total}</strong></div>
           <div class="bp-track"><div class="bp-fill" style="width:${(prog.setPieces.found / Math.max(1, prog.setPieces.total)) * 100}%"></div></div>
-          <div class="bp-head"><span>暗金神話收錄</span><strong>${prog.mythics.found} / ${prog.mythics.total}</strong></div>
+          <div class="bp-head"><span>暗金神話收錄（八神系 × 三分支）</span><strong>${prog.mythics.found} / ${prog.mythics.total}</strong></div>
           <div class="bp-track"><div class="bp-fill" style="width:${(prog.mythics.found / Math.max(1, prog.mythics.total)) * 100}%"></div></div>
         </div>
-        <div class="section-title">神系綠套裝</div>
-        <div class="card-list">${setCards}</div>
-        <div class="section-title" style="margin-top:10px">暗金神話裝備</div>
-        <div class="card-list">${mythicCards}</div>
+        <div class="codex-filter-bar">${filterChips}</div>
+        <div class="section-title">綠套裝（顯示 ${filteredSets.length} 套）</div>
+        <div class="card-list">${setCards || `<div class="muted-sm">此篩選下無套裝。</div>`}</div>
+        <div class="section-title" style="margin-top:10px">暗金神話裝備（顯示 ${filteredMythics.length} 件）</div>
+        <div class="card-list">${mythicCards || `<div class="muted-sm">通用分類無暗金神話裝備。</div>`}</div>
+      `;
+    } else if (sub === "bosses") {
+      const catalog = data.maps.bossCatalogByRealm || [];
+      let miniDef = 0;
+      let subDef = 0;
+      let finalDef = 0;
+      for (const id of prog.bosses.ids) {
+        const tier = data.maps.enemies.get(id)?.bossTier;
+        if (tier === "miniboss") miniDef += 1;
+        else if (tier === "subboss") subDef += 1;
+        else if (tier === "final") finalDef += 1;
+      }
+      const miniTot = (data.maps.miniBossIds || []).length || 64;
+      const subTot = (data.maps.subBossIds || []).length || 8;
+      const finalTot = (data.maps.finalBossIds || []).length || 8;
+
+      const chaptersHtml = catalog
+        .map((ch, idx) => {
+          const chFound = ch.bosses.filter((b) => prog.bosses.ids.has(b.id)).length;
+          const rows = ch.bosses
+            .map((b) => {
+              const found = prog.bosses.ids.has(b.id);
+              const tierLabel = b.bossTier === "final" ? "大 Boss" : b.bossTier === "subboss" ? "副王" : "小 Boss";
+              const posLabel = b.waveNum ? `${b.stageName}・波${b.waveNum}` : `${b.stageName}・關底`;
+              return `
+                <div class="boss-entry-row ${found ? "defeated" : ""}">
+                  <div class="boss-entry-top">
+                    <span class="boss-tier-badge tier-${escapeHtml(b.bossTier)}">${tierLabel}</span>
+                    <strong class="boss-entry-name">${found ? "✓ " : ""}${escapeHtml(b.name)}</strong>
+                    <span class="boss-entry-pos">${escapeHtml(posLabel)}</span>
+                  </div>
+                  ${b.desc ? `<div class="muted-sm boss-entry-desc">${escapeHtml(b.desc)}</div>` : ""}
+                </div>
+              `;
+            })
+            .join("");
+          return `
+            <div class="info-card boss-chapter-card" style="border-color:${ch.color}66">
+              <div class="card-head">
+                <strong style="color:${ch.color}">第 ${idx + 1} 章・${escapeHtml(ch.realmName)}</strong>
+                <span class="mini-tag">已討伐 ${chFound} / ${ch.bosses.length}</span>
+              </div>
+              <div class="boss-entry-list">${rows}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      bodyHtml = `
+        <div class="codex-bar-row">
+          <div class="bp-head"><span>八十尊首領討伐總進度</span><strong>${prog.bosses.found} / ${prog.bosses.total}</strong></div>
+          <div class="bp-track"><div class="bp-fill" style="width:${(prog.bosses.found / Math.max(1, prog.bosses.total)) * 100}%"></div></div>
+          <div class="boss-tier-summary">
+            <span>小 Boss <b>${miniDef}/${miniTot}</b></span>
+            <span>副王 <b>${subDef}/${subTot}</b></span>
+            <span>關底大 Boss <b>${finalDef}/${finalTot}</b></span>
+          </div>
+        </div>
+        <div class="card-list">${chaptersHtml}</div>
       `;
     } else {
       const char = getChar();
@@ -3144,6 +3239,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         renderRunesTab();
       } else if (action === "switch-codex-sub") {
         appState.codexSubTab = btn.dataset.sub || "runewords";
+        renderCodexTab();
+      } else if (action === "filter-codex-pantheon") {
+        appState.codexPantheonFilter = btn.dataset.pantheon || "all";
         renderCodexTab();
       } else if (action === "altar-buy") {
         const res = upgradeAltarRank(appState.persistent, btn.dataset.upgradeId, appState.data);

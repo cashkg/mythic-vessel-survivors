@@ -11,15 +11,28 @@
       "tiers": [
         {
           "stacks": 2,
-          "label": "2 層：雷霆增幅",
-          "description": "北歐神力傷害 +18%，冷卻縮減 +6%。",
-          "bonuses": { "pantheonDamageBonus": { "norse": 0.18 }, "cooldownReduction": 0.06 }
+          "label": "2 層：雷霆蓄勢",
+          "description": "北歐傷 +18%、雷荷蓄電速度 +25%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "norse": 0.18
+            }
+          },
+          "specialEffects": {
+            "norseCoreChargePct": 0.25
+          }
         },
         {
           "stacks": 3,
-          "label": "3 層：終戰迴響",
-          "description": "爆發迴響機率 +20%，暴擊傷害 +35%，北歐技能等級 +1。",
-          "bonuses": { "burstEchoChance": 0.2, "critDamage": 0.35, "norseSkillLevel": 1 }
+          "label": "3 層：雙羊雷威",
+          "description": "雙羊雷車附體 +2s、暴傷 +35%、北歐技能 +1。",
+          "bonuses": {
+            "critDamage": 0.35,
+            "norseSkillLevel": 1
+          },
+          "specialEffects": {
+            "thunderAvatarBonusSec": 2
+          }
         }
       ]
     },
@@ -33,69 +46,504 @@
       "tiers": [
         {
           "stacks": 2,
-          "label": "2 層：周天運轉",
-          "description": "東方神力傷害 +18%，環繞轉速 +15%。",
-          "bonuses": { "pantheonDamageBonus": { "eastern": 0.18 }, "orbitSpeedBonus": 0.15 }
+          "label": "2 層：周天導氣",
+          "description": "東方傷 +18%、靈氣吸收速度 +25%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "eastern": 0.18
+            }
+          },
+          "specialEffects": {
+            "easternCoreChargePct": 0.25
+          }
         },
         {
           "stacks": 3,
-          "label": "3 層：萬法歸一",
-          "description": "額外環繞物 +1，範圍擴大 +16%，東方技能等級 +1。",
-          "bonuses": { "extraOrbitCount": 1, "areaPct": 0.16, "easternSkillLevel": 1 }
+          "label": "3 層：五行相濟",
+          "description": "五行相生爆範圍 +24%、法寶數/規模 +20%、東方技能 +1。",
+          "bonuses": {
+            "areaPct": 0.2,
+            "easternSkillLevel": 1
+          },
+          "specialEffects": {
+            "wuxingRadiusBonus": 0.24,
+            "easternOrbitCountBonus": 1
+          }
         }
       ]
     },
-    { "id": "res_greek_olympus", "name": "愛琴星穹共鳴（預留）", "pantheon": "greek", "enabled": false, "color": "#a78bfa", "stackRule": "後續版本開放。", "tiers": [] },
-    { "id": "res_egyptian_duat", "name": "冥河日輪共鳴（預留）", "pantheon": "egyptian", "enabled": false, "color": "#eab308", "stackRule": "後續版本開放。", "tiers": [] },
-    { "id": "res_angelic_choir", "name": "曦光聖詠共鳴（預留）", "pantheon": "angelic", "enabled": false, "color": "#fef08a", "stackRule": "後續版本開放。", "tiers": [] },
-    { "id": "res_japanese_shinto", "name": "百鬼繪卷共鳴（預留）", "pantheon": "japanese", "enabled": false, "color": "#f43f5e", "stackRule": "後續版本開放。", "tiers": [] },
-    { "id": "res_indian_trimurti", "name": "三界輪迴共鳴（預留）", "pantheon": "indian", "enabled": false, "color": "#2dd4bf", "stackRule": "後續版本開放。", "tiers": [] },
-    { "id": "res_goetia_sigils", "name": "星鑰魔陣共鳴（預留）", "pantheon": "goetia", "enabled": false, "color": "#c084fc", "stackRule": "後續版本開放。", "tiers": [] }
+    {
+      "id": "res_greek_olympus",
+      "name": "愛琴星穹共鳴",
+      "pantheon": "greek",
+      "enabled": true,
+      "color": "#a78bfa",
+      "stackRule": "裝備中的希臘技能數 + 已穿戴的希臘暗金神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：星穹命線",
+          "description": "希臘傷 +18%、命運金絲上限 +2。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "greek": 0.18
+            }
+          },
+          "specialEffects": {
+            "tetherMaxBonus": 2
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：不墜桂冠",
+          "description": "桂冠受重擊不掉階（冷卻 8s）、攻速 +18%、希臘技能 +1。",
+          "bonuses": {
+            "attackSpeedPct": 0.18,
+            "greekSkillLevel": 1
+          },
+          "specialEffects": {
+            "laurelDropImmunityCd": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_egyptian_duat",
+      "name": "冥河日輪共鳴",
+      "pantheon": "egyptian",
+      "enabled": true,
+      "color": "#eab308",
+      "stackRule": "裝備中的埃及技能數 + 已穿戴的埃及暗金神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：陵墓軍勢",
+          "description": "埃及傷 +18%、全兵種傷害與生命 +20%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "egyptian": 0.18
+            },
+            "minionDmgPct": 0.2,
+            "minionHpPct": 0.2
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：天平聖裁",
+          "description": "罪業天平真傷 +30%、護盾轉化 +15%、埃及技能 +1。",
+          "bonuses": {
+            "egyptianSkillLevel": 1
+          },
+          "specialEffects": {
+            "scaleTrueDmgBonus": 0.3,
+            "scaleShieldBonus": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_angelic_choir",
+      "name": "曦光聖詠共鳴",
+      "pantheon": "angelic",
+      "enabled": true,
+      "color": "#fef08a",
+      "stackRule": "裝備中的天使技能數 + 已穿戴的天使暗金神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：律法共鳴",
+          "description": "天使傷 +18%、審判槽累積速度 +25%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "angelic": 0.18
+            }
+          },
+          "specialEffects": {
+            "angelicCoreChargePct": 0.25
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：聖詠護衛",
+          "description": "共生光束灼燒與傭兵收益 +30%、護甲 +28、天使技能 +1。",
+          "bonuses": {
+            "armor": 28,
+            "angelicSkillLevel": 1
+          },
+          "specialEffects": {
+            "symbioticDmgBonus": 0.3,
+            "mercAuraShareBonus": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_japanese_shinto",
+      "name": "百鬼繪卷共鳴",
+      "pantheon": "japanese",
+      "enabled": true,
+      "color": "#f43f5e",
+      "stackRule": "裝備中的日本技能數 + 已穿戴的日本暗金神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：靈能墨韻",
+          "description": "日本傷 +18%、百鬼靈能獲取 +25%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "japanese": 0.18
+            }
+          },
+          "specialEffects": {
+            "japaneseCoreChargePct": 0.25
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：荒神顯聖",
+          "description": "荒神合體降靈傷 +30%、爆墨延遲 -30%、日本技能 +1。",
+          "bonuses": {
+            "japaneseSkillLevel": 1
+          },
+          "specialEffects": {
+            "aragamiDmgBonus": 0.3,
+            "inkDelayReduction": 0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_indian_trimurti",
+      "name": "三界輪迴共鳴",
+      "pantheon": "indian",
+      "enabled": true,
+      "color": "#2dd4bf",
+      "stackRule": "裝備中的印度技能數 + 已穿戴的印度暗金神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：脈輪開竅",
+          "description": "印度傷 +18%、脈輪開竅速度 +25%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "indian": 0.18
+            }
+          },
+          "specialEffects": {
+            "indianCoreChargePct": 0.25
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：法相留韻",
+          "description": "切態保留舊態 +25% 屬性、範圍 +18%、印度技能 +1。",
+          "bonuses": {
+            "areaPct": 0.18,
+            "indianSkillLevel": 1
+          },
+          "specialEffects": {
+            "stanceRetainFloor": 0.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "res_goetia_sigils",
+      "name": "星鑰魔陣共鳴",
+      "pantheon": "goetia",
+      "enabled": true,
+      "color": "#c084fc",
+      "stackRule": "裝備中的星鑰技能數 + 已穿戴的星鑰暗金神話裝備數。",
+      "tiers": [
+        {
+          "stacks": 2,
+          "label": "2 層：雙門折躍",
+          "description": "星鑰傷 +18%、雙向星門冷卻 -15%。",
+          "bonuses": {
+            "pantheonDamageBonus": {
+              "goetia": 0.18
+            }
+          },
+          "specialEffects": {
+            "stargateCdReduction": 0.15
+          }
+        },
+        {
+          "stacks": 3,
+          "label": "3 層：三原核爆",
+          "description": "三原質大煉成核爆 +40%、暴傷 +30%、星鑰技能 +1。",
+          "bonuses": {
+            "critDamage": 0.3,
+            "goetiaSkillLevel": 1
+          },
+          "specialEffects": {
+            "alchemyTripleDmgBonus": 0.4
+          }
+        }
+      ]
+    }
   ],
   "equipmentSets": [
     {
       "id": "set_norse_frostguard",
-      "name": "霜狼守衛套裝",
+      "name": "極北霜衛套裝",
       "pantheon": "norse",
+      "tier": "starter",
       "enabled": true,
       "color": "#4ade80",
-      "description": "極北戰士的成套護具，兩件齊備激發狂雷護體。",
+      "description": "北歐初等 2 件套裝，抵禦極北霜寒並加速雷荷凝聚。",
       "pieces": [
         {
           "id": "set_norse_gloves",
-          "name": "霜狼握鐵",
+          "name": "極北霜衛握鐵",
           "baseId": "conduit_gloves",
           "slot": "gloves",
           "minIlvl": 1,
-          "weight": 50,
-          "flavor": "狼皮纏鐵，緊握雷鎚如臂使指。",
+          "weight": 56,
+          "flavor": "寒鐵護掌刻有雷荷導紋，握持神鎚更形穩固。",
           "fixedAffixes": [
-            { "id": "sng_aspd", "name": "狼迅", "stat": "attackSpeedPct", "value": 0.12, "tier": 0 },
-            { "id": "sng_leech", "name": "寒血", "stat": "lifeLeechPct", "value": 0.03, "tier": 0 },
-            { "id": "sng_crit", "name": "銳牙", "stat": "critChance", "value": 0.06, "tier": 0 }
+            {
+              "id": "sng_aspd",
+              "name": "霜迅",
+              "stat": "attackSpeedPct",
+              "value": 0.12,
+              "tier": 0
+            },
+            {
+              "id": "sng_leech",
+              "name": "寒血",
+              "stat": "lifeLeechPct",
+              "value": 0.03,
+              "tier": 0
+            },
+            {
+              "id": "sng_crit",
+              "name": "銳鋒",
+              "stat": "critChance",
+              "value": 0.06,
+              "tier": 0
+            }
           ]
         },
         {
           "id": "set_norse_belt",
-          "name": "霜狼鐵束",
+          "name": "極北霜衛鐵束",
           "baseId": "conduit_belt",
           "slot": "belt",
           "minIlvl": 1,
-          "weight": 50,
-          "flavor": "符刻寒鋼的腰束，令持有者無懼圍攻。",
+          "weight": 56,
+          "flavor": "符刻霜盾的腰束，令凡體在亂戰中穩如礁岩。",
           "fixedAffixes": [
-            { "id": "snb_hp", "name": "霜骨", "stat": "maxHp", "value": 55, "tier": 0 },
-            { "id": "snb_armor", "name": "重皮", "stat": "armor", "value": 16, "tier": 0 },
-            { "id": "snb_regen", "name": "餘生", "stat": "hpRegen", "value": 2.4, "tier": 0 }
+            {
+              "id": "snb_hp",
+              "name": "霜骨",
+              "stat": "maxHp",
+              "value": 55,
+              "tier": 0
+            },
+            {
+              "id": "snb_armor",
+              "name": "重甲",
+              "stat": "armor",
+              "value": 18,
+              "tier": 0
+            },
+            {
+              "id": "snb_regen",
+              "name": "餘溫",
+              "stat": "hpRegen",
+              "value": 2.5,
+              "tier": 0
+            }
           ]
         }
       ],
       "tierBonuses": [
         {
           "pieces": 2,
-          "label": "2 件：霜狼狂嚎",
-          "description": "北歐技能等級 +1，暴擊傷害 +22%，最大生命 +65。",
-          "bonuses": { "norseSkillLevel": 1, "critDamage": 0.22, "maxHp": 65 }
+          "label": "2 件：霜衛蓄電",
+          "description": "北歐 +1、生命 +75、雷荷蓄電 +15%。",
+          "bonuses": {
+            "norseSkillLevel": 1,
+            "maxHp": 75
+          },
+          "specialEffects": {
+            "norseCoreChargePct": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_norse_aesir_ragnarok",
+      "name": "阿薩終戰套裝",
+      "pantheon": "norse",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "北歐高等 4 件套裝，極化雷神附體威力與飛鎚彈跳。",
+      "pieces": [
+        {
+          "id": "set_norse_aesir_helm",
+          "name": "阿薩終戰盔冠",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "翼角鐫刻終戰符文，戴上即聽見遠雷奔騰。",
+          "fixedAffixes": [
+            {
+              "id": "snah_hp",
+              "name": "神體",
+              "stat": "maxHp",
+              "value": 85,
+              "tier": 0
+            },
+            {
+              "id": "snah_arm",
+              "name": "玄鐵",
+              "stat": "armor",
+              "value": 26,
+              "tier": 0
+            },
+            {
+              "id": "snah_crit",
+              "name": "鷹眸",
+              "stat": "critChance",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_norse_aesir_armor",
+          "name": "阿薩終戰戰鎧",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "層疊雷鋼鍛鑄的胸鎧，將雷霆之力導入四肢。",
+          "fixedAffixes": [
+            {
+              "id": "snaa_arm",
+              "name": "壁壘",
+              "stat": "armor",
+              "value": 38,
+              "tier": 0
+            },
+            {
+              "id": "snaa_hp",
+              "name": "厚血",
+              "stat": "maxHp",
+              "value": 115,
+              "tier": 0
+            },
+            {
+              "id": "snaa_dr",
+              "name": "鐵骨",
+              "stat": "damageReductionPct",
+              "value": 0.05,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_norse_aesir_boots",
+          "name": "阿薩終戰雷靴",
+          "baseId": "spirit_greaves",
+          "slot": "boots",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "靴底跳躍著藍白電弧，奔襲如雙羊曳車。",
+          "fixedAffixes": [
+            {
+              "id": "snab_spd",
+              "name": "疾雷",
+              "stat": "moveSpeed",
+              "value": 32,
+              "tier": 0
+            },
+            {
+              "id": "snab_aspd",
+              "name": "奔雷",
+              "stat": "attackSpeedPct",
+              "value": 0.1,
+              "tier": 0
+            },
+            {
+              "id": "snab_mf",
+              "name": "渡鴉",
+              "stat": "magicFind",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_norse_aesir_ring",
+          "name": "阿薩終戰金戒",
+          "baseId": "sacred_signet",
+          "slot": "ring",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "誓約指環呼應諸神號角，強化每次雷鎚反彈。",
+          "fixedAffixes": [
+            {
+              "id": "snar_cd",
+              "name": "迴雷",
+              "stat": "critDamage",
+              "value": 0.24,
+              "tier": 0
+            },
+            {
+              "id": "snar_dmg",
+              "name": "戰威",
+              "stat": "damagePct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "snar_cdr",
+              "name": "號令",
+              "stat": "cooldownReduction",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：阿薩神威",
+          "description": "北歐 +1、生命 +140。",
+          "bonuses": {
+            "norseSkillLevel": 1,
+            "maxHp": 140
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：渡鴉禦甲",
+          "description": "護甲 +45、雙鴉銜寶率 +12%。",
+          "bonuses": {
+            "armor": 45,
+            "magicFind": 0.12
+          },
+          "specialEffects": {
+            "ravenLootBonus": 0.12
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：雷神降世",
+          "description": "北歐 +2、雷神附體常駐額外增傷 +25% 且雷霆飛鎚彈跳 +2。",
+          "bonuses": {
+            "norseSkillLevel": 2
+          },
+          "specialEffects": {
+            "thunderAvatarBonusDmg": 0.25,
+            "hammerExtraBounces": 2
+          }
         }
       ]
     },
@@ -103,9 +551,10 @@
       "id": "set_eastern_cloudwalk",
       "name": "青雲步虛套裝",
       "pantheon": "eastern",
+      "tier": "starter",
       "enabled": true,
       "color": "#4ade80",
-      "description": "玄洲修士御劍踏雲的法飾，兩件合一疾如流光。",
+      "description": "東方初等 2 件套裝，玄洲修士御劍踏雲的法飾。",
       "pieces": [
         {
           "id": "set_eastern_amulet",
@@ -113,12 +562,30 @@
           "baseId": "divine_amulet",
           "slot": "amulet",
           "minIlvl": 1,
-          "weight": 50,
+          "weight": 56,
           "flavor": "溫潤仙玉凝聚雲氣，使神通範圍與施展皆快一線。",
           "fixedAffixes": [
-            { "id": "sea_cdr", "name": "雲息", "stat": "cooldownReduction", "value": 0.08, "tier": 0 },
-            { "id": "sea_area", "name": "散氣", "stat": "areaPct", "value": 0.14, "tier": 0 },
-            { "id": "sea_crit", "name": "清心", "stat": "critChance", "value": 0.05, "tier": 0 }
+            {
+              "id": "sea_cdr",
+              "name": "雲息",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sea_area",
+              "name": "散氣",
+              "stat": "areaPct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "sea_crit",
+              "name": "清心",
+              "stat": "critChance",
+              "value": 0.05,
+              "tier": 0
+            }
           ]
         },
         {
@@ -127,12 +594,30 @@
           "baseId": "stride_greaves",
           "slot": "boots",
           "minIlvl": 1,
-          "weight": 50,
+          "weight": 56,
           "flavor": "履底暗藏遁紋，踏雪無痕且身法飄忽。",
           "fixedAffixes": [
-            { "id": "seb_spd", "name": "御風", "stat": "moveSpeed", "value": 26, "tier": 0 },
-            { "id": "seb_mf", "name": "福緣", "stat": "magicFind", "value": 0.18, "tier": 0 },
-            { "id": "seb_hp", "name": "養脈", "stat": "maxHp", "value": 36, "tier": 0 }
+            {
+              "id": "seb_spd",
+              "name": "御風",
+              "stat": "moveSpeed",
+              "value": 26,
+              "tier": 0
+            },
+            {
+              "id": "seb_mf",
+              "name": "福緣",
+              "stat": "magicFind",
+              "value": 0.18,
+              "tier": 0
+            },
+            {
+              "id": "seb_hp",
+              "name": "養脈",
+              "stat": "maxHp",
+              "value": 38,
+              "tier": 0
+            }
           ]
         }
       ],
@@ -140,8 +625,1746 @@
         {
           "pieces": 2,
           "label": "2 件：踏虛劍行",
-          "description": "東方技能等級 +1，攻速 +14%，移動速度 +22。",
-          "bonuses": { "easternSkillLevel": 1, "attackSpeedPct": 0.14, "moveSpeed": 22 }
+          "description": "東方 +1、攻速 +14%、移速 +22。",
+          "bonuses": {
+            "easternSkillLevel": 1,
+            "attackSpeedPct": 0.14,
+            "moveSpeed": 22
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_eastern_taishang",
+      "name": "太上封神套裝",
+      "pantheon": "eastern",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "東方高等 4 件套裝，強化渡劫升階、五行連鎖與八卦丹爐。",
+      "pieces": [
+        {
+          "id": "set_eastern_taishang_helm",
+          "name": "太上封神道冠",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "紫金道冠束髮，額前銘刻五行相生古篆。",
+          "fixedAffixes": [
+            {
+              "id": "seth_cdr",
+              "name": "玄機",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "seth_hp",
+              "name": "清元",
+              "stat": "maxHp",
+              "value": 78,
+              "tier": 0
+            },
+            {
+              "id": "seth_area",
+              "name": "虛廣",
+              "stat": "areaPct",
+              "value": 0.12,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_eastern_taishang_armor",
+          "name": "太上封神法袍",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "星辰錦緞織就八卦紋，渡劫天雷難以傷其分毫。",
+          "fixedAffixes": [
+            {
+              "id": "seta_arm",
+              "name": "乾坤",
+              "stat": "armor",
+              "value": 34,
+              "tier": 0
+            },
+            {
+              "id": "seta_hp",
+              "name": "真氣",
+              "stat": "maxHp",
+              "value": 110,
+              "tier": 0
+            },
+            {
+              "id": "seta_leech",
+              "name": "採氣",
+              "stat": "lifeLeechPct",
+              "value": 0.03,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_eastern_taishang_offhand",
+          "name": "太上封神符璽",
+          "baseId": "sacred_talisman",
+          "slot": "offhand",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "敕令萬法之印璽，引動八卦丹爐雙丹齊發。",
+          "fixedAffixes": [
+            {
+              "id": "seto_cdr",
+              "name": "連轉",
+              "stat": "cooldownReduction",
+              "value": 0.09,
+              "tier": 0
+            },
+            {
+              "id": "seto_crit",
+              "name": "洞明",
+              "stat": "critChance",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "seto_dmg",
+              "name": "法威",
+              "stat": "damagePct",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_eastern_taishang_belt",
+          "name": "太上封神玉帶",
+          "baseId": "spirit_belt",
+          "slot": "belt",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "五色靈玉嵌於腰間，令靈氣循經絡循環不息。",
+          "fixedAffixes": [
+            {
+              "id": "setb_hp",
+              "name": "固元",
+              "stat": "maxHp",
+              "value": 76,
+              "tier": 0
+            },
+            {
+              "id": "setb_reg",
+              "name": "息養",
+              "stat": "hpRegen",
+              "value": 3.5,
+              "tier": 0
+            },
+            {
+              "id": "setb_arm",
+              "name": "護身",
+              "stat": "armor",
+              "value": 22,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：道韻流轉",
+          "description": "東方 +1、CDR +10%。",
+          "bonuses": {
+            "easternSkillLevel": 1,
+            "cooldownReduction": 0.1
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：長生渡劫",
+          "description": "渡劫升階延長 +3s、暴率 +10%。",
+          "bonuses": {
+            "critChance": 0.1
+          },
+          "specialEffects": {
+            "ascendBonusSec": 3
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：太上丹成",
+          "description": "東方 +2、五行相生額外多傳染 2 敵且八卦丹爐必出雙靈丹。",
+          "bonuses": {
+            "easternSkillLevel": 2
+          },
+          "specialEffects": {
+            "wuxingSpreadExtra": 2,
+            "danluDoubleElixir": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_greek_aegean_hunter",
+      "name": "愛琴獵影套裝",
+      "pantheon": "greek",
+      "tier": "starter",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "希臘初等 2 件套裝，輕捷疾射與靈活走位的愛琴戰具。",
+      "pieces": [
+        {
+          "id": "set_greek_ah_gloves",
+          "name": "愛琴獵影挽手",
+          "baseId": "conduit_gloves",
+          "slot": "gloves",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "緊扣弓弦的青銅護手，箭發如日輪流光。",
+          "fixedAffixes": [
+            {
+              "id": "sgag_aspd",
+              "name": "疾弦",
+              "stat": "attackSpeedPct",
+              "value": 0.11,
+              "tier": 0
+            },
+            {
+              "id": "sgag_crit",
+              "name": "準星",
+              "stat": "critChance",
+              "value": 0.05,
+              "tier": 0
+            },
+            {
+              "id": "sgag_dmg",
+              "name": "烈矢",
+              "stat": "damagePct",
+              "value": 0.07,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_greek_ah_boots",
+          "name": "愛琴獵影飛履",
+          "baseId": "stride_greaves",
+          "slot": "boots",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "嵌有微羽飾扣的皮靴，疾行時不絕桂冠餘熱。",
+          "fixedAffixes": [
+            {
+              "id": "sgab_spd",
+              "name": "輕風",
+              "stat": "moveSpeed",
+              "value": 24,
+              "tier": 0
+            },
+            {
+              "id": "sgab_hp",
+              "name": "健步",
+              "stat": "maxHp",
+              "value": 42,
+              "tier": 0
+            },
+            {
+              "id": "sgab_mf",
+              "name": "星運",
+              "stat": "magicFind",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：獵影疾行",
+          "description": "希臘 +1、攻速 +12%、移速 +18。",
+          "bonuses": {
+            "greekSkillLevel": 1,
+            "attackSpeedPct": 0.12,
+            "moveSpeed": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_greek_olympus_vault",
+      "name": "奧林帕斯天穹套裝",
+      "pantheon": "greek",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "希臘高等 4 件套裝，強化桂冠連擊、弧盾反震與命運金絲斬殺。",
+      "pieces": [
+        {
+          "id": "set_greek_ov_helm",
+          "name": "天穹桂冠鐵盔",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "以星金桂枝環繞的古希臘戰盔。",
+          "fixedAffixes": [
+            {
+              "id": "sgovh_hp",
+              "name": "榮光",
+              "stat": "maxHp",
+              "value": 82,
+              "tier": 0
+            },
+            {
+              "id": "sgovh_cd",
+              "name": "輝耀",
+              "stat": "critDamage",
+              "value": 0.2,
+              "tier": 0
+            },
+            {
+              "id": "sgovh_aspd",
+              "name": "連擊",
+              "stat": "attackSpeedPct",
+              "value": 0.08,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_greek_ov_armor",
+          "name": "天穹青銅神鎧",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "精雕星穹星座的厚重胸甲，將反震雷光推至極限。",
+          "fixedAffixes": [
+            {
+              "id": "sgova_arm",
+              "name": "銅壁",
+              "stat": "armor",
+              "value": 36,
+              "tier": 0
+            },
+            {
+              "id": "sgova_hp",
+              "name": "雄姿",
+              "stat": "maxHp",
+              "value": 112,
+              "tier": 0
+            },
+            {
+              "id": "sgova_dmg",
+              "name": "凱旋",
+              "stat": "damagePct",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_greek_ov_amulet",
+          "name": "天穹命運星墜",
+          "baseId": "sacred_amulet",
+          "slot": "amulet",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "金絲盤繞水晶，令命運共享比例大幅攀升。",
+          "fixedAffixes": [
+            {
+              "id": "sgovm_crit",
+              "name": "宿命",
+              "stat": "critChance",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sgovm_cdr",
+              "name": "紡輪",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sgovm_area",
+              "name": "星輝",
+              "stat": "areaPct",
+              "value": 0.12,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_greek_ov_belt",
+          "name": "天穹日輪腰束",
+          "baseId": "spirit_belt",
+          "slot": "belt",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "束帶扣如日晷，維繫英雄桂冠攻速奔馳。",
+          "fixedAffixes": [
+            {
+              "id": "sgovb_hp",
+              "name": "堅韌",
+              "stat": "maxHp",
+              "value": 78,
+              "tier": 0
+            },
+            {
+              "id": "sgovb_arm",
+              "name": "護腰",
+              "stat": "armor",
+              "value": 22,
+              "tier": 0
+            },
+            {
+              "id": "sgovb_spd",
+              "name": "長跑",
+              "stat": "moveSpeed",
+              "value": 18,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：桂冠加速",
+          "description": "希臘 +1、桂冠攻速加成放大 50%。",
+          "bonuses": {
+            "greekSkillLevel": 1
+          },
+          "specialEffects": {
+            "laurelAspdScale": 0.5
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：弧盾反震",
+          "description": "青銅弧盾吞彈反震傷 +40%、暴傷 +35%。",
+          "bonuses": {
+            "critDamage": 0.35
+          },
+          "specialEffects": {
+            "shieldReflectBonus": 0.4
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：斷命神裁",
+          "description": "希臘 +2、命運金絲共享比例提升至 80% 且斷命金剪斬殺線 +8%。",
+          "bonuses": {
+            "greekSkillLevel": 2
+          },
+          "specialEffects": {
+            "tetherShareFloor": 0.8,
+            "executeLineBonus": 0.08
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_egyptian_tomb_warden",
+      "name": "冥砂守陵套裝",
+      "pantheon": "egyptian",
+      "tier": "starter",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "埃及初等 2 件套裝，強化陵墓軍勢生存與導神者護甲。",
+      "pieces": [
+        {
+          "id": "set_egyptian_tw_offhand",
+          "name": "冥砂守陵印牌",
+          "baseId": "aegis_talisman",
+          "slot": "offhand",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "刻繪黃金沙漏的護印，喚起沙海靈兵堅守陣線。",
+          "fixedAffixes": [
+            {
+              "id": "setwo_mhp",
+              "name": "陵衛",
+              "stat": "minionHpPct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "setwo_cdr",
+              "name": "沙漏",
+              "stat": "cooldownReduction",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "setwo_hp",
+              "name": "沙骨",
+              "stat": "maxHp",
+              "value": 44,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_egyptian_tw_belt",
+          "name": "冥砂守陵束帶",
+          "baseId": "conduit_belt",
+          "slot": "belt",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "織入金箔麻帶的腰束，令兵將無懼毒砂侵蝕。",
+          "fixedAffixes": [
+            {
+              "id": "setwb_arm",
+              "name": "石盾",
+              "stat": "armor",
+              "value": 16,
+              "tier": 0
+            },
+            {
+              "id": "setwb_hp",
+              "name": "永生",
+              "stat": "maxHp",
+              "value": 52,
+              "tier": 0
+            },
+            {
+              "id": "setwb_mdmg",
+              "name": "砂鋒",
+              "stat": "minionDmgPct",
+              "value": 0.1,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：陵軍固守",
+          "description": "埃及 +1、全軍生命 +20%、護甲 +18。",
+          "bonuses": {
+            "egyptianSkillLevel": 1,
+            "minionHpPct": 0.2,
+            "armor": 18
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_egyptian_pharaoh_eternal",
+      "name": "法老永生套裝",
+      "pantheon": "egyptian",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "埃及高等 4 件套裝，擴編全軍上限並使天平清算雙倍回盾。",
+      "pieces": [
+        {
+          "id": "set_egyptian_pe_helm",
+          "name": "法老永生金冕",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "雙蛇俯首的黃金法老冕，統率陵墓大軍威震八方。",
+          "fixedAffixes": [
+            {
+              "id": "sepeh_hp",
+              "name": "王血",
+              "stat": "maxHp",
+              "value": 88,
+              "tier": 0
+            },
+            {
+              "id": "sepeh_mdmg",
+              "name": "統御",
+              "stat": "minionDmgPct",
+              "value": 0.16,
+              "tier": 0
+            },
+            {
+              "id": "sepeh_cdr",
+              "name": "律令",
+              "stat": "cooldownReduction",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_egyptian_pe_armor",
+          "name": "法老永生金甲",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "聖甲蟲羽翼鑲嵌的黃金重甲，守護不滅肉身。",
+          "fixedAffixes": [
+            {
+              "id": "sepea_arm",
+              "name": "金壁",
+              "stat": "armor",
+              "value": 38,
+              "tier": 0
+            },
+            {
+              "id": "sepea_hp",
+              "name": "生機",
+              "stat": "maxHp",
+              "value": 120,
+              "tier": 0
+            },
+            {
+              "id": "sepea_mhp",
+              "name": "不朽",
+              "stat": "minionHpPct",
+              "value": 0.18,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_egyptian_pe_gloves",
+          "name": "法老永生權手",
+          "baseId": "spirit_gloves",
+          "slot": "gloves",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "揮動權杖召喚方尖碑與滾日巨球。",
+          "fixedAffixes": [
+            {
+              "id": "sepeg_aspd",
+              "name": "號令",
+              "stat": "attackSpeedPct",
+              "value": 0.12,
+              "tier": 0
+            },
+            {
+              "id": "sepeg_mdmg",
+              "name": "軍鋒",
+              "stat": "minionDmgPct",
+              "value": 0.15,
+              "tier": 0
+            },
+            {
+              "id": "sepeg_crit",
+              "name": "審判",
+              "stat": "critChance",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_egyptian_pe_boots",
+          "name": "法老永生沙靴",
+          "baseId": "sacred_greaves",
+          "slot": "boots",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "踏過冥河金砂不染塵埃。",
+          "fixedAffixes": [
+            {
+              "id": "sepeb_spd",
+              "name": "沙影",
+              "stat": "moveSpeed",
+              "value": 30,
+              "tier": 0
+            },
+            {
+              "id": "sepeb_mhp",
+              "name": "軍魂",
+              "stat": "minionHpPct",
+              "value": 0.18,
+              "tier": 0
+            },
+            {
+              "id": "sepeb_reg",
+              "name": "生命",
+              "stat": "hpRegen",
+              "value": 3.5,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：永生眷顧",
+          "description": "埃及 +1、生命 +120。",
+          "bonuses": {
+            "egyptianSkillLevel": 1,
+            "maxHp": 120
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：陵墓軍團",
+          "description": "埃及全軍傷／血量 +35%。",
+          "bonuses": {
+            "minionDmgPct": 0.35,
+            "minionHpPct": 0.35
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：雙倍清算",
+          "description": "埃及 +2、全軍兵種上限各 +1 且天平清算時雙倍回盾。",
+          "bonuses": {
+            "egyptianSkillLevel": 2
+          },
+          "specialEffects": {
+            "egyptianMinionCapBonus": 1,
+            "scaleShieldMult": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_angelic_dawn_novice",
+      "name": "曦光見習套裝",
+      "pantheon": "angelic",
+      "tier": "starter",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "天使初等 2 件套裝，賦予堅實護甲與穩定聖光回血。",
+      "pieces": [
+        {
+          "id": "set_angelic_dn_offhand",
+          "name": "曦光見習聖典",
+          "baseId": "aegis_talisman",
+          "slot": "offhand",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "裝幀素淨的白金經卷，記載初階天界戒律。",
+          "fixedAffixes": [
+            {
+              "id": "sadno_arm",
+              "name": "戒護",
+              "stat": "armor",
+              "value": 16,
+              "tier": 0
+            },
+            {
+              "id": "sadno_cdr",
+              "name": "祈頌",
+              "stat": "cooldownReduction",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "sadno_reg",
+              "name": "晨露",
+              "stat": "hpRegen",
+              "value": 2.2,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_angelic_dn_gloves",
+          "name": "曦光見習手甲",
+          "baseId": "conduit_gloves",
+          "slot": "gloves",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "鍍有微光的細鏈護手，庇護凡人施展律法。",
+          "fixedAffixes": [
+            {
+              "id": "sadng_hp",
+              "name": "聖佑",
+              "stat": "maxHp",
+              "value": 48,
+              "tier": 0
+            },
+            {
+              "id": "sadng_aspd",
+              "name": "聖速",
+              "stat": "attackSpeedPct",
+              "value": 0.1,
+              "tier": 0
+            },
+            {
+              "id": "sadng_arm",
+              "name": "守心",
+              "stat": "armor",
+              "value": 14,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：曦光庇護",
+          "description": "天使 +1、護甲 +22、回血 +3.0/s。",
+          "bonuses": {
+            "angelicSkillLevel": 1,
+            "armor": 22,
+            "hpRegen": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_angelic_seraph_verdict",
+      "name": "六翼裁決套裝",
+      "pantheon": "angelic",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "天使高等 4 件套裝，大幅強化共生光束、律法數量與傭兵減傷。",
+      "pieces": [
+        {
+          "id": "set_angelic_sv_helm",
+          "name": "六翼裁決聖冕",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "三對白金羽翼環抱額前，令律法威嚴覆蓋全場。",
+          "fixedAffixes": [
+            {
+              "id": "sasvh_arm",
+              "name": "聖甲",
+              "stat": "armor",
+              "value": 30,
+              "tier": 0
+            },
+            {
+              "id": "sasvh_hp",
+              "name": "潔體",
+              "stat": "maxHp",
+              "value": 86,
+              "tier": 0
+            },
+            {
+              "id": "sasvh_cdr",
+              "name": "律令",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_angelic_sv_armor",
+          "name": "六翼裁決輝鎧",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "潔白無瑕的幾何胸鎧，與共生夥伴同擔重創。",
+          "fixedAffixes": [
+            {
+              "id": "sasva_arm",
+              "name": "天壁",
+              "stat": "armor",
+              "value": 44,
+              "tier": 0
+            },
+            {
+              "id": "sasva_hp",
+              "name": "聖命",
+              "stat": "maxHp",
+              "value": 120,
+              "tier": 0
+            },
+            {
+              "id": "sasva_dr",
+              "name": "聖庇",
+              "stat": "damageReductionPct",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_angelic_sv_belt",
+          "name": "六翼裁決金束",
+          "baseId": "spirit_belt",
+          "slot": "belt",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "銘刻裁定銘文的寬幅腰甲，安定陣腳。",
+          "fixedAffixes": [
+            {
+              "id": "sasvb_hp",
+              "name": "堅定",
+              "stat": "maxHp",
+              "value": 82,
+              "tier": 0
+            },
+            {
+              "id": "sasvb_reg",
+              "name": "聖泉",
+              "stat": "hpRegen",
+              "value": 4,
+              "tier": 0
+            },
+            {
+              "id": "sasvb_arm",
+              "name": "金環",
+              "stat": "armor",
+              "value": 24,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_angelic_sv_amulet",
+          "name": "六翼裁決星徽",
+          "baseId": "sacred_amulet",
+          "slot": "amulet",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "懸於胸前的六角聖徽，同時維持多重天界敕令。",
+          "fixedAffixes": [
+            {
+              "id": "sasvm_cdr",
+              "name": "聖律",
+              "stat": "cooldownReduction",
+              "value": 0.09,
+              "tier": 0
+            },
+            {
+              "id": "sasvm_aspd",
+              "name": "詠唱",
+              "stat": "attackSpeedPct",
+              "value": 0.12,
+              "tier": 0
+            },
+            {
+              "id": "sasvm_dmg",
+              "name": "光輝",
+              "stat": "damagePct",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：聖甲護體",
+          "description": "天使 +1、護甲 +48。",
+          "bonuses": {
+            "angelicSkillLevel": 1,
+            "armor": 48
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：熾羽共生",
+          "description": "共生光束寬度與傷害 +35%、攻速 +16%。",
+          "bonuses": {
+            "attackSpeedPct": 0.16
+          },
+          "specialEffects": {
+            "symbioticWidthPct": 0.35,
+            "symbioticDmgBonus": 0.35
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：三重法典",
+          "description": "天使 +2、允許額外同時掛滿 3 條律法敕令且傭兵獲 40% 減傷。",
+          "bonuses": {
+            "angelicSkillLevel": 2,
+            "mercDamageReductionPct": 0.4
+          },
+          "specialEffects": {
+            "extraEdictSlots": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_japanese_ink_talisman",
+      "name": "葦原墨符套裝",
+      "pantheon": "japanese",
+      "tier": "starter",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "日本初等 2 件套裝，墨符靈能蓄勢與輕巧踏浪身法。",
+      "pieces": [
+        {
+          "id": "set_japanese_it_offhand",
+          "name": "葦原墨符紙匣",
+          "baseId": "aegis_talisman",
+          "slot": "offhand",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "封存朱砂墨符的漆盒，隨念飛出驅策式神。",
+          "fixedAffixes": [
+            {
+              "id": "sjito_cdr",
+              "name": "速符",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sjito_crit",
+              "name": "銳目",
+              "stat": "critChance",
+              "value": 0.06,
+              "tier": 0
+            },
+            {
+              "id": "sjito_dmg",
+              "name": "墨意",
+              "stat": "damagePct",
+              "value": 0.07,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_japanese_it_boots",
+          "name": "葦原墨符木屐",
+          "baseId": "stride_greaves",
+          "slot": "boots",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "刻有鳥居紋路的輕木屐，踏地留墨如居合。",
+          "fixedAffixes": [
+            {
+              "id": "sjitb_spd",
+              "name": "疾影",
+              "stat": "moveSpeed",
+              "value": 24,
+              "tier": 0
+            },
+            {
+              "id": "sjitb_aspd",
+              "name": "瞬拔",
+              "stat": "attackSpeedPct",
+              "value": 0.1,
+              "tier": 0
+            },
+            {
+              "id": "sjitb_hp",
+              "name": "靈脈",
+              "stat": "maxHp",
+              "value": 38,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：墨韻聚靈",
+          "description": "日本 +1、百鬼靈能 +20%、移速 +16。",
+          "bonuses": {
+            "japaneseSkillLevel": 1,
+            "moveSpeed": 16
+          },
+          "specialEffects": {
+            "japaneseCoreChargePct": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_japanese_kami_hyakki",
+      "name": "神代百鬼套裝",
+      "pantheon": "japanese",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "日本高等 4 件套裝，極化式神軍勢、荒神合體與草人真傷。",
+      "pieces": [
+        {
+          "id": "set_japanese_kh_helm",
+          "name": "神代百鬼冠面",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "半面朱漆狐紋冠面，令百鬼聞令俯首。",
+          "fixedAffixes": [
+            {
+              "id": "sjkhh_crit",
+              "name": "妖眸",
+              "stat": "critChance",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "sjkhh_hp",
+              "name": "陰陽",
+              "stat": "maxHp",
+              "value": 80,
+              "tier": 0
+            },
+            {
+              "id": "sjkhh_cdr",
+              "name": "降靈",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_japanese_kh_armor",
+          "name": "神代百鬼狩衣",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "墨繪百鬼夜行的緋紅狩衣，蘊含澎湃荒神威壓。",
+          "fixedAffixes": [
+            {
+              "id": "sjkha_arm",
+              "name": "結界",
+              "stat": "armor",
+              "value": 34,
+              "tier": 0
+            },
+            {
+              "id": "sjkha_hp",
+              "name": "靈體",
+              "stat": "maxHp",
+              "value": 110,
+              "tier": 0
+            },
+            {
+              "id": "sjkha_mdmg",
+              "name": "百鬼",
+              "stat": "minionDmgPct",
+              "value": 0.18,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_japanese_kh_gloves",
+          "name": "神代百鬼籠手",
+          "baseId": "spirit_gloves",
+          "slot": "gloves",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "墨線纏繞護臂，拔刀斬擊無影無形。",
+          "fixedAffixes": [
+            {
+              "id": "sjkhg_aspd",
+              "name": "居合",
+              "stat": "attackSpeedPct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "sjkhg_cd",
+              "name": "爆墨",
+              "stat": "critDamage",
+              "value": 0.22,
+              "tier": 0
+            },
+            {
+              "id": "sjkhg_dmg",
+              "name": "斬念",
+              "stat": "damagePct",
+              "value": 0.1,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_japanese_kh_ring",
+          "name": "神代百鬼勾戒",
+          "baseId": "sacred_signet",
+          "slot": "ring",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "勾玉嵌環，延長荒神降靈並放大丑時草人咒殺。",
+          "fixedAffixes": [
+            {
+              "id": "sjkhr_crit",
+              "name": "彼岸",
+              "stat": "critChance",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sjkhr_cd",
+              "name": "鬼泣",
+              "stat": "critDamage",
+              "value": 0.26,
+              "tier": 0
+            },
+            {
+              "id": "sjkhr_cdr",
+              "name": "咒返",
+              "stat": "cooldownReduction",
+              "value": 0.07,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：百鬼速詠",
+          "description": "日本 +1、CDR +10%。",
+          "bonuses": {
+            "japaneseSkillLevel": 1,
+            "cooldownReduction": 0.1
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：式神狂舞",
+          "description": "精銳式神全傷 +35%、暴率 +8%。",
+          "bonuses": {
+            "minionDmgPct": 0.35,
+            "critChance": 0.08
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：荒神咒殺",
+          "description": "日本 +2、荒神合體降靈延長 +4s 且丑時草人轉導真實傷害再 +35%。",
+          "bonuses": {
+            "japaneseSkillLevel": 2
+          },
+          "specialEffects": {
+            "aragamiBonusSec": 4,
+            "voodooTrueDmgBonus": 0.35
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_indian_forest_pilgrim",
+      "name": "梵林行腳套裝",
+      "pantheon": "indian",
+      "tier": "starter",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "印度初等 2 件套裝，擴張脈輪範圍並加速七脈輪開竅。",
+      "pieces": [
+        {
+          "id": "set_indian_fp_belt",
+          "name": "梵林行腳禪帶",
+          "baseId": "conduit_belt",
+          "slot": "belt",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "素麻與銅環編織的禪帶，鎖住下丹田氣息。",
+          "fixedAffixes": [
+            {
+              "id": "sifpb_area",
+              "name": "禪境",
+              "stat": "areaPct",
+              "value": 0.12,
+              "tier": 0
+            },
+            {
+              "id": "sifpb_hp",
+              "name": "靜體",
+              "stat": "maxHp",
+              "value": 48,
+              "tier": 0
+            },
+            {
+              "id": "sifpb_res",
+              "name": "定心",
+              "stat": "statusResist",
+              "value": 0.1,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_indian_fp_boots",
+          "name": "梵林行腳草履",
+          "baseId": "stride_greaves",
+          "slot": "boots",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "行遍恆河梵林的輕履，每步皆與天地輪脈共振。",
+          "fixedAffixes": [
+            {
+              "id": "sifpb2_spd",
+              "name": "行雲",
+              "stat": "moveSpeed",
+              "value": 22,
+              "tier": 0
+            },
+            {
+              "id": "sifpb2_reg",
+              "name": "苦修",
+              "stat": "hpRegen",
+              "value": 2.2,
+              "tier": 0
+            },
+            {
+              "id": "sifpb2_leech",
+              "name": "攝氣",
+              "stat": "lifeLeechPct",
+              "value": 0.025,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：輪脈初開",
+          "description": "印度 +1、範圍 +14%、脈輪開竅速度 +15%。",
+          "bonuses": {
+            "indianSkillLevel": 1,
+            "areaPct": 0.14
+          },
+          "specialEffects": {
+            "indianCoreChargePct": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_indian_sumeru_samadhi",
+      "name": "須彌三摩地套裝",
+      "pantheon": "indian",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "印度高等 4 件套裝，鎖定七脈輪保底並使切態引動千手四兵。",
+      "pieces": [
+        {
+          "id": "set_indian_ss_helm",
+          "name": "須彌三摩地蓮冠",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "千瓣青玉蓮冠，令心識常駐清淨三摩地。",
+          "fixedAffixes": [
+            {
+              "id": "sissh_area",
+              "name": "萬象",
+              "stat": "areaPct",
+              "value": 0.16,
+              "tier": 0
+            },
+            {
+              "id": "sissh_hp",
+              "name": "法身",
+              "stat": "maxHp",
+              "value": 84,
+              "tier": 0
+            },
+            {
+              "id": "sissh_res",
+              "name": "無垢",
+              "stat": "statusResist",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_indian_ss_armor",
+          "name": "須彌三摩地袈裟",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "織滿曼荼羅彩紋的金邊袈裟，兼具柔軟與金剛護力。",
+          "fixedAffixes": [
+            {
+              "id": "sissa_arm",
+              "name": "金剛",
+              "stat": "armor",
+              "value": 36,
+              "tier": 0
+            },
+            {
+              "id": "sissa_hp",
+              "name": "蓮體",
+              "stat": "maxHp",
+              "value": 114,
+              "tier": 0
+            },
+            {
+              "id": "sissa_dr",
+              "name": "不動",
+              "stat": "damageReductionPct",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_indian_ss_amulet",
+          "name": "須彌三摩地寶珠",
+          "baseId": "sacred_amulet",
+          "slot": "amulet",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "三界輪轉的翡翠寶珠，切態時瞬發四臂神兵。",
+          "fixedAffixes": [
+            {
+              "id": "sissm_leech",
+              "name": "業吸",
+              "stat": "lifeLeechPct",
+              "value": 0.04,
+              "tier": 0
+            },
+            {
+              "id": "sissm_cd",
+              "name": "威光",
+              "stat": "critDamage",
+              "value": 0.28,
+              "tier": 0
+            },
+            {
+              "id": "sissm_cdr",
+              "name": "寂滅",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_indian_ss_gloves",
+          "name": "須彌三摩地印手",
+          "baseId": "spirit_gloves",
+          "slot": "gloves",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "結印如電，揮舞曼荼羅神兵橫掃群魔。",
+          "fixedAffixes": [
+            {
+              "id": "sissg_aspd",
+              "name": "千手",
+              "stat": "attackSpeedPct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "sissg_crit",
+              "name": "慧眼",
+              "stat": "critChance",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "sissg_area",
+              "name": "壇城",
+              "stat": "areaPct",
+              "value": 0.1,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：壇城廣闊",
+          "description": "印度 +1、範圍 +20%。",
+          "bonuses": {
+            "indianSkillLevel": 1,
+            "areaPct": 0.2
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：業火汲取",
+          "description": "汲血 +4%、暴傷 +32%。",
+          "bonuses": {
+            "lifeLeechPct": 0.04,
+            "critDamage": 0.32
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：三脈不墜",
+          "description": "印度 +2、七脈輪保底鎖定第 3 輪不墜且切態同時引發千手四兵。",
+          "bonuses": {
+            "indianSkillLevel": 2
+          },
+          "specialEffects": {
+            "chakraMinFloor": 3,
+            "stanceTriggerFourArms": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_goetia_astrolabe_apprentice",
+      "name": "星盤學徒套裝",
+      "pantheon": "goetia",
+      "tier": "starter",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "星鑰初等 2 件套裝，入門星門術士的精密黃銅器物。",
+      "pieces": [
+        {
+          "id": "set_goetia_aa_offhand",
+          "name": "星盤學徒儀盤",
+          "baseId": "aegis_talisman",
+          "slot": "offhand",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "刻滿黃道十二宮刻度的袖珍星盤。",
+          "fixedAffixes": [
+            {
+              "id": "sgaao_cdr",
+              "name": "星算",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sgaao_cd",
+              "name": "魔爆",
+              "stat": "critDamage",
+              "value": 0.18,
+              "tier": 0
+            },
+            {
+              "id": "sgaao_area",
+              "name": "擴徑",
+              "stat": "areaPct",
+              "value": 0.09,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_goetia_aa_ring",
+          "name": "星盤學徒銅戒",
+          "baseId": "conduit_signet",
+          "slot": "ring",
+          "minIlvl": 1,
+          "weight": 56,
+          "flavor": "嵌著微型紫晶的煉金銅戒。",
+          "fixedAffixes": [
+            {
+              "id": "sgaar_crit",
+              "name": "合相",
+              "stat": "critChance",
+              "value": 0.06,
+              "tier": 0
+            },
+            {
+              "id": "sgaar_dmg",
+              "name": "原質",
+              "stat": "damagePct",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sgaar_gold",
+              "name": "點金",
+              "stat": "goldGainPct",
+              "value": 0.16,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：星盤演算",
+          "description": "星鑰 +1、CDR +8%、暴傷 +20%。",
+          "bonuses": {
+            "goetiaSkillLevel": 1,
+            "cooldownReduction": 0.08,
+            "critDamage": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_goetia_solomon_keys",
+      "name": "所羅門星鑰套裝",
+      "pantheon": "goetia",
+      "tier": "endgame",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "星鑰高等 4 件套裝，強化沙漏時停、三原核爆與穿門液彈分裂。",
+      "pieces": [
+        {
+          "id": "set_goetia_sk_helm",
+          "name": "所羅門星鑰金冠",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "鑲嵌七枚行星寶石的密儀星冠。",
+          "fixedAffixes": [
+            {
+              "id": "sgskh_cdr",
+              "name": "星軌",
+              "stat": "cooldownReduction",
+              "value": 0.09,
+              "tier": 0
+            },
+            {
+              "id": "sgskh_hp",
+              "name": "秘護",
+              "stat": "maxHp",
+              "value": 82,
+              "tier": 0
+            },
+            {
+              "id": "sgskh_area",
+              "name": "渦流",
+              "stat": "areaPct",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_goetia_sk_armor",
+          "name": "所羅門星鑰法衣",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "深紫織錦繡滿幾何魔陣，將時空裂隙收束於胸前。",
+          "fixedAffixes": [
+            {
+              "id": "sgska_arm",
+              "name": "結盾",
+              "stat": "armor",
+              "value": 34,
+              "tier": 0
+            },
+            {
+              "id": "sgska_hp",
+              "name": "煉體",
+              "stat": "maxHp",
+              "value": 112,
+              "tier": 0
+            },
+            {
+              "id": "sgska_cdr",
+              "name": "回溯",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_goetia_sk_amulet",
+          "name": "所羅門星鑰魔墜",
+          "baseId": "sacred_amulet",
+          "slot": "amulet",
+          "minIlvl": 9,
+          "weight": 34,
+          "flavor": "封存三原質真火的六芒墜飾。",
+          "fixedAffixes": [
+            {
+              "id": "sgskm_cd",
+              "name": "核爆",
+              "stat": "critDamage",
+              "value": 0.3,
+              "tier": 0
+            },
+            {
+              "id": "sgskm_crit",
+              "name": "焦點",
+              "stat": "critChance",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sgskm_dmg",
+              "name": "真火",
+              "stat": "damagePct",
+              "value": 0.14,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_goetia_sk_belt",
+          "name": "所羅門星鑰銅束",
+          "baseId": "spirit_belt",
+          "slot": "belt",
+          "minIlvl": 5,
+          "weight": 42,
+          "flavor": "懸掛微縮黃銅沙漏的秘法腰束。",
+          "fixedAffixes": [
+            {
+              "id": "sgskb_hp",
+              "name": "守恒",
+              "stat": "maxHp",
+              "value": 80,
+              "tier": 0
+            },
+            {
+              "id": "sgskb_arm",
+              "name": "銅紋",
+              "stat": "armor",
+              "value": 24,
+              "tier": 0
+            },
+            {
+              "id": "sgskb_mf",
+              "name": "秘藏",
+              "stat": "magicFind",
+              "value": 0.16,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：星鑰迴轉",
+          "description": "星鑰 +1、CDR +12%。",
+          "bonuses": {
+            "goetiaSkillLevel": 1,
+            "cooldownReduction": 0.12
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：時停星界",
+          "description": "沙漏時停冷卻 -20%、範圍 +22%。",
+          "bonuses": {
+            "areaPct": 0.22
+          },
+          "specialEffects": {
+            "hourglassCdReduction": 0.2
+          }
+        },
+        {
+          "pieces": 4,
+          "label": "4 件：三原大成",
+          "description": "星鑰 +2、三原煉成核爆傷 +65% 且穿門液彈必定額外分裂 1 次。",
+          "bonuses": {
+            "goetiaSkillLevel": 2
+          },
+          "specialEffects": {
+            "alchemyTripleDmgBonus": 0.65,
+            "stargateExtraSplit": 1
+          }
         }
       ]
     },
@@ -149,9 +2372,10 @@
       "id": "set_traveler_conduit",
       "name": "行者導體套裝",
       "pantheon": null,
+      "tier": "generic",
       "enabled": true,
       "color": "#4ade80",
-      "description": "跨神系通用的尋寶套裝，適合所有血脈開荒刷裝。",
+      "description": "跨神系通用 2 件開荒尋寶套裝，適合所有血脈刷裝。",
       "pieces": [
         {
           "id": "set_traveler_ring",
@@ -162,9 +2386,27 @@
           "weight": 60,
           "flavor": "環內刻滿古星軌，總能指引藏寶處。",
           "fixedAffixes": [
-            { "id": "str_mf", "name": "尋蹤", "stat": "magicFind", "value": 0.22, "tier": 0 },
-            { "id": "str_gold", "name": "聚金", "stat": "goldGainPct", "value": 0.2, "tier": 0 },
-            { "id": "str_dmg", "name": "旅刃", "stat": "damagePct", "value": 0.08, "tier": 0 }
+            {
+              "id": "str_mf",
+              "name": "尋蹤",
+              "stat": "magicFind",
+              "value": 0.22,
+              "tier": 0
+            },
+            {
+              "id": "str_gold",
+              "name": "聚金",
+              "stat": "goldGainPct",
+              "value": 0.2,
+              "tier": 0
+            },
+            {
+              "id": "str_dmg",
+              "name": "旅刃",
+              "stat": "damagePct",
+              "value": 0.08,
+              "tier": 0
+            }
           ]
         },
         {
@@ -173,12 +2415,30 @@
           "baseId": "crown_circlet",
           "slot": "helm",
           "minIlvl": 1,
-          "weight": 55,
+          "weight": 56,
           "flavor": "歷經八界風霜的寬簷冕冠。",
           "fixedAffixes": [
-            { "id": "sth_mf", "name": "星運", "stat": "magicFind", "value": 0.26, "tier": 0 },
-            { "id": "sth_hp", "name": "安旅", "stat": "maxHp", "value": 45, "tier": 0 },
-            { "id": "sth_cdr", "name": "從容", "stat": "cooldownReduction", "value": 0.06, "tier": 0 }
+            {
+              "id": "sth_mf",
+              "name": "星運",
+              "stat": "magicFind",
+              "value": 0.26,
+              "tier": 0
+            },
+            {
+              "id": "sth_hp",
+              "name": "安旅",
+              "stat": "maxHp",
+              "value": 45,
+              "tier": 0
+            },
+            {
+              "id": "sth_cdr",
+              "name": "從容",
+              "stat": "cooldownReduction",
+              "value": 0.06,
+              "tier": 0
+            }
           ]
         }
       ],
@@ -186,8 +2446,394 @@
         {
           "pieces": 2,
           "label": "2 件：諸界行商",
-          "description": "尋寶率 (MF) +28%，金幣獲得 +25%。",
-          "bonuses": { "magicFind": 0.28, "goldGainPct": 0.25 }
+          "description": "MF +28%、金幣獲得 +25%。",
+          "bonuses": {
+            "magicFind": 0.28,
+            "goldGainPct": 0.25
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_stariron_bastion",
+      "name": "星鐵堅壁套裝",
+      "pantheon": null,
+      "tier": "generic",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "跨神系通用 3 件高難抗壓套裝，抵消蝕月／神譴護甲壓制。",
+      "pieces": [
+        {
+          "id": "set_stariron_helm",
+          "name": "星鐵堅壁盔",
+          "baseId": "spirit_circlet",
+          "slot": "helm",
+          "minIlvl": 5,
+          "weight": 44,
+          "flavor": "隕鐵鍛打的厚重戰盔，穩固神識與防線。",
+          "fixedAffixes": [
+            {
+              "id": "ssbh_arm",
+              "name": "重鐵",
+              "stat": "armor",
+              "value": 28,
+              "tier": 0
+            },
+            {
+              "id": "ssbh_hp",
+              "name": "雄體",
+              "stat": "maxHp",
+              "value": 86,
+              "tier": 0
+            },
+            {
+              "id": "ssbh_res",
+              "name": "抗蝕",
+              "stat": "statusResist",
+              "value": 0.1,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_stariron_armor",
+          "name": "星鐵堅壁鎧",
+          "baseId": "sacred_vestment",
+          "slot": "armor",
+          "minIlvl": 8,
+          "weight": 38,
+          "flavor": "厚逾半寸的星隕護甲，硬抗高難壓制而不潰。",
+          "fixedAffixes": [
+            {
+              "id": "ssba_arm",
+              "name": "堅壁",
+              "stat": "armor",
+              "value": 46,
+              "tier": 0
+            },
+            {
+              "id": "ssba_hp",
+              "name": "生生",
+              "stat": "maxHp",
+              "value": 120,
+              "tier": 0
+            },
+            {
+              "id": "ssba_dr",
+              "name": "鐵壁",
+              "stat": "damageReductionPct",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_stariron_belt",
+          "name": "星鐵堅壁帶",
+          "baseId": "spirit_belt",
+          "slot": "belt",
+          "minIlvl": 5,
+          "weight": 44,
+          "flavor": "鎖扣由冷鍛星鋼製成，回氣穩健。",
+          "fixedAffixes": [
+            {
+              "id": "ssbb_hp",
+              "name": "磐石",
+              "stat": "maxHp",
+              "value": 84,
+              "tier": 0
+            },
+            {
+              "id": "ssbb_reg",
+              "name": "生息",
+              "stat": "hpRegen",
+              "value": 4.5,
+              "tier": 0
+            },
+            {
+              "id": "ssbb_arm",
+              "name": "鐵箍",
+              "stat": "armor",
+              "value": 22,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：星鋼護體",
+          "description": "護甲 +45、生命 +110。",
+          "bonuses": {
+            "armor": 45,
+            "maxHp": 110
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：破壓堅壁",
+          "description": "抵消 +10% 蝕月／神譴護甲壓制、回血 +6/s。",
+          "bonuses": {
+            "armorPenaltyResist": 0.1,
+            "hpRegen": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_arcane_circulation",
+      "name": "秘法流轉套裝",
+      "pantheon": null,
+      "tier": "generic",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "跨神系通用 3 件百搭施法套裝，兼顧冷卻、攻速與全技能等級。",
+      "pieces": [
+        {
+          "id": "set_arcane_amulet",
+          "name": "秘法流轉墜",
+          "baseId": "spirit_amulet",
+          "slot": "amulet",
+          "minIlvl": 5,
+          "weight": 44,
+          "flavor": "雙環交旋的秘銀護符，導引八系魔流順暢運轉。",
+          "fixedAffixes": [
+            {
+              "id": "sacm_cdr",
+              "name": "流轉",
+              "stat": "cooldownReduction",
+              "value": 0.08,
+              "tier": 0
+            },
+            {
+              "id": "sacm_area",
+              "name": "廣域",
+              "stat": "areaPct",
+              "value": 0.12,
+              "tier": 0
+            },
+            {
+              "id": "sacm_crit",
+              "name": "靈視",
+              "stat": "critChance",
+              "value": 0.06,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_arcane_ring",
+          "name": "秘法流轉戒",
+          "baseId": "spirit_signet",
+          "slot": "ring",
+          "minIlvl": 5,
+          "weight": 44,
+          "flavor": "不息旋轉的奧術微環，穩固施法節奏。",
+          "fixedAffixes": [
+            {
+              "id": "sacr_cdr",
+              "name": "迅念",
+              "stat": "cooldownReduction",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "sacr_aspd",
+              "name": "急詠",
+              "stat": "attackSpeedPct",
+              "value": 0.1,
+              "tier": 0
+            },
+            {
+              "id": "sacr_dmg",
+              "name": "秘能",
+              "stat": "damagePct",
+              "value": 0.12,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_arcane_gloves",
+          "name": "秘法流轉手",
+          "baseId": "sacred_gloves",
+          "slot": "gloves",
+          "minIlvl": 8,
+          "weight": 38,
+          "flavor": "指尖繪滿導能微陣，令全系神技皆增威勢。",
+          "fixedAffixes": [
+            {
+              "id": "sacg_aspd",
+              "name": "疾手",
+              "stat": "attackSpeedPct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "sacg_crit",
+              "name": "銳紋",
+              "stat": "critChance",
+              "value": 0.07,
+              "tier": 0
+            },
+            {
+              "id": "sacg_hp",
+              "name": "清源",
+              "stat": "maxHp",
+              "value": 65,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：奧流奔湧",
+          "description": "CDR +10%、攻速 +14%。",
+          "bonuses": {
+            "cooldownReduction": 0.1,
+            "attackSpeedPct": 0.14
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：萬法通明",
+          "description": "全神系技能 +1、範圍 +18%、移速 +16。",
+          "bonuses": {
+            "allSkillLevel": 1,
+            "areaPct": 0.18,
+            "moveSpeed": 16
+          }
+        }
+      ]
+    },
+    {
+      "id": "set_calamity_hunter",
+      "name": "天災獵人套裝",
+      "pantheon": null,
+      "tier": "generic",
+      "enabled": true,
+      "color": "#4ade80",
+      "description": "跨神系通用 3 件恐懼刷王套裝，專克精英與大小首領。",
+      "pieces": [
+        {
+          "id": "set_calamity_weapon",
+          "name": "天災獵人斷刃",
+          "baseId": "sacred_blade",
+          "slot": "weapon",
+          "minIlvl": 8,
+          "weight": 36,
+          "flavor": "專為裂解首領護盾而鍛造的狩王長刃。",
+          "fixedAffixes": [
+            {
+              "id": "sch_dmg",
+              "name": "獵王",
+              "stat": "damagePct",
+              "value": 0.22,
+              "tier": 0
+            },
+            {
+              "id": "sch_boss",
+              "name": "破邪",
+              "stat": "bossDamagePct",
+              "value": 0.14,
+              "tier": 0
+            },
+            {
+              "id": "sch_crit",
+              "name": "要害",
+              "stat": "critChance",
+              "value": 0.08,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_calamity_boots",
+          "name": "天災獵人追靴",
+          "baseId": "spirit_greaves",
+          "slot": "boots",
+          "minIlvl": 8,
+          "weight": 38,
+          "flavor": "馳騁恐懼領域的獸革戰靴。",
+          "fixedAffixes": [
+            {
+              "id": "schb_spd",
+              "name": "追狩",
+              "stat": "moveSpeed",
+              "value": 32,
+              "tier": 0
+            },
+            {
+              "id": "schb_mf",
+              "name": "戰利",
+              "stat": "magicFind",
+              "value": 0.22,
+              "tier": 0
+            },
+            {
+              "id": "schb_leech",
+              "name": "飲血",
+              "stat": "lifeLeechPct",
+              "value": 0.03,
+              "tier": 0
+            }
+          ]
+        },
+        {
+          "id": "set_calamity_ring",
+          "name": "天災獵人徽戒",
+          "baseId": "sacred_signet",
+          "slot": "ring",
+          "minIlvl": 8,
+          "weight": 36,
+          "flavor": "紀錄八十尊首領討伐印記的暗金徽戒。",
+          "fixedAffixes": [
+            {
+              "id": "schr_cd",
+              "name": "處決",
+              "stat": "critDamage",
+              "value": 0.3,
+              "tier": 0
+            },
+            {
+              "id": "schr_boss",
+              "name": "狩魔",
+              "stat": "bossDamagePct",
+              "value": 0.12,
+              "tier": 0
+            },
+            {
+              "id": "schr_mf",
+              "name": "尋王",
+              "stat": "magicFind",
+              "value": 0.2,
+              "tier": 0
+            }
+          ]
+        }
+      ],
+      "tierBonuses": [
+        {
+          "pieces": 2,
+          "label": "2 件：嗜血狩獵",
+          "description": "暴率 +10%、汲血 +4%。",
+          "bonuses": {
+            "critChance": 0.1,
+            "lifeLeechPct": 0.04
+          }
+        },
+        {
+          "pieces": 3,
+          "label": "3 件：天災終結",
+          "description": "對精英／大小 Boss 增傷 +30%、暴傷 +45%、MF +35%。",
+          "bonuses": {
+            "bossDamagePct": 0.3,
+            "critDamage": 0.45,
+            "magicFind": 0.35
+          }
         }
       ]
     }

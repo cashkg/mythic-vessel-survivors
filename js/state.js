@@ -160,6 +160,7 @@ export function createInitialSharedState(data) {
       runewords: [],
       setPieces: [],
       mythics: [],
+      bosses: [],
     },
     altarRanks: {},
     filter: JSON.parse(JSON.stringify(data.treasure.defaultFilter)),
@@ -474,6 +475,21 @@ export function computePantheonStacks(equippedItems, activeSkills, data) {
   return stacks;
 }
 
+function mergeSpecialEffects(target, src) {
+  if (!src || typeof src !== "object") return;
+  for (const [k, raw] of Object.entries(src)) {
+    const val = Number(raw);
+    if (!Number.isFinite(val)) continue;
+    if (k === "laurelDropImmunityCd") {
+      if (val > 0) target[k] = target[k] > 0 ? Math.min(target[k], val) : val;
+    } else if (k === "chakraMinFloor" || k === "tetherShareFloor" || k === "stanceRetainFloor" || k === "scaleShieldMult") {
+      target[k] = Math.max(target[k] || 0, val);
+    } else {
+      target[k] = (target[k] || 0) + val;
+    }
+  }
+}
+
 export function computeHeroStats(persistent, run, data) {
   const char = getActiveCharacter(persistent);
   const shared = persistent.shared;
@@ -510,7 +526,11 @@ export function computeHeroStats(persistent, run, data) {
     minionHpPct: 0,
     minionDmgPct: 0,
     damageReductionPct: 0,
+    bossDamagePct: 0,
+    armorPenaltyResist: 0,
+    mercDamageReductionPct: 0,
     statusImmune: false,
+    specialEffects: {},
     pantheonDamageBonus: {},
     branchDamageBonus: {},
     skillLevelsByPantheon: {},
@@ -531,7 +551,7 @@ export function computeHeroStats(persistent, run, data) {
     } else if (statKey.endsWith("SkillLevel")) {
       const pId = statKey.replace("SkillLevel", "");
       stats.skillLevelsByPantheon[pId] = (stats.skillLevelsByPantheon[pId] || 0) + Math.round(val);
-    } else if (statKey in stats) {
+    } else if (statKey in stats && typeof stats[statKey] === "number") {
       stats[statKey] += val;
     }
   };
@@ -573,6 +593,9 @@ export function computeHeroStats(persistent, run, data) {
           stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
         }
       }
+      if (item.uniqueEffect.specialEffects) {
+        mergeSpecialEffects(stats.specialEffects, item.uniqueEffect.specialEffects);
+      }
     }
   }
 
@@ -594,11 +617,16 @@ export function computeHeroStats(persistent, run, data) {
             addStat(k, v);
           }
         }
+        if (tier.specialEffects) {
+          mergeSpecialEffects(stats.specialEffects, tier.specialEffects);
+        }
       }
     }
     stats.activeEquipmentSets.push({
       id: setDef.id,
       name: setDef.name,
+      pantheon: setDef.pantheon || null,
+      tier: setDef.tier || "generic",
       color: setDef.color,
       count,
       totalPieces: setDef.pieces.length,
@@ -648,6 +676,9 @@ export function computeHeroStats(persistent, run, data) {
             addStat(key, val);
           }
         }
+        if (tier.specialEffects) {
+          mergeSpecialEffects(stats.specialEffects, tier.specialEffects);
+        }
       }
     }
     stats.activeResonances.push({
@@ -693,10 +724,11 @@ export function computeHeroStats(persistent, run, data) {
     }
   }
 
-  // 機械傭兵光環與符文之語靈氣共享（傭兵陣亡立即撤除）
+  // 機械傭兵光環與符文之語靈氣共享（傭兵陣亡立即撤除，受曦光聖詠共鳴放大）
   const mercAura = collectMercAuraBonuses(char, run, data);
   stats.mercAura = mercAura;
   if (mercAura.active) {
+    const shareMult = 1 + (stats.specialEffects.mercAuraShareBonus || 0);
     for (const [k, v] of Object.entries(mercAura.bonuses || {})) {
       if (k === "allSkillLevel") {
         const rounded = Math.round(v);
@@ -705,23 +737,23 @@ export function computeHeroStats(persistent, run, data) {
           stats.skillLevelsByPantheon[p.id] = (stats.skillLevelsByPantheon[p.id] || 0) + rounded;
         }
       } else {
-        addStat(k, v);
+        addStat(k, v * shareMult);
       }
     }
     for (const [pId, bonus] of Object.entries(mercAura.pantheonDamageBonus || {})) {
-      stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
+      stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus * shareMult;
     }
     stats.extraOrbitCount += mercAura.special?.extraOrbitCount || 0;
-    stats.orbitSpeedBonus += mercAura.special?.orbitSpeedBonus || 0;
-    stats.burstEchoChance += mercAura.special?.burstEchoChance || 0;
+    stats.orbitSpeedBonus += (mercAura.special?.orbitSpeedBonus || 0) * shareMult;
+    stats.burstEchoChance += (mercAura.special?.burstEchoChance || 0) * shareMult;
   }
 
-  // 八大神系核心機制與八族血脈微天賦補正
-  const coreMods = getCoreStatModifiers(run, char, data);
+  // 八大神系核心機制與八族血脈微天賦補正（帶入 specialEffects 連動）
+  const coreMods = getCoreStatModifiers(run, char, data, stats);
   for (const [k, v] of Object.entries(coreMods)) {
     if (k === "statusImmune") {
       if (v) stats.statusImmune = true;
-    } else if (k in stats) {
+    } else if (k in stats && typeof stats[k] === "number") {
       stats[k] += Number(v) || 0;
     }
   }
@@ -746,6 +778,9 @@ export function computeHeroStats(persistent, run, data) {
   stats.lifeLeechPct = Math.min(0.25, Math.max(0, stats.lifeLeechPct));
   stats.statusResist = Math.min(0.85, Math.max(0, stats.statusResist));
   stats.damageReductionPct = Math.min(0.75, Math.max(0, stats.damageReductionPct));
+  stats.bossDamagePct = Math.max(0, stats.bossDamagePct);
+  stats.armorPenaltyResist = Math.min(0.5, Math.max(0, stats.armorPenaltyResist));
+  stats.mercDamageReductionPct = Math.min(0.75, Math.max(0, stats.mercDamageReductionPct));
   return stats;
 }
 
@@ -774,12 +809,18 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   const cdrMult = 1 - heroStats.cooldownReduction;
   const aspdMult = 1 + Math.max(0, heroStats.attackSpeedPct);
   const critChance = Math.min(rules.maxCritChance, heroStats.critChance + (b.critBonus || 0) + (p.critBonus || 0) * delta);
+  const se = heroStats.specialEffects || {};
 
   if (skillDef.pattern === "orbit") {
     const baseLayerRadius = rules.orbitLayerRadii[skillDef.orbitLayer] || rules.orbitLayerRadii.mid;
-    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0) + heroStats.extraOrbitCount;
-    const count = Math.min((p.maxCount || rawCount) + heroStats.extraOrbitCount, rawCount);
-    const angularSpeed = (b.angularSpeed + (p.angularSpeed || 0) * delta) * (1 + heroStats.orbitSpeedBonus);
+    const extraEast = skillDef.pantheon === "eastern" ? (se.easternOrbitCountBonus || 0) : 0;
+    const extraWheel = skillDef.id === "angelic_c1" ? (se.crossWheelExtraCount || 0) : 0;
+    const extraTotal = heroStats.extraOrbitCount + extraEast + extraWheel;
+    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0) + extraTotal;
+    const count = Math.min((p.maxCount || rawCount) + extraTotal, rawCount);
+    const speedBonus = heroStats.orbitSpeedBonus + (skillDef.id === "eastern_a3" ? (se.wanjianSpeedPct || 0) : 0);
+    const angularSpeed = (b.angularSpeed + (p.angularSpeed || 0) * delta) * (1 + speedBonus);
+    const mirrorRadMult = skillDef.id === "eastern_b3" ? (1 + (se.baguaMirrorRadiusPct || 0)) : 1;
     return {
       ...b,
       effectiveLevel: level,
@@ -787,7 +828,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       branchBonus,
       damage: (b.damage + (p.damage || 0) * delta) * dmgMult,
       count,
-      orbitRadius: baseLayerRadius * (b.radiusScale || 1) * areaMult,
+      orbitRadius: baseLayerRadius * (b.radiusScale || 1) * areaMult * mirrorRadMult,
       angularSpeed,
       hitRadius: (b.hitRadius + (p.hitRadius || 0) * delta) * (1 + heroStats.areaPct * 0.4),
       knockback: (b.knockback || 0) + (p.knockback || 0) * delta,
@@ -799,9 +840,12 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   }
 
   if (skillDef.pattern === "burst") {
-    const baseCd = Math.max(rules.minSkillCooldown, (b.cooldown + (p.cooldown || 0) * delta) * cdrMult);
+    const jiutianCdMult = skillDef.id === "eastern_b9" ? Math.max(0.5, 1 - (se.jiutianCdReduction || 0)) : 1;
+    const baseCd = Math.max(rules.minSkillCooldown, (b.cooldown + (p.cooldown || 0) * delta) * cdrMult * jiutianCdMult);
     const countKey = b.bolts !== undefined ? "bolts" : "petals";
     const countVal = (b[countKey] || 0) + (p[countKey] || 0) * delta;
+    const extraArms = skillDef.id === "indian_b3" ? (se.fourArmsExtraCount || 0) : 0;
+    const executeBonus = skillDef.id === "greek_c8" ? (se.executeLineBonus || 0) : 0;
     return {
       ...b,
       effectiveLevel: level,
@@ -810,9 +854,10 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       damage: (b.damage + (p.damage || 0) * delta) * dmgMult,
       cooldown: baseCd,
       radius: (b.radius + (p.radius || 0) * delta) * areaMult,
-      bolts: b.bolts !== undefined ? Math.min(p.maxBolts || countVal, countVal) : 0,
+      bolts: (b.bolts !== undefined ? Math.min(p.maxBolts || countVal, countVal) : 0) + extraArms,
       boltRadius: (b.boltRadius || 48) * areaMult,
       petals: b.petals !== undefined ? countVal : 0,
+      executePct: (b.executePct || 0) + executeBonus,
       burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
       burnDuration: b.burnDuration || 0,
       knockback: (b.knockback || 0) + (p.knockback || 0) * delta,
@@ -821,6 +866,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   }
 
   if (skillDef.pattern === "channel") {
+    const finalCrit = skillDef.id === "indian_c7" && se.thirdEyeGuaranteedCrit ? 1 : critChance;
     return {
       ...b,
       effectiveLevel: level,
@@ -833,15 +879,19 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       duration: b.duration + (p.duration || 0) * delta,
       cooldown: Math.max(rules.minSkillCooldown, (b.cooldown + (p.cooldown || 0) * delta) * cdrMult),
       knockback: b.knockback || 0,
-      critChance,
+      critChance: finalCrit,
     };
   }
 
   if (skillDef.pattern === "projectile") {
-    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0);
-    const count = p.maxCount ? Math.min(p.maxCount, rawCount) : rawCount;
-    const bounces = (b.bounces || 0) + (p.bouncesEvery ? Math.floor(delta / p.bouncesEvery) : 0);
-    const pierce = (b.pierce || 0) + (p.pierceEvery ? Math.floor(delta / p.pierceEvery) : 0);
+    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0) + (skillDef.id === "norse_c9" ? (se.spearRainExtraCount || 0) : 0);
+    const count = p.maxCount ? Math.min(p.maxCount + (skillDef.id === "norse_c9" ? (se.spearRainExtraCount || 0) : 0), rawCount) : rawCount;
+    const bounces = (b.bounces || 0) + (p.bouncesEvery ? Math.floor(delta / p.bouncesEvery) : 0) + (skillDef.id === "norse_a1" ? (se.hammerExtraBounces || 0) : 0);
+    const pierce = (b.pierce || 0) + (p.pierceEvery ? Math.floor(delta / p.pierceEvery) : 0) + (skillDef.id === "greek_a1" ? (se.arrowExtraPierce || 0) : 0);
+    const splitBonus =
+      (skillDef.id === "eastern_a2" ? (se.swordExtraSplit || 0) : 0) +
+      (skillDef.id === "goetia_c2" ? (se.mercuryExtraSplit || 0) : 0);
+    const sunMult = skillDef.id === "egyptian_b3" ? (1 + (se.sunBallBoostPct || 0)) : 1;
     return {
       ...b,
       effectiveLevel: level,
@@ -850,11 +900,12 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
       cooldown: Math.max(0.28, ((b.cooldown || 1.2) + (p.cooldown || 0) * delta) * cdrMult / Math.max(1, Math.min(1.6, aspdMult))),
       count,
-      speed: b.speed || 500,
-      radius: (b.radius || 12) * (1 + heroStats.areaPct * 0.25),
+      speed: (b.speed || 500) * sunMult,
+      radius: (b.radius || 12) * (1 + heroStats.areaPct * 0.25) * sunMult,
       life: b.life || 2.2,
       pierce,
       bounces,
+      splitCount: (b.splitCount || 0) + splitBonus,
       knockback: (b.knockback || 35) + (p.knockback || 0) * delta,
       burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
       burnDuration: b.burnDuration || 0,
@@ -863,17 +914,32 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   }
 
   if (skillDef.pattern === "domain") {
+    let cdMult = cdrMult;
+    if (skillDef.id === "eastern_c8" && se.shanheCdReduction) cdMult *= Math.max(0.5, 1 - se.shanheCdReduction);
+    if ((skillDef.id === "goetia_a1" || skillDef.id === "goetia_a9") && se.stargateCdReduction) cdMult *= Math.max(0.5, 1 - se.stargateCdReduction);
+    if (skillDef.id === "goetia_a4" && se.hourglassCdReduction) cdMult *= Math.max(0.5, 1 - se.hourglassCdReduction);
+    let radMult = areaMult;
+    if (skillDef.id === "norse_b4" && se.frostBannerRadiusPct) radMult *= 1 + se.frostBannerRadiusPct;
+    if (skillDef.id === "japanese_c2" && se.higanbanaRadiusPct) radMult *= 1 + se.higanbanaRadiusPct;
+    if (skillDef.id === "indian_b5" && se.mandalaExpandPct) radMult *= 1 + se.mandalaExpandPct;
+    if ((skillDef.id === "goetia_a1" || skillDef.id === "goetia_a9") && se.stargateRadiusPct) radMult *= 1 + se.stargateRadiusPct;
+    let maxCount = b.maxCount || 2;
+    if (skillDef.id === "greek_b1" && se.pylonMaxBonus) maxCount += se.pylonMaxBonus;
+    if (skillDef.id === "egyptian_b4" && se.obeliskMaxBonus) maxCount += se.obeliskMaxBonus;
+    if ((skillDef.id === "angelic_a1" || skillDef.id === "angelic_a2" || b.edictType) && se.extraEdictSlots) {
+      maxCount += se.extraEdictSlots;
+    }
     return {
       ...b,
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
       damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
-      cooldown: Math.max(0.8, ((b.cooldown || 4.0) + (p.cooldown || 0) * delta) * cdrMult),
-      radius: ((b.radius || 140) + (p.radius || 0) * delta) * areaMult,
+      cooldown: Math.max(0.8, ((b.cooldown || 4.0) + (p.cooldown || 0) * delta) * cdMult),
+      radius: ((b.radius || 140) + (p.radius || 0) * delta) * radMult,
       duration: (b.duration || 5.0) + (p.duration || 0) * delta,
       tickInterval: Math.max(0.2, (b.tickInterval || 0.55) / Math.max(1, Math.min(1.5, aspdMult))),
-      maxCount: b.maxCount || 2,
+      maxCount,
       burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
       burnDuration: b.burnDuration || 0,
       critChance,
@@ -881,8 +947,9 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   }
 
   if (skillDef.pattern === "minion") {
-    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0);
-    const count = p.maxCount ? Math.min(p.maxCount, rawCount) : rawCount;
+    const capBonus = skillDef.pantheon === "egyptian" ? (se.egyptianMinionCapBonus || 0) : 0;
+    const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0) + capBonus;
+    const count = p.maxCount ? Math.min(p.maxCount + capBonus, rawCount) : rawCount;
     const minionDmgMult = dmgMult * (1 + (heroStats.minionDmgPct || 0));
     const minionHpMult = 1 + (heroStats.minionHpPct || 0);
     return {
@@ -904,6 +971,11 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   }
 
   if (skillDef.pattern === "dash_strike") {
+    const inkW = skillDef.id === "japanese_b1" ? (1 + (se.inkWidthPct || 0)) : 1;
+    const inkDelay =
+      skillDef.id === "japanese_b1" && b.inkDelayBurst > 0
+        ? b.inkDelayBurst * Math.max(0.35, 1 - (se.inkDelayReduction || 0))
+        : b.inkDelayBurst || 0;
     return {
       ...b,
       effectiveLevel: level,
@@ -911,28 +983,35 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       branchBonus,
       damage: ((b.damage || 40) + (p.damage || 0) * delta) * dmgMult,
       cooldown: Math.max(0.6, ((b.cooldown || 2.8) + (p.cooldown || 0) * delta) * cdrMult),
-      width: ((b.width || 48) + (p.width || 0) * delta) * (1 + heroStats.areaPct * 0.25),
+      width: ((b.width || 48) + (p.width || 0) * delta) * (1 + heroStats.areaPct * 0.25) * inkW,
       length: ((b.length || 340) + (p.length || 0) * delta) * (1 + heroStats.areaPct * 0.2),
       lanes: b.lanes || 1,
+      inkDelayBurst: inkDelay,
       knockback: b.knockback || 120,
       critChance,
     };
   }
 
   if (skillDef.pattern === "tether") {
-    const rawLinks = (b.maxLinks || 2) + (p.maxLinksEvery ? Math.floor(delta / p.maxLinksEvery) : 0);
+    const linkBonus = !b.symbiotic ? (se.tetherMaxBonus || 0) : 0;
+    const rawLinks = (b.maxLinks || 2) + (p.maxLinksEvery ? Math.floor(delta / p.maxLinksEvery) : 0) + linkBonus;
+    const symDmg = b.symbiotic ? (1 + (se.symbioticDmgBonus || 0)) : 1;
+    const symWidth = b.symbiotic ? (1 + (se.symbioticWidthPct || 0)) : 1;
+    const shareBase = Math.min(0.85, (b.sharePct || 0.45) + (p.sharePct || 0) * delta);
+    const sharePct = !b.symbiotic && se.tetherShareFloor ? Math.max(shareBase, se.tetherShareFloor) : shareBase;
     return {
       ...b,
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult * symDmg,
       cooldown: Math.max(0.6, ((b.cooldown || 2.4) + (p.cooldown || 0) * delta) * cdrMult),
-      maxLinks: Math.min(10, rawLinks),
+      maxLinks: Math.min(12, rawLinks),
       range: ((b.range || 260) + (p.range || 0) * delta) * (1 + heroStats.areaPct * 0.2),
-      sharePct: Math.min(0.85, (b.sharePct || 0.45) + (p.sharePct || 0) * delta),
+      width: 18 * symWidth,
+      sharePct: Math.min(0.9, sharePct),
       duration: b.duration || 6.0,
-      tickInterval: Math.max(0.18, (b.tickInterval || 0.35)),
+      tickInterval: Math.max(0.18, b.tickInterval || 0.35),
       critChance,
     };
   }

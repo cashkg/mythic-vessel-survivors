@@ -464,18 +464,39 @@ function rollRarity(rarityWeights, magicFind, data, rng) {
   return picked ? picked.rarity : "normal";
 }
 
-export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = Math.random) {
+export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = Math.random, context = {}) {
   const rarity = rollRarity(rarityWeights, magicFind, data, rng);
+  const targetPantheon = context?.pantheonId || null;
   if (rarity === "mythic") {
     const pool = data.maps.activeMythics.filter((m) => m.minIlvl <= ilvl);
-    const chosen = weightedPick(pool.length > 0 ? pool : data.maps.activeMythics, (m) => m.weight, rng);
+    const candidates = pool.length > 0 ? pool : data.maps.activeMythics;
+    const chosen = weightedPick(
+      candidates,
+      (m) => {
+        const baseW = m.weight || 40;
+        if (!targetPantheon) return baseW;
+        return m.pantheon === targetPantheon ? baseW * 2.2 : baseW;
+      },
+      rng
+    );
     if (chosen) {
       return createMythicItem(chosen.id, ilvl, data, { rng, identified: false });
     }
   }
   if (rarity === "set") {
     const pool = data.maps.activeSetPieces.filter((p) => (p.minIlvl || 1) <= ilvl);
-    const chosen = weightedPick(pool.length > 0 ? pool : data.maps.activeSetPieces, (p) => p.weight || 50, rng);
+    const candidates = pool.length > 0 ? pool : data.maps.activeSetPieces;
+    const chosen = weightedPick(
+      candidates,
+      (p) => {
+        const baseW = p.weight || 50;
+        if (!targetPantheon) return baseW;
+        if (p.pantheon === targetPantheon) return baseW * 2.2;
+        if (!p.pantheon) return baseW * 1.35;
+        return baseW;
+      },
+      rng
+    );
     if (chosen) {
       return createSetItem(chosen.id, ilvl, data, { rng, identified: false });
     }
@@ -526,7 +547,7 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
       drops.push({ type: "potion", charges: entry.charges || 1 });
     } else if (entry.type === "equipment") {
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
-      const item = createEquipmentDrop(itemIlvl, entry.rarityWeights, magicFind, data, rng);
+      const item = createEquipmentDrop(itemIlvl, entry.rarityWeights, magicFind, data, rng, context);
       drops.push({ type: "equipment", item });
     } else if (entry.type === "rune") {
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
@@ -685,9 +706,11 @@ export function sanitizeItem(rawItem, data) {
   let flavor = rawItem.flavor ? String(rawItem.flavor) : null;
   let sprite = base.sprite || null;
 
+  let name = typeof rawItem.name === "string" && rawItem.name ? rawItem.name : base.name;
   if (rawItem.mythicId && data.maps.mythics.has(rawItem.mythicId)) {
     const mDef = data.maps.mythics.get(rawItem.mythicId);
     mythicId = mDef.id;
+    name = mDef.name;
     pantheon = mDef.pantheon;
     uniqueEffect = JSON.parse(JSON.stringify(mDef.uniqueEffect));
     flavor = mDef.flavor || flavor;
@@ -699,7 +722,8 @@ export function sanitizeItem(rawItem, data) {
     setId = sDef.setId;
     setPieceId = sDef.id;
     setName = sDef.setName;
-    pantheon = sDef.pantheon || pantheon;
+    name = sDef.name;
+    pantheon = sDef.pantheon || null;
     flavor = sDef.flavor || flavor;
     sprite = sDef.sprite || sprite;
   }
@@ -736,7 +760,7 @@ export function sanitizeItem(rawItem, data) {
     baseName: base.name,
     baseTier: base.baseTier || "normal",
     tierLabel: base.tierLabel || "凡品",
-    name: typeof rawItem.name === "string" && rawItem.name ? rawItem.name : base.name,
+    name,
     slot: base.slot,
     icon: base.icon,
     sprite,

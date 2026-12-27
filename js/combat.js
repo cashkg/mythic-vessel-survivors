@@ -868,13 +868,15 @@ export class CombatEngine {
           if (skillState.trails[i].length > trailMax) skillState.trails[i].shift();
 
           if (params.absorbProjectiles || params.reflectProjectiles) {
-            const absR = hitR + 14;
+            const absBonus = def.id === "eastern_c3" && run.heroStats?.specialEffects?.diamondRingDoubleCap ? 30 : 14;
+            const absR = hitR + absBonus;
             for (let p = run.enemyProjectiles.length - 1; p >= 0; p--) {
               const ep = run.enemyProjectiles[p];
               if (distSq(ox, oy, ep.x, ep.y) <= (absR + ep.radius) * (absR + ep.radius)) {
                 run.enemyProjectiles.splice(p, 1);
                 onCoreEvent(this, appState, "projectile_absorbed", {}, callbacks);
                 if (params.reflectProjectiles) {
+                  const refAmp = def.id === "eastern_c3" && run.heroStats?.specialEffects?.diamondRingDoubleCap ? 1.5 : 1.0;
                   run.playerProjectiles.push({
                     id: generateUid("ref"),
                     x: ep.x,
@@ -884,7 +886,7 @@ export class CombatEngine {
                     speed: Math.hypot(ep.vx, ep.vy) * 1.3,
                     radius: 10,
                     life: 1.4,
-                    damage: params.damage * 1.25,
+                    damage: params.damage * 1.25 * refAmp,
                     critChance: params.critChance,
                     pierce: 1,
                     bounces: 0,
@@ -1124,7 +1126,8 @@ export class CombatEngine {
       });
     }
     if (params.fillLaurel && run.core?.id === "laurel_streak") {
-      addCoreGauge(this, appState, params.fillLaurel * 20, callbacks);
+      const fillAmt = run.heroStats?.specialEffects?.apolloFillLaurel ? 100 : params.fillLaurel * 20;
+      addCoreGauge(this, appState, fillAmt, callbacks);
     }
   }
 
@@ -1133,12 +1136,15 @@ export class CombatEngine {
     const data = appState.data;
     const rules = data.vessels.combatRules;
     const player = run.player;
+    const se = run.heroStats?.specialEffects || {};
     const sameCount = run.domains.filter((d) => d.skillId === def.id).length;
-    if (sameCount >= (params.maxCount || 2)) {
+    const maxCap = (params.maxCount || 2) + (def.id === "goetia_b1" ? (se.sigilExtraCount || 0) : 0);
+    if (sameCount >= maxCap) {
       const oldestIdx = run.domains.findIndex((d) => d.skillId === def.id);
       if (oldestIdx !== -1) run.domains.splice(oldestIdx, 1);
     }
-    const spawnTotal = params.spawnCount || (params.stargate ? Math.min(2, (params.maxCount || 2) - run.domains.filter((d) => d.skillId === def.id).length) : 1);
+    const baseSpawn = params.spawnCount || (params.stargate ? Math.min(2, maxCap - run.domains.filter((d) => d.skillId === def.id).length) : 1);
+    const spawnTotal = baseSpawn + (def.id === "goetia_b1" ? (se.sigilExtraCount || 0) : 0);
     const countToSpawn = Math.max(1, spawnTotal);
 
     for (let i = 0; i < countToSpawn; i++) {
@@ -1366,6 +1372,7 @@ export class CombatEngine {
         tickInterval: params.tickInterval || 0.25,
         tickTimer: 0.1,
         damage: params.damage,
+        width: params.width || 18,
         critChance: params.critChance,
         color: def.color,
         secondaryColor: def.secondaryColor || "#ffffff",
@@ -1409,7 +1416,7 @@ export class CombatEngine {
     const maxHp = Math.max(1, run.heroStats.maxHp);
 
     if (params.stance) {
-      setIndianStance(run, params.stance, char, appState.data);
+      setIndianStance(run, params.stance, char, appState.data, this, appState, callbacks);
       run.heroStats = computeHeroStats(appState.persistent, run, appState.data);
     }
     if (params.shieldGainPct > 0) grantHeroShield(run, maxHp * params.shieldGainPct, callbacks, 0.9);
@@ -1497,7 +1504,10 @@ export class CombatEngine {
         run.playerProjectiles.splice(i, 1);
         continue;
       }
-      if (pr.rollGrow) pr.radius = Math.min(68, pr.radius + 14 * dt);
+      if (pr.rollGrow) {
+        const sunCap = 68 * (1 + (run.heroStats?.specialEffects?.sunBallBoostPct || 0));
+        pr.radius = Math.min(sunCap, pr.radius + 14 * dt);
+      }
 
       if (pr.boomerang && !pr.returning && pr.life < (pr.maxLife || 2.2) * 0.45) {
         pr.returning = true;
@@ -1545,6 +1555,9 @@ export class CombatEngine {
             pr.stargateBuffed = true;
             pr.damage *= 1.45;
             pr.radius *= 1.25;
+            if (run.heroStats?.specialEffects?.stargateExtraSplit > 0) {
+              pr.splitCount = (pr.splitCount || 0) + run.heroStats.specialEffects.stargateExtraSplit;
+            }
             break;
           }
         }
@@ -1672,15 +1685,29 @@ export class CombatEngine {
       // Danlu elixirs
       if (dm.spawnElixirs) {
         dm.elixirTimer -= dt;
-        if (dm.elixirTimer <= 0 && run.elixirs.length < 6) {
+        const se = run.heroStats?.specialEffects || {};
+        const cap = se.danluDoubleElixir ? 10 : 6;
+        if (dm.elixirTimer <= 0 && run.elixirs.length < cap) {
           dm.elixirTimer = 2.6;
-          run.elixirs.push({
-            x: dm.x + randomFloat(-dm.radius * 0.6, dm.radius * 0.6),
-            y: dm.y + randomFloat(-dm.radius * 0.6, dm.radius * 0.6),
-            life: 10.0,
-            healPct: 0.16,
-            shieldPct: 0.14,
-          });
+          const count = se.danluDoubleElixir ? 2 : 1;
+          for (let c = 0; c < count; c++) {
+            run.elixirs.push({
+              x: dm.x + randomFloat(-dm.radius * 0.6, dm.radius * 0.6),
+              y: dm.y + randomFloat(-dm.radius * 0.6, dm.radius * 0.6),
+              life: 10.0,
+              healPct: 0.16,
+              shieldPct: 0.14,
+            });
+          }
+          if (se.danluGuaranteeShieldElixir) {
+            run.elixirs.push({
+              x: dm.x + randomFloat(-dm.radius * 0.55, dm.radius * 0.55),
+              y: dm.y + randomFloat(-dm.radius * 0.55, dm.radius * 0.55),
+              life: 10.0,
+              healPct: 0.08,
+              shieldPct: 0.28,
+            });
+          }
         }
       }
 
@@ -1802,13 +1829,14 @@ export class CombatEngine {
       if (al.hitFlash > 0) al.hitFlash = Math.max(0, al.hitFlash - dt);
 
       if (al.attackType === "voodoo") {
-        // 丑時草人原地不動，定期將傷害以 200% 真傷導向附近精英/首領
+        // 丑時草人原地不動，定期將傷害以 200% 真傷導向附近精英/首領（可由神話/套裝放大）
         al.attackTimer -= dt;
         if (al.attackTimer <= 0) {
           al.attackTimer = 1.2;
           const tgt = run.enemies.find((e) => e.isBoss) || run.enemies.find((e) => e.isElite) || run.enemies[0];
           if (tgt) {
-            this._dealDamage(appState, tgt, 42 * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, al.x, al.y, 0, "#f43f5e", callbacks, { trueDamage: true });
+            const voodooMult = 1 + (run.heroStats?.specialEffects?.voodooTrueDmgBonus || 0);
+            this._dealDamage(appState, tgt, 42 * voodooMult * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, al.x, al.y, 0, "#f43f5e", callbacks, { trueDamage: true });
           }
         }
         continue;
@@ -1884,10 +1912,11 @@ export class CombatEngine {
       if (th.symbiotic) {
         const companion = run.merc?.alive ? run.merc : run.core?.phantom?.active ? run.core.phantom : null;
         if (!companion) continue;
+        const beamW = th.width || 18;
         for (let j = run.enemies.length - 1; j >= 0; j--) {
           const e = run.enemies[j];
           if (!e || e.hp <= 0) continue;
-          if (distToSegmentSq(e.x, e.y, player.x, player.y, companion.x, companion.y) <= (18 + e.radius) * (18 + e.radius)) {
+          if (distToSegmentSq(e.x, e.y, player.x, player.y, companion.x, companion.y) <= (beamW + e.radius) * (beamW + e.radius)) {
             this._dealDamage(appState, e, th.damage, th.critChance, player.x, player.y, 0, th.color, callbacks);
           }
         }
@@ -1906,6 +1935,7 @@ export class CombatEngine {
 
   _updateInkMarks(appState, dt, callbacks) {
     const run = appState.run;
+    const inkMult = run.heroStats?.specialEffects?.inkDoubleBurst ? 2.0 : 1.0;
     for (let i = run.inkMarks.length - 1; i >= 0; i--) {
       const mk = run.inkMarks[i];
       mk.timer -= dt;
@@ -1917,7 +1947,7 @@ export class CombatEngine {
           if (!e || e.hp <= 0) continue;
           const hr = mk.width * 0.5 + e.radius;
           if (distToSegmentSq(e.x, e.y, mk.x1, mk.y1, mk.x2, mk.y2) <= hr * hr) {
-            this._dealDamage(appState, e, mk.damage, mk.critChance, e.x, e.y, 65, "#fb7185", callbacks);
+            this._dealDamage(appState, e, mk.damage * inkMult, mk.critChance, e.x, e.y, 65, "#fb7185", callbacks);
           }
         }
       }
@@ -2061,11 +2091,14 @@ export class CombatEngine {
               enemy.y += (dy / d) * Math.min(d - 32, params.pullStrength * 0.45);
             }
           }
-          const wasGoldTarget = params.convertToGold && !enemy.isBoss && enemy.hp / Math.max(1, enemy.maxHp) < 0.25;
+          const dblGold = Boolean(run.heroStats?.specialEffects?.goldConvertDouble);
+          const goldThreshold = dblGold ? 0.35 : 0.25;
+          const wasGoldTarget = params.convertToGold && !enemy.isBoss && enemy.hp / Math.max(1, enemy.maxHp) < goldThreshold;
           totalBurstDmg += this._dealDamage(appState, enemy, waveDmg, params.critChance, player.x, player.y, params.knockback, def.color, callbacks, dmgOpts) || 0;
           if (wasGoldTarget && enemy.hp <= 0) {
-            appState.persistent.shared.currencies.gold = (appState.persistent.shared.currencies.gold || 0) + 15;
-            run.goldEarned = (run.goldEarned || 0) + 15;
+            const amt = dblGold ? 30 : 15;
+            appState.persistent.shared.currencies.gold = (appState.persistent.shared.currencies.gold || 0) + amt;
+            run.goldEarned = (run.goldEarned || 0) + amt;
           }
         }
       }
@@ -2148,6 +2181,9 @@ export class CombatEngine {
     const isCrit = Math.random() < critChance;
 
     let dmgMult = 1;
+    if (!fromMerc && (target.isElite || target.isBoss) && (run.heroStats.bossDamagePct || 0) > 0) {
+      dmgMult += run.heroStats.bossDamagePct;
+    }
     if (target.vulnerableTimer > run.elapsed && (target.vulnerablePct || 0) > 0) {
       dmgMult += target.vulnerablePct;
     }
@@ -2292,7 +2328,7 @@ export class CombatEngine {
     callbacks.onEventNotice?.("擊殺寶藏哥布林！財寶噴發！", "mythic");
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
-    const drops = rollTreasureClass(gb.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf }, data);
+    const drops = rollTreasureClass(gb.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId }, data);
     for (const drop of drops) {
       const ang = randomFloat(0, Math.PI * 2);
       const dist = randomFloat(14, 52);
@@ -2350,12 +2386,12 @@ export class CombatEngine {
     if (enemy.isMiniBoss) {
       const rolls = waveCfg.miniBossLootRolls ?? 2;
       for (let r = 0; r < rolls; r++) {
-        drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf }, data));
+        drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId }, data));
       }
       const tier = run.stage.tier || 1;
       drops.push({ type: "gold", amount: randomInt(25 * tier, 50 * tier) });
     } else {
-      drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl, magicFind: effMf }, data));
+      drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId }, data));
     }
     const dropCap = data.vessels.combatRules.dropCap;
     for (const drop of drops) {
@@ -2412,7 +2448,8 @@ export class CombatEngine {
     const rules = data.vessels.combatRules;
     const armor = run.heroStats.armor;
     const rawMit = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
-    const effectiveMit = Math.max(0, rawMit - (run.armorReductionPenalty || 0));
+    const effPenalty = Math.max(0, (run.armorReductionPenalty || 0) - (run.heroStats.armorPenaltyResist || 0));
+    const effectiveMit = Math.max(0, rawMit - effPenalty);
     let dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit)));
 
     // 百分比減傷
@@ -2507,8 +2544,10 @@ export class CombatEngine {
     const rules = data.vessels.combatRules;
     const armor = m.stats?.armor || 0;
     const rawMit = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
-    const effectiveMit = Math.max(0, rawMit - (run.armorReductionPenalty || 0));
-    const dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit)));
+    const effPenalty = Math.max(0, (run.armorReductionPenalty || 0) - (run.heroStats.armorPenaltyResist || 0));
+    const effectiveMit = Math.max(0, rawMit - effPenalty);
+    const mercDr = Math.min(0.75, Math.max(0, run.heroStats.mercDamageReductionPct || 0));
+    const dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit) * (1 - mercDr)));
 
     m.hp -= dmg;
     m.invulnTimer = 0.42;

@@ -160,27 +160,64 @@ export function buildDataMaps(raw) {
   const activeRealms = [];
   const stages = new Map();
   const stageOrder = [];
+  const bossCatalogByRealm = [];
   for (const realm of raw.realms.realms) {
     realms.set(realm.id, realm);
     if (realm.enabled) {
       activeRealms.push(realm);
+      const chapterBosses = [];
       for (const stage of realm.stages || []) {
         if (stage.bossId && !enemies.has(stage.bossId)) {
           throw new Error(`關卡 ${stage.id} 缺少對應首領定義：${stage.bossId}`);
         }
         if (Array.isArray(stage.waves)) {
-          for (const w of stage.waves) {
+          for (let wIdx = 0; wIdx < stage.waves.length; wIdx++) {
+            const w = stage.waves[wIdx];
             if (w.miniBossId && !enemies.has(w.miniBossId)) {
               throw new Error(`關卡 ${stage.id} 波次缺少對應小首領定義：${w.miniBossId}`);
             }
+            if (w.miniBossId && enemies.has(w.miniBossId)) {
+              const mb = enemies.get(w.miniBossId);
+              chapterBosses.push({
+                id: w.miniBossId,
+                name: mb.name,
+                bossTier: mb.bossTier || "miniboss",
+                stageId: stage.id,
+                stageName: stage.name,
+                waveNum: w.wave || wIdx + 1,
+                desc: mb.description || mb.mechanicHint || "",
+                color: mb.color || realm.color || "#fbbf24",
+              });
+            }
           }
+        }
+        if (stage.bossId && enemies.has(stage.bossId)) {
+          const fb = enemies.get(stage.bossId);
+          chapterBosses.push({
+            id: stage.bossId,
+            name: fb.name,
+            bossTier: fb.bossTier || "final",
+            stageId: stage.id,
+            stageName: stage.name,
+            waveNum: null,
+            desc: fb.description || fb.mechanicHint || "",
+            color: fb.color || realm.color || "#f59e0b",
+          });
         }
         const enriched = { ...stage, realmId: realm.id, realmName: realm.name, pantheon: realm.pantheon, theme: realm.theme };
         stages.set(stage.id, enriched);
         stageOrder.push(enriched);
       }
+      bossCatalogByRealm.push({
+        realmId: realm.id,
+        realmName: realm.name,
+        pantheon: realm.pantheon,
+        color: realm.color || "#f59e0b",
+        bosses: chapterBosses,
+      });
     }
   }
+  const bossIds = [...miniBossIds, ...subBossIds, ...finalBossIds];
 
   const basesBySlotTier = new Map();
   for (const b of raw.bases.bases) {
@@ -262,6 +299,8 @@ export function buildDataMaps(raw) {
       currencies,
       craftStyles,
       enemies,
+      bossIds,
+      bossCatalogByRealm,
       miniBossIds,
       subBossIds,
       finalBossIds,

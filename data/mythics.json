@@ -4,105 +4,1277 @@
     {
       "id": "mythic_valhalla_heart",
       "name": "英靈殿雷心",
-      "baseId": "vessel_blade",
+      "baseId": "spirit_blade",
       "slot": "weapon",
       "pantheon": "norse",
+      "branchId": "norse_a",
+      "branchName": "雷霆神鎚與羊車",
       "sprite": "./assets/icons/icon_valhalla_heart.png",
       "enabled": true,
       "minIlvl": 1,
-      "weight": 50,
-      "flavor": "雷神戰吼鑄入導神符刃，每次天雷爆發皆有概率引發英靈迴響。",
+      "weight": 48,
+      "flavor": "雷神戰吼鑄入導神符刃，引動飛鎚連彈與雙羊雷車狂威。",
       "fixedAffixes": [
-        { "id": "myth_vh_skill", "name": "英靈統御", "stat": "norseSkillLevel", "value": 2, "pantheonTag": "norse", "tier": 0 },
-        { "id": "myth_vh_dmg", "name": "雷心共振", "stat": "damagePct", "value": 0.28, "tier": 0 },
-        { "id": "myth_vh_crit", "name": "戰神凝視", "stat": "critChance", "value": 0.09, "tier": 0 },
-        { "id": "myth_vh_cdr", "name": "號角餘韻", "stat": "cooldownReduction", "value": 0.08, "tier": 0 }
+        {
+          "id": "m_vh_sk",
+          "name": "英靈統御",
+          "stat": "norseSkillLevel",
+          "value": 2,
+          "pantheonTag": "norse",
+          "tier": 0
+        },
+        {
+          "id": "m_vh_dm",
+          "name": "雷心共振",
+          "stat": "damagePct",
+          "value": 0.28,
+          "tier": 0
+        },
+        {
+          "id": "m_vh_cr",
+          "name": "戰神凝視",
+          "stat": "critChance",
+          "value": 0.09,
+          "tier": 0
+        },
+        {
+          "id": "m_vh_cd",
+          "name": "號角餘韻",
+          "stat": "cooldownReduction",
+          "value": 0.08,
+          "tier": 0
+        }
       ],
       "uniqueEffect": {
-        "id": "valhalla_echo",
-        "label": "爆發技能有 35% 機率觸發迴響重擊，且北歐神力傷害 +30%。",
-        "burstEchoChance": 0.35,
-        "pantheonDamageBonus": { "norse": 0.3 }
-      }
-    },
-    {
-      "id": "mythic_kunlun_mirror",
-      "name": "崑崙太虛鏡",
-      "baseId": "aegis_talisman",
-      "slot": "offhand",
-      "pantheon": "eastern",
-      "sprite": "./assets/icons/icon_kunlun_mirror.png",
-      "enabled": true,
-      "minIlvl": 1,
-      "weight": 50,
-      "flavor": "鏡映乾坤萬象，周身環繞神兵皆增一分玄機與靈速。",
-      "fixedAffixes": [
-        { "id": "myth_km_skill", "name": "太虛道果", "stat": "easternSkillLevel", "value": 2, "pantheonTag": "eastern", "tier": 0 },
-        { "id": "myth_km_cdr", "name": "兩儀流轉", "stat": "cooldownReduction", "value": 0.1, "tier": 0 },
-        { "id": "myth_km_area", "name": "乾坤延展", "stat": "areaPct", "value": 0.18, "tier": 0 },
-        { "id": "myth_km_hp", "name": "玉虛護脈", "stat": "maxHp", "value": 55, "tier": 0 }
-      ],
-      "uniqueEffect": {
-        "id": "kunlun_orbit",
-        "label": "所有環繞神力數量 +1、轉速 +25%，且東方神力傷害 +30%。",
-        "extraOrbitCount": 1,
-        "orbitSpeedBonus": 0.25,
-        "pantheonDamageBonus": { "eastern": 0.3 }
+        "id": "valhalla_heart_fx",
+        "label": "雷霆飛鎚彈跳 +2，且雙羊雷車附體傷 +30%。",
+        "specialEffects": {
+          "hammerExtraBounces": 2,
+          "thunderAvatarBonusDmg": 0.3
+        }
       }
     },
     {
       "id": "mythic_bifrost_amulet",
-      "name": "虹橋諸神墜",
-      "baseId": "divine_amulet",
+      "name": "永冬霜心護墜",
+      "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": "norse",
+      "branchId": "norse_b",
+      "branchName": "極北霜戰與冰盾",
       "sprite": null,
       "enabled": true,
-      "minIlvl": 3,
-      "weight": 38,
-      "flavor": "以虹光凝結的星墜，令凡人導體同時聆聽諸神低語。",
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "永冬冰核封於銀墜，擴大霜鐵戰旗並急縮寒霜反震。",
       "fixedAffixes": [
-        { "id": "myth_ba_all", "name": "萬神垂顧", "stat": "allSkillLevel", "value": 1, "tier": 0 },
-        { "id": "myth_ba_cdr", "name": "虹輝流轉", "stat": "cooldownReduction", "value": 0.12, "tier": 0 },
-        { "id": "myth_ba_mf", "name": "曜彩眷顧", "stat": "magicFind", "value": 0.25, "tier": 0 },
-        { "id": "myth_ba_hp", "name": "星橋護心", "stat": "maxHp", "value": 60, "tier": 0 }
+        {
+          "id": "m_ba_all",
+          "name": "萬神垂顧",
+          "stat": "allSkillLevel",
+          "value": 1,
+          "tier": 0
+        },
+        {
+          "id": "m_ba_hp",
+          "name": "冰骨護心",
+          "stat": "maxHp",
+          "value": 95,
+          "tier": 0
+        },
+        {
+          "id": "m_ba_arm",
+          "name": "寒鋼",
+          "stat": "armor",
+          "value": 26,
+          "tier": 0
+        },
+        {
+          "id": "m_ba_cdr",
+          "name": "永冬息",
+          "stat": "cooldownReduction",
+          "value": 0.1,
+          "tier": 0
+        }
       ],
       "uniqueEffect": {
-        "id": "bifrost_pulse",
-        "label": "爆發迴響機率 +15%，全神系皆受其恩。",
-        "burstEchoChance": 0.15
+        "id": "everwinter_amulet_fx",
+        "label": "霜鐵戰旗半徑 +30%，且寒霜反震冷卻 -35%。",
+        "specialEffects": {
+          "frostBannerRadiusPct": 0.3,
+          "frostRetaliateCdReduction": 0.35
+        }
+      }
+    },
+    {
+      "id": "mythic_odin_eye_ring",
+      "name": "奧丁獨眼金戒",
+      "baseId": "sacred_signet",
+      "slot": "ring",
+      "pantheon": "norse",
+      "branchId": "norse_c",
+      "branchName": "渡鴉英靈與神槍",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "渡鴉洞察萬物虛實，每投必中槍雨並大幅提高銜寶率。",
+      "fixedAffixes": [
+        {
+          "id": "m_oe_sk",
+          "name": "渡鴉之眼",
+          "stat": "norseSkillLevel",
+          "value": 1,
+          "pantheonTag": "norse",
+          "tier": 0
+        },
+        {
+          "id": "m_oe_mf",
+          "name": "秘寶嗅覺",
+          "stat": "magicFind",
+          "value": 0.28,
+          "tier": 0
+        },
+        {
+          "id": "m_oe_cd",
+          "name": "貫穿",
+          "stat": "critDamage",
+          "value": 0.28,
+          "tier": 0
+        },
+        {
+          "id": "m_oe_as",
+          "name": "疾投",
+          "stat": "attackSpeedPct",
+          "value": 0.14,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "odin_eye_fx",
+        "label": "記憶黑鴉銜寶觸發率 +20%，必中槍雨目標 +2。",
+        "specialEffects": {
+          "ravenLootBonus": 0.2,
+          "spearRainExtraCount": 2
+        }
+      }
+    },
+    {
+      "id": "mythic_kunlun_mirror",
+      "name": "太虛劍意匣",
+      "baseId": "spirit_talisman",
+      "slot": "offhand",
+      "pantheon": "eastern",
+      "branchId": "eastern_a",
+      "branchName": "劍修極速流",
+      "sprite": "./assets/icons/icon_kunlun_mirror.png",
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "劍匣開合吞吐太虛，令劍丸再分兩道並加速萬劍外環。",
+      "fixedAffixes": [
+        {
+          "id": "m_km_sk",
+          "name": "太虛劍意",
+          "stat": "easternSkillLevel",
+          "value": 2,
+          "pantheonTag": "eastern",
+          "tier": 0
+        },
+        {
+          "id": "m_km_cdr",
+          "name": "流轉",
+          "stat": "cooldownReduction",
+          "value": 0.1,
+          "tier": 0
+        },
+        {
+          "id": "m_km_ar",
+          "name": "劍界",
+          "stat": "areaPct",
+          "value": 0.18,
+          "tier": 0
+        },
+        {
+          "id": "m_km_cr",
+          "name": "劍心",
+          "stat": "critChance",
+          "value": 0.08,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "taixu_swordbox_fx",
+        "label": "劍丸化三額外多分裂 2 劍，萬劍外環轉速 +25%。",
+        "specialEffects": {
+          "swordExtraSplit": 2,
+          "wanjianSpeedPct": 0.25
+        }
       }
     },
     {
       "id": "mythic_taiji_belt",
       "name": "兩儀鎮獄帶",
-      "baseId": "conduit_belt",
+      "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "eastern",
+      "branchId": "eastern_b",
+      "branchName": "五行符籙連鎖",
       "sprite": null,
       "enabled": true,
-      "minIlvl": 3,
-      "weight": 38,
-      "flavor": "玄鐵陰陽扣鎖住氣海，化殺意為生機。",
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "玄鐵陰陽扣鎖住氣海，暴烈催動五行相生與八卦玄鏡。",
       "fixedAffixes": [
-        { "id": "myth_tb_leech", "name": "吞靈", "stat": "lifeLeechPct", "value": 0.055, "tier": 0 },
-        { "id": "myth_tb_armor", "name": "不動如山", "stat": "armor", "value": 28, "tier": 0 },
-        { "id": "myth_tb_hp", "name": "氣海渾厚", "stat": "maxHp", "value": 95, "tier": 0 },
-        { "id": "myth_tb_cd", "name": "陰陽回環", "stat": "cooldownReduction", "value": 0.08, "tier": 0 }
+        {
+          "id": "m_tb_sk",
+          "name": "兩儀",
+          "stat": "easternSkillLevel",
+          "value": 1,
+          "pantheonTag": "eastern",
+          "tier": 0
+        },
+        {
+          "id": "m_tb_hp",
+          "name": "氣海渾厚",
+          "stat": "maxHp",
+          "value": 95,
+          "tier": 0
+        },
+        {
+          "id": "m_tb_arm",
+          "name": "不動如山",
+          "stat": "armor",
+          "value": 28,
+          "tier": 0
+        },
+        {
+          "id": "m_tb_lc",
+          "name": "吞靈",
+          "stat": "lifeLeechPct",
+          "value": 0.05,
+          "tier": 0
+        }
       ],
       "uniqueEffect": {
-        "id": "taiji_sustain",
-        "label": "環繞轉速 +18%，配合擊中汲血強化站擼續戰。",
-        "orbitSpeedBonus": 0.18
+        "id": "taiji_belt_fx",
+        "label": "五行相生爆傷 +40%，八卦玄鏡半徑 +20%，九天劫火冷卻 -20%。",
+        "specialEffects": {
+          "wuxingComboDmgBonus": 0.4,
+          "baguaMirrorRadiusPct": 0.2,
+          "jiutianCdReduction": 0.2
+        }
+      }
+    },
+    {
+      "id": "mythic_nuwa_scroll_helm",
+      "name": "女媧山河寶圖",
+      "baseId": "sacred_circlet",
+      "slot": "helm",
+      "pantheon": "eastern",
+      "branchId": "eastern_c",
+      "branchName": "封神異寶",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "社稷圖卷化為冠冕，包攬金剛琢吸彈與護盾靈丹。",
+      "fixedAffixes": [
+        {
+          "id": "m_ns_sk",
+          "name": "造化",
+          "stat": "easternSkillLevel",
+          "value": 1,
+          "pantheonTag": "eastern",
+          "tier": 0
+        },
+        {
+          "id": "m_ns_cdr",
+          "name": "山河",
+          "stat": "cooldownReduction",
+          "value": 0.12,
+          "tier": 0
+        },
+        {
+          "id": "m_ns_ar",
+          "name": "乾坤",
+          "stat": "areaPct",
+          "value": 0.22,
+          "tier": 0
+        },
+        {
+          "id": "m_ns_mf",
+          "name": "寶緣",
+          "stat": "magicFind",
+          "value": 0.2,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "nuwa_scroll_fx",
+        "label": "金剛琢吸彈上限翻倍、山河寶圖冷卻 -25%，八卦丹爐必額外噴出護盾丹。",
+        "specialEffects": {
+          "diamondRingDoubleCap": 1,
+          "shanheCdReduction": 0.25,
+          "danluGuaranteeShieldElixir": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_apollo_starbow",
+      "name": "阿波羅星穹神弓",
+      "baseId": "spirit_blade",
+      "slot": "weapon",
+      "pantheon": "greek",
+      "branchId": "greek_a",
+      "branchName": "日輪星穹射藝",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "日輪弦音激盪穹頂，貫日金箭洞穿重陣並直滿英雄桂冠。",
+      "fixedAffixes": [
+        {
+          "id": "m_ap_sk",
+          "name": "日輪聖射",
+          "stat": "greekSkillLevel",
+          "value": 2,
+          "pantheonTag": "greek",
+          "tier": 0
+        },
+        {
+          "id": "m_ap_as",
+          "name": "星弦",
+          "stat": "attackSpeedPct",
+          "value": 0.22,
+          "tier": 0
+        },
+        {
+          "id": "m_ap_cr",
+          "name": "耀準",
+          "stat": "critChance",
+          "value": 0.1,
+          "tier": 0
+        },
+        {
+          "id": "m_ap_dm",
+          "name": "灼光",
+          "stat": "damagePct",
+          "value": 0.24,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "apollo_starbow_fx",
+        "label": "貫日金箭穿透 +2，且天穹日輪光雨直接加速滿桂冠。",
+        "specialEffects": {
+          "arrowExtraPierce": 2,
+          "apolloFillLaurel": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_athena_aegis",
+      "name": "雅典娜雷鳴神盾",
+      "baseId": "spirit_talisman",
+      "slot": "offhand",
+      "pantheon": "greek",
+      "branchId": "greek_b",
+      "branchName": "奧林帕斯諸神兵裝",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "銅矛陣列與弧盾交鳴，化萬千敵彈為震天雷爆。",
+      "fixedAffixes": [
+        {
+          "id": "m_at_sk",
+          "name": "雅典軍略",
+          "stat": "greekSkillLevel",
+          "value": 1,
+          "pantheonTag": "greek",
+          "tier": 0
+        },
+        {
+          "id": "m_at_dm",
+          "name": "雷鳴",
+          "stat": "damagePct",
+          "value": 0.26,
+          "tier": 0
+        },
+        {
+          "id": "m_at_cd",
+          "name": "破敵",
+          "stat": "critDamage",
+          "value": 0.3,
+          "tier": 0
+        },
+        {
+          "id": "m_at_cdr",
+          "name": "神謀",
+          "stat": "cooldownReduction",
+          "value": 0.08,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "athena_aegis_fx",
+        "label": "場上避雷銅矛上限 +3，青銅弧盾吞彈反震傷 +50%。",
+        "specialEffects": {
+          "pylonMaxBonus": 3,
+          "shieldReflectBonus": 0.5
+        }
+      }
+    },
+    {
+      "id": "mythic_moirai_greaves",
+      "name": "摩伊賴命運金履",
+      "baseId": "sacred_greaves",
+      "slot": "boots",
+      "pantheon": "greek",
+      "branchId": "greek_c",
+      "branchName": "命運與奇蹟神殿",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "金履踏過命運絲網，牽連萬敵並早斷生機。",
+      "fixedAffixes": [
+        {
+          "id": "m_mo_sp",
+          "name": "疾命",
+          "stat": "moveSpeed",
+          "value": 42,
+          "tier": 0
+        },
+        {
+          "id": "m_mo_cd",
+          "name": "剪影",
+          "stat": "critDamage",
+          "value": 0.24,
+          "tier": 0
+        },
+        {
+          "id": "m_mo_cdr",
+          "name": "紡織",
+          "stat": "cooldownReduction",
+          "value": 0.08,
+          "tier": 0
+        },
+        {
+          "id": "m_mo_mf",
+          "name": "奇蹟",
+          "stat": "magicFind",
+          "value": 0.2,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "moirai_greaves_fx",
+        "label": "命運金絲串聯上限 +3，斷命金剪斬殺線 +6%。",
+        "specialEffects": {
+          "tetherMaxBonus": 3,
+          "executeLineBonus": 0.06
+        }
+      }
+    },
+    {
+      "id": "mythic_duat_sundisk",
+      "name": "冥河日盤護印",
+      "baseId": "spirit_talisman",
+      "slot": "offhand",
+      "pantheon": "egyptian",
+      "branchId": "egyptian_a",
+      "branchName": "陵墓大軍統帥",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "金日盤凝聚冥軍忠魂，軍隊越盛導神者越不可摧。",
+      "fixedAffixes": [
+        {
+          "id": "m_ds_sk",
+          "name": "陵軍統帥",
+          "stat": "egyptianSkillLevel",
+          "value": 1,
+          "pantheonTag": "egyptian",
+          "tier": 0
+        },
+        {
+          "id": "m_ds_hp",
+          "name": "砂盾",
+          "stat": "maxHp",
+          "value": 90,
+          "tier": 0
+        },
+        {
+          "id": "m_ds_arm",
+          "name": "石心",
+          "stat": "armor",
+          "value": 24,
+          "tier": 0
+        },
+        {
+          "id": "m_ds_mdm",
+          "name": "全軍威勢",
+          "stat": "minionDmgPct",
+          "value": 0.3,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "duat_sundisk_fx",
+        "label": "每存活 1 隻埃及單位減傷 +2%（上限 +20%）。",
+        "specialEffects": {
+          "egyptianMinionDrPerUnit": 0.02
+        }
+      }
+    },
+    {
+      "id": "mythic_khepri_scepter",
+      "name": "凱布利金日權杖",
+      "baseId": "spirit_blade",
+      "slot": "weapon",
+      "pantheon": "egyptian",
+      "branchId": "egyptian_b",
+      "branchName": "沙暴與金字塔",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "推動烈日巨球與黃金方尖碑，輾碎沙海重陣。",
+      "fixedAffixes": [
+        {
+          "id": "m_kh_sk",
+          "name": "烈日聖印",
+          "stat": "egyptianSkillLevel",
+          "value": 2,
+          "pantheonTag": "egyptian",
+          "tier": 0
+        },
+        {
+          "id": "m_kh_ar",
+          "name": "沙暴",
+          "stat": "areaPct",
+          "value": 0.22,
+          "tier": 0
+        },
+        {
+          "id": "m_kh_cdr",
+          "name": "軌跡",
+          "stat": "cooldownReduction",
+          "value": 0.08,
+          "tier": 0
+        },
+        {
+          "id": "m_kh_dm",
+          "name": "灼砂",
+          "stat": "damagePct",
+          "value": 0.3,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "khepri_scepter_fx",
+        "label": "滾日巨球滾速與尺寸上限 +35%，方尖碑上限 +2。",
+        "specialEffects": {
+          "sunBallBoostPct": 0.35,
+          "obeliskMaxBonus": 2
+        }
+      }
+    },
+    {
+      "id": "mythic_thoth_crown",
+      "name": "圖特翡翠天秤冕",
+      "baseId": "sacred_circlet",
+      "slot": "helm",
+      "pantheon": "egyptian",
+      "branchId": "egyptian_c",
+      "branchName": "真理天平審判",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "智慧書記官的天秤冕冠，加速清算並放大真理真傷。",
+      "fixedAffixes": [
+        {
+          "id": "m_th_sk",
+          "name": "真理書記",
+          "stat": "egyptianSkillLevel",
+          "value": 1,
+          "pantheonTag": "egyptian",
+          "tier": 0
+        },
+        {
+          "id": "m_th_cdr",
+          "name": "疾算",
+          "stat": "cooldownReduction",
+          "value": 0.14,
+          "tier": 0
+        },
+        {
+          "id": "m_th_reg",
+          "name": "翡翠息",
+          "stat": "hpRegen",
+          "value": 3.5,
+          "tier": 0
+        },
+        {
+          "id": "m_th_hp",
+          "name": "冥護",
+          "stat": "maxHp",
+          "value": 80,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "thoth_crown_fx",
+        "label": "天平清算真實傷害 +45%，且結算速度加快 25%。",
+        "specialEffects": {
+          "scaleTrueDmgBonus": 0.45,
+          "scaleSpeedPct": 0.25
+        }
+      }
+    },
+    {
+      "id": "mythic_michael_codex",
+      "name": "米迦勒律法聖典",
+      "baseId": "spirit_talisman",
+      "slot": "offhand",
+      "pantheon": "angelic",
+      "branchId": "angelic_a",
+      "branchName": "天界律法敕令",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "天界最高法典，違犯禁行與禁武敕令者必受倍量雷罰。",
+      "fixedAffixes": [
+        {
+          "id": "m_mc_sk",
+          "name": "最高律法",
+          "stat": "angelicSkillLevel",
+          "value": 2,
+          "pantheonTag": "angelic",
+          "tier": 0
+        },
+        {
+          "id": "m_mc_arm",
+          "name": "聖盾",
+          "stat": "armor",
+          "value": 34,
+          "tier": 0
+        },
+        {
+          "id": "m_mc_cdr",
+          "name": "裁定",
+          "stat": "cooldownReduction",
+          "value": 0.12,
+          "tier": 0
+        },
+        {
+          "id": "m_mc_ar",
+          "name": "法域",
+          "stat": "areaPct",
+          "value": 0.2,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "michael_codex_fx",
+        "label": "禁行敕令與禁武敕令天罰雷傷 +45% 且觸發雙倍審判槽。",
+        "specialEffects": {
+          "edictThunderDmgBonus": 0.45,
+          "edictVerdictDouble": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_seraph_harp",
+      "name": "熾羽聖詠金琴",
+      "baseId": "spirit_blade",
+      "slot": "weapon",
+      "pantheon": "angelic",
+      "branchId": "angelic_b",
+      "branchName": "聖歌交響與翼光",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "琴弦共振共生光束，灼燒倍增並定時庇護傭兵護盾。",
+      "fixedAffixes": [
+        {
+          "id": "m_sh_sk",
+          "name": "聖詠",
+          "stat": "angelicSkillLevel",
+          "value": 1,
+          "pantheonTag": "angelic",
+          "tier": 0
+        },
+        {
+          "id": "m_sh_dm",
+          "name": "光耀",
+          "stat": "damagePct",
+          "value": 0.26,
+          "tier": 0
+        },
+        {
+          "id": "m_sh_as",
+          "name": "急弦",
+          "stat": "attackSpeedPct",
+          "value": 0.16,
+          "tier": 0
+        },
+        {
+          "id": "m_sh_cdr",
+          "name": "和音",
+          "stat": "cooldownReduction",
+          "value": 0.1,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "seraph_harp_fx",
+        "label": "共生光束灼燒傷翻倍，且每 4s 替傭兵回盾（單人則回自身護盾）。",
+        "specialEffects": {
+          "symbioticDmgBonus": 1,
+          "symbioticMercShieldInterval": 4
+        }
+      }
+    },
+    {
+      "id": "mythic_saint_cube_belt",
+      "name": "聖徒立方金腰",
+      "baseId": "sacred_belt",
+      "slot": "belt",
+      "pantheon": "angelic",
+      "branchId": "angelic_c",
+      "branchName": "座天使幾何聖域",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "座天使幾何結界化為金腰，增設光輪並強效庇護傭兵。",
+      "fixedAffixes": [
+        {
+          "id": "m_sc_sk",
+          "name": "幾何聖域",
+          "stat": "angelicSkillLevel",
+          "value": 1,
+          "pantheonTag": "angelic",
+          "tier": 0
+        },
+        {
+          "id": "m_sc_arm",
+          "name": "白金",
+          "stat": "armor",
+          "value": 38,
+          "tier": 0
+        },
+        {
+          "id": "m_sc_hp",
+          "name": "剛體",
+          "stat": "maxHp",
+          "value": 115,
+          "tier": 0
+        },
+        {
+          "id": "m_sc_dr",
+          "name": "堅守",
+          "stat": "damageReductionPct",
+          "value": 0.08,
+          "tier": 0
+        },
+        {
+          "id": "m_sc_mdr",
+          "name": "立方庇護",
+          "stat": "mercDamageReductionPct",
+          "value": 0.35,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "saint_cube_fx",
+        "label": "交錯光輪數量 +2，六翼立方聖域庇護傭兵免傷 +35%。",
+        "specialEffects": {
+          "crossWheelExtraCount": 2
+        }
+      }
+    },
+    {
+      "id": "mythic_hyakki_scroll",
+      "name": "百鬼夜行繪卷",
+      "baseId": "spirit_talisman",
+      "slot": "offhand",
+      "pantheon": "japanese",
+      "branchId": "japanese_a",
+      "branchName": "陰陽式神軍勢",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "展開千妖墨卷，令荒神合體降靈所需靈能銳減。",
+      "fixedAffixes": [
+        {
+          "id": "m_hs_sk",
+          "name": "百鬼統領",
+          "stat": "japaneseSkillLevel",
+          "value": 2,
+          "pantheonTag": "japanese",
+          "tier": 0
+        },
+        {
+          "id": "m_hs_cdr",
+          "name": "速墨",
+          "stat": "cooldownReduction",
+          "value": 0.12,
+          "tier": 0
+        },
+        {
+          "id": "m_hs_mdm",
+          "name": "式神威壓",
+          "stat": "minionDmgPct",
+          "value": 0.32,
+          "tier": 0
+        },
+        {
+          "id": "m_hs_mf",
+          "name": "妖藏",
+          "stat": "magicFind",
+          "value": 0.18,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "hyakki_scroll_fx",
+        "label": "荒神合體降靈所需百鬼靈能 -30%。",
+        "specialEffects": {
+          "aragamiCostReduction": 0.3
+        }
+      }
+    },
+    {
+      "id": "mythic_amenomurakumo_katana",
+      "name": "天叢雲墨影太刀",
+      "baseId": "spirit_blade",
+      "slot": "weapon",
+      "pantheon": "japanese",
+      "branchId": "japanese_b",
+      "branchName": "刀劍三神器流",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "墨影神鋒斬開雲翳，寬幅居合二次爆墨雙倍炸裂。",
+      "fixedAffixes": [
+        {
+          "id": "m_am_sk",
+          "name": "神劍",
+          "stat": "japaneseSkillLevel",
+          "value": 1,
+          "pantheonTag": "japanese",
+          "tier": 0
+        },
+        {
+          "id": "m_am_cr",
+          "name": "刀意",
+          "stat": "critChance",
+          "value": 0.1,
+          "tier": 0
+        },
+        {
+          "id": "m_am_cd",
+          "name": "居合",
+          "stat": "critDamage",
+          "value": 0.34,
+          "tier": 0
+        },
+        {
+          "id": "m_am_as",
+          "name": "迅拔",
+          "stat": "attackSpeedPct",
+          "value": 0.16,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "amenomurakumo_fx",
+        "label": "水墨居合刀線寬度 +35%，且二次爆墨雙倍爆發。",
+        "specialEffects": {
+          "inkWidthPct": 0.35,
+          "inkDoubleBurst": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_tsukuyomi_mask",
+      "name": "月讀彼岸鬼面",
+      "baseId": "sacred_circlet",
+      "slot": "helm",
+      "pantheon": "japanese",
+      "branchId": "japanese_c",
+      "branchName": "黃泉百鬼夜行",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "緋色彼岸花紋鬼面，引導草人劇烈真傷並擴大花域。",
+      "fixedAffixes": [
+        {
+          "id": "m_tm_sk",
+          "name": "夜月",
+          "stat": "japaneseSkillLevel",
+          "value": 1,
+          "pantheonTag": "japanese",
+          "tier": 0
+        },
+        {
+          "id": "m_tm_cr",
+          "name": "幽凝",
+          "stat": "critChance",
+          "value": 0.09,
+          "tier": 0
+        },
+        {
+          "id": "m_tm_sp",
+          "name": "鬼步",
+          "stat": "moveSpeed",
+          "value": 22,
+          "tier": 0
+        },
+        {
+          "id": "m_tm_ar",
+          "name": "花域",
+          "stat": "areaPct",
+          "value": 0.18,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "tsukuyomi_mask_fx",
+        "label": "丑時草人轉導真傷再 +40%，且彼岸花域範圍 +25%。",
+        "specialEffects": {
+          "voodooTrueDmgBonus": 0.4,
+          "higanbanaRadiusPct": 0.25
+        }
+      }
+    },
+    {
+      "id": "mythic_garuda_bracers",
+      "name": "迦樓羅金羽護腕",
+      "baseId": "spirit_gloves",
+      "slot": "gloves",
+      "pantheon": "indian",
+      "branchId": "indian_a",
+      "branchName": "聖獸法相變身",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "金翅大鵬羽毛熔煉之護腕，切態留駐四成舊力且必暴擊。",
+      "fixedAffixes": [
+        {
+          "id": "m_gb_sk",
+          "name": "大鵬羽",
+          "stat": "indianSkillLevel",
+          "value": 1,
+          "pantheonTag": "indian",
+          "tier": 0
+        },
+        {
+          "id": "m_gb_as",
+          "name": "疾翅",
+          "stat": "attackSpeedPct",
+          "value": 0.16,
+          "tier": 0
+        },
+        {
+          "id": "m_gb_arm",
+          "name": "金羽",
+          "stat": "armor",
+          "value": 24,
+          "tier": 0
+        },
+        {
+          "id": "m_gb_hp",
+          "name": "法力",
+          "stat": "maxHp",
+          "value": 75,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "garuda_bracers_fx",
+        "label": "切態保留舊形態 40% 屬性，且切態脈衝必暴擊。",
+        "specialEffects": {
+          "stanceRetainFloor": 0.4,
+          "stancePulseGuaranteedCrit": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_vishnu_chakra",
+      "name": "毗濕奴神威法輪",
+      "baseId": "spirit_blade",
+      "slot": "weapon",
+      "pantheon": "indian",
+      "branchId": "indian_b",
+      "branchName": "千手曼荼羅神兵",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "旋轉不停的千刃金輪，加倍千手四兵齊揮並速展彩砂壇城。",
+      "fixedAffixes": [
+        {
+          "id": "m_vc_sk",
+          "name": "法輪威光",
+          "stat": "indianSkillLevel",
+          "value": 2,
+          "pantheonTag": "indian",
+          "tier": 0
+        },
+        {
+          "id": "m_vc_ar",
+          "name": "廣界",
+          "stat": "areaPct",
+          "value": 0.24,
+          "tier": 0
+        },
+        {
+          "id": "m_vc_cd",
+          "name": "破邪",
+          "stat": "critDamage",
+          "value": 0.36,
+          "tier": 0
+        },
+        {
+          "id": "m_vc_cdr",
+          "name": "輪迴",
+          "stat": "cooldownReduction",
+          "value": 0.08,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "vishnu_chakra_fx",
+        "label": "千手四兵齊揮數量 +2，且彩砂壇城擴張範圍 +30%。",
+        "specialEffects": {
+          "fourArmsExtraCount": 2,
+          "mandalaExpandPct": 0.3
+        }
+      }
+    },
+    {
+      "id": "mythic_sumeru_mala",
+      "name": "須彌苦行念珠",
+      "baseId": "sacred_amulet",
+      "slot": "amulet",
+      "pantheon": "indian",
+      "branchId": "indian_c",
+      "branchName": "七脈輪與三相業力",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "一百零八顆須彌菩提珠，急啟七脈輪並令第三眼必暴。",
+      "fixedAffixes": [
+        {
+          "id": "m_sm_all",
+          "name": "圓融",
+          "stat": "allSkillLevel",
+          "value": 1,
+          "tier": 0
+        },
+        {
+          "id": "m_sm_lc",
+          "name": "禪吸",
+          "stat": "lifeLeechPct",
+          "value": 0.045,
+          "tier": 0
+        },
+        {
+          "id": "m_sm_arm",
+          "name": "苦行",
+          "stat": "armor",
+          "value": 26,
+          "tier": 0
+        },
+        {
+          "id": "m_sm_hp",
+          "name": "法體",
+          "stat": "maxHp",
+          "value": 80,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "sumeru_mala_fx",
+        "label": "七脈輪開啟速度 +35%，且第三眼破盾束必暴擊。",
+        "specialEffects": {
+          "indianCoreChargePct": 0.35,
+          "thirdEyeGuaranteedCrit": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_void_astrolabe_robe",
+      "name": "虛空星軌法衣",
+      "baseId": "spirit_vestment",
+      "slot": "armor",
+      "pantheon": "goetia",
+      "branchId": "goetia_a",
+      "branchName": "空間星門折躍",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 1,
+      "weight": 48,
+      "flavor": "以星界絲線編織的法衣，擴大星門折躍與天體合相黑洞。",
+      "fixedAffixes": [
+        {
+          "id": "m_vr_sk",
+          "name": "星軌",
+          "stat": "goetiaSkillLevel",
+          "value": 1,
+          "pantheonTag": "goetia",
+          "tier": 0
+        },
+        {
+          "id": "m_vr_arm",
+          "name": "虛甲",
+          "stat": "armor",
+          "value": 30,
+          "tier": 0
+        },
+        {
+          "id": "m_vr_cdr",
+          "name": "折躍",
+          "stat": "cooldownReduction",
+          "value": 0.12,
+          "tier": 0
+        },
+        {
+          "id": "m_vr_hp",
+          "name": "星盾",
+          "stat": "maxHp",
+          "value": 105,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "void_robe_fx",
+        "label": "星門折躍範圍 +25%，天體合相黑洞半徑 +30%。",
+        "specialEffects": {
+          "stargateRadiusPct": 0.25,
+          "conjunctionRadiusPct": 0.3
+        }
+      }
+    },
+    {
+      "id": "mythic_solomon_72_crown",
+      "name": "所羅門七十二冠印",
+      "baseId": "spirit_circlet",
+      "slot": "helm",
+      "pantheon": "goetia",
+      "branchId": "goetia_b",
+      "branchName": "七十二柱魔典借力",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 4,
+      "weight": 40,
+      "flavor": "刻滿星鑰魔典紋章的權冠，翻頁時額外追加隨機印記。",
+      "fixedAffixes": [
+        {
+          "id": "m_s72_sk",
+          "name": "萬典之主",
+          "stat": "goetiaSkillLevel",
+          "value": 2,
+          "pantheonTag": "goetia",
+          "tier": 0
+        },
+        {
+          "id": "m_s72_cdr",
+          "name": "速翻",
+          "stat": "cooldownReduction",
+          "value": 0.14,
+          "tier": 0
+        },
+        {
+          "id": "m_s72_cd",
+          "name": "印爆",
+          "stat": "critDamage",
+          "value": 0.32,
+          "tier": 0
+        },
+        {
+          "id": "m_s72_dm",
+          "name": "冠威",
+          "stat": "damagePct",
+          "value": 0.18,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "solomon_72_fx",
+        "label": "每次魔典紋章翻頁額外追加 1 枚隨機魔典印記。",
+        "specialEffects": {
+          "sigilExtraCount": 1
+        }
+      }
+    },
+    {
+      "id": "mythic_philosopher_ring",
+      "name": "賢者黃金煉鑰戒",
+      "baseId": "sacred_signet",
+      "slot": "ring",
+      "pantheon": "goetia",
+      "branchId": "goetia_c",
+      "branchName": "煉金三原質反應",
+      "sprite": null,
+      "enabled": true,
+      "minIlvl": 8,
+      "weight": 34,
+      "flavor": "水銀與黃金交融的煉金指環，必多分裂液彈並翻倍點石成金。",
+      "fixedAffixes": [
+        {
+          "id": "m_pr_sk",
+          "name": "煉金真意",
+          "stat": "goetiaSkillLevel",
+          "value": 1,
+          "pantheonTag": "goetia",
+          "tier": 0
+        },
+        {
+          "id": "m_pr_mf",
+          "name": "秘金",
+          "stat": "magicFind",
+          "value": 0.26,
+          "tier": 0
+        },
+        {
+          "id": "m_pr_gd",
+          "name": "點金",
+          "stat": "goldGainPct",
+          "value": 0.3,
+          "tier": 0
+        },
+        {
+          "id": "m_pr_cr",
+          "name": "晶耀",
+          "stat": "critChance",
+          "value": 0.08,
+          "tier": 0
+        }
+      ],
+      "uniqueEffect": {
+        "id": "philosopher_ring_fx",
+        "label": "水銀液彈必多分裂 1 次，且點石成金噴金率與金額翻倍。",
+        "specialEffects": {
+          "mercuryExtraSplit": 1,
+          "goldConvertDouble": 1
+        }
       }
     }
   ],
-  "reservedMythics": [
-    { "id": "mythic_greek_reserved", "pantheon": "greek", "enabled": false, "name": "愛琴星弓預留暗金" },
-    { "id": "mythic_egyptian_reserved", "pantheon": "egyptian", "enabled": false, "name": "冥河日盤預留暗金" },
-    { "id": "mythic_angelic_reserved", "pantheon": "angelic", "enabled": false, "name": "熾羽聖盾預留暗金" },
-    { "id": "mythic_japanese_reserved", "pantheon": "japanese", "enabled": false, "name": "百鬼繪卷預留暗金" },
-    { "id": "mythic_indian_reserved", "pantheon": "indian", "enabled": false, "name": "梵林法輪預留暗金" },
-    { "id": "mythic_goetia_reserved", "pantheon": "goetia", "enabled": false, "name": "星鑰冠印預留暗金" }
-  ]
+  "reservedMythics": []
 }

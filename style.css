@@ -2118,3 +2118,119 @@ html, body {
 }
 
 
+
+/* Phase 4C：神諭手冊篩選列與 80 尊首領名冊 */
+.codex-subtabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.codex-subtabs .btn {
+  padding: 6px 4px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.codex-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 10px;
+}
+.codex-filter-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(12, 18, 30, 0.9);
+  color: #cbd5e1;
+  font-size: 0.71rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.codex-filter-chip:hover {
+  border-color: var(--fc, #fde68a);
+  color: #f8fafc;
+}
+.codex-filter-chip.active {
+  border-color: var(--fc, #fbbf24);
+  background: color-mix(in srgb, var(--fc, #fbbf24) 22%, rgba(12, 18, 30, 0.96));
+  color: #fef9c3;
+}
+.boss-tier-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: #cbd5e1;
+}
+.boss-tier-summary b {
+  color: #fde68a;
+}
+.boss-chapter-card {
+  padding: 9px 10px;
+}
+.boss-entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+.boss-entry-row {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(8, 12, 22, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.boss-entry-row.defeated {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(40, 28, 10, 0.45);
+}
+.boss-entry-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+.boss-entry-name {
+  color: #e2e8f0;
+  min-width: 0;
+}
+.boss-entry-row.defeated .boss-entry-name {
+  color: #fde68a;
+}
+.boss-entry-pos {
+  margin-left: auto;
+  font-size: 0.66rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+.boss-entry-desc {
+  margin-top: 2px;
+  font-size: 0.68rem;
+  line-height: 1.35;
+}
+.pd-set-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .codex-subtabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .codex-filter-chip {
+    padding: 4px 7px;
+    font-size: 0.68rem;
+  }
+  .boss-entry-pos {
+    margin-left: 0;
+    width: 100%;
+  }
+}

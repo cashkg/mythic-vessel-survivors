@@ -244,7 +244,7 @@ async function bootstrap() {
     appState.persistent.shared.stats.runsCleared = (appState.persistent.shared.stats.runsCleared || 0) + 1;
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
-    const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: effMf }, data);
+    const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId }, data);
     for (const drop of clearDrops) {
       handleLootPickup(drop);
     }
@@ -758,6 +758,25 @@ async function bootstrap() {
         playerShield: appState.run?.player?.shield || 0,
       };
     },
+    getPhase4CSummary: () => {
+      const codex = appState.persistent.shared.codex || {};
+      const stats = computeHeroStats(appState.persistent, appState.run, data);
+      return {
+        resonanceCount: (data.maps.activeResonances || []).length,
+        equipmentSetCount: [...(data.maps.equipmentSets?.values() || [])].filter((s) => s.enabled).length,
+        setPieceCount: (data.maps.activeSetPieces || []).length,
+        mythicCount: (data.maps.activeMythics || []).length,
+        reservedMythicCount: (data.mythics?.reservedMythics || []).length,
+        bossCatalogCount: (data.maps.bossIds || []).length,
+        codexBossesFound: (codex.bosses || []).length,
+        codexSetPiecesFound: (codex.setPieces || []).length,
+        codexMythicsFound: (codex.mythics || []).length,
+        specialEffects: { ...(stats.specialEffects || {}) },
+        bossDamagePct: stats.bossDamagePct || 0,
+        armorPenaltyResist: stats.armorPenaltyResist || 0,
+        mercDamageReductionPct: stats.mercDamageReductionPct || 0,
+      };
+    },
     getRunSummary: () =>
       appState.run
         ? {
@@ -833,11 +852,22 @@ async function bootstrap() {
       onWaveStart: (waveNum, totalWaves) => ui.showToast(`第 ${waveNum}/${totalWaves} 波怪物來襲！`, "info"),
       onMiniBossSpawn: (boss, waveNum, totalWaves) =>
         ui.showToast(`第 ${waveNum}/${totalWaves} 波小首領現身：${boss.name}！`, "warn"),
-      onMiniBossDefeated: (boss) => ui.showToast(`討伐小首領：${boss.name}！`, "mythic"),
+      onMiniBossDefeated: (boss) => {
+        ui.showToast(`討伐小首領：${boss.name}！`, "mythic");
+        if (recordCodexDiscovery(appState.persistent, "bosses", boss.templateId || boss.id)) {
+          ui.showToast(`首領名冊新收錄：${boss.name}`, "info");
+          persist();
+        }
+      },
       onBossSpawn: (boss) =>
         ui.showToast(`${boss.isSubBoss ? "關底副王降臨" : "關底大首領降臨"}：${boss.name}！`, "warn"),
-      onBossDefeated: (boss) =>
-        ui.showToast(`${boss.isSubBoss ? "擊敗副王" : "擊敗關底大首領"}：${boss.name}！`, "mythic"),
+      onBossDefeated: (boss) => {
+        ui.showToast(`${boss.isSubBoss ? "擊敗副王" : "擊敗關底大首領"}：${boss.name}！`, "mythic");
+        if (recordCodexDiscovery(appState.persistent, "bosses", boss.templateId || boss.id)) {
+          ui.showToast(`首領名冊新收錄：${boss.name}`, "info");
+          persist();
+        }
+      },
       onEventNotice: (msg, tone) => ui.showToast(msg, tone || "info"),
     });
 
