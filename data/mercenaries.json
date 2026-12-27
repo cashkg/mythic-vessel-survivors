@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 2,
+  "equipSlots": ["weapon", "armor", "helm"],
+  "repairCostBase": 60,
+  "repairCostPerLevel": 25,
+  "runewordAuraShareRatio": 0.5,
+  "potionSplashHealPct": 0.45,
+  "models": [
+    {
+      "id": "merc_aegis",
+      "name": "重裝盾衛",
+      "shortName": "盾衛",
+      "role": "前排坦護・護甲回血光環",
+      "sprite": "./assets/sprites/merc_aegis.png",
+      "color": "#38bdf8",
+      "description": "玄鐵符文重裝機兵，主動迎敵揮斬長戟，並展開堅壁光環強化導體護甲與再生。",
+      "attackType": "melee_cleave",
+      "baseHp": 320,
+      "hpPerLevel": 42,
+      "baseDmg": 24,
+      "dmgPerLevel": 4.2,
+      "baseArmor": 32,
+      "armorPerLevel": 3.5,
+      "attackCooldown": 1.15,
+      "attackRange": 105,
+      "projectileSpeed": 0,
+      "aoeRadius": 88,
+      "moveSpeed": 215,
+      "aura": {
+        "name": "堅壁力場",
+        "description": "提升導體護甲、生命回復與最大生命。",
+        "base": { "armor": 14, "hpRegen": 2.2, "maxHp": 40 },
+        "perLevel": { "armor": 0.9, "hpRegen": 0.14, "maxHp": 3.5 }
+      }
+    },
+    {
+      "id": "merc_gunner",
+      "name": "脈衝砲手",
+      "shortName": "砲手",
+      "role": "中距火力・攻速暴擊光環",
+      "sprite": "./assets/sprites/merc_gunner.png",
+      "color": "#f59e0b",
+      "description": "青銅黑曜雙管機砲機兵，游走轟擊高威脅目標，並以超頻脈衝提升導體攻速與暴擊率。",
+      "attackType": "ranged_bolt",
+      "baseHp": 215,
+      "hpPerLevel": 28,
+      "baseDmg": 34,
+      "dmgPerLevel": 5.8,
+      "baseArmor": 18,
+      "armorPerLevel": 2.0,
+      "attackCooldown": 0.78,
+      "attackRange": 360,
+      "projectileSpeed": 520,
+      "aoeRadius": 0,
+      "moveSpeed": 235,
+      "aura": {
+        "name": "超頻脈衝",
+        "description": "提升導體攻速、暴擊率與暴擊傷害。",
+        "base": { "attackSpeedPct": 0.08, "critChance": 0.04, "critDamage": 0.12 },
+        "perLevel": { "attackSpeedPct": 0.004, "critChance": 0.0015, "critDamage": 0.008 }
+      }
+    },
+    {
+      "id": "merc_astral",
+      "name": "星核法機",
+      "shortName": "法機",
+      "role": "奧術支援・冷卻增傷光環",
+      "sprite": "./assets/sprites/merc_astral.png",
+      "color": "#c084fc",
+      "description": "懸浮星盤黑曜奧術機核，射出爆裂星能法球，並透過星軌共鳴強化導體冷卻縮減與神力傷害。",
+      "attackType": "arcane_orb",
+      "baseHp": 195,
+      "hpPerLevel": 25,
+      "baseDmg": 30,
+      "dmgPerLevel": 5.2,
+      "baseArmor": 16,
+      "armorPerLevel": 1.8,
+      "attackCooldown": 1.28,
+      "attackRange": 390,
+      "projectileSpeed": 380,
+      "aoeRadius": 74,
+      "moveSpeed": 240,
+      "aura": {
+        "name": "星軌諧振",
+        "description": "提升導體冷卻縮減、神力傷害與範圍擴大。",
+        "base": { "cooldownReduction": 0.05, "damagePct": 0.09, "areaPct": 0.06 },
+        "perLevel": { "cooldownReduction": 0.002, "damagePct": 0.005, "areaPct": 0.003 }
+      }
+    }
+  ]
+}

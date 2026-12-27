@@ -43,6 +43,7 @@ export function backfillCodexFromState(persistent) {
   for (const item of shared.stash || []) checkItem(item);
   for (const ch of persistent.characters || []) {
     for (const item of Object.values(ch.equipped || {})) checkItem(item);
+    for (const item of Object.values(ch.merc?.equipped || {})) checkItem(item);
     for (const item of ch.bag || []) checkItem(item);
   }
 }
@@ -64,10 +65,11 @@ function nextBreakpoint(current, tiers) {
   return { next: null, gap: 0 };
 }
 
-export function computeBreakpointsReport(heroStats, data) {
+export function computeBreakpointsReport(heroStats, data, difficulty = null) {
   const rules = data.vessels.combatRules;
   const mfFormula = data.treasure.magicFindFormula;
-  const mfPct = Math.max(0, (heroStats.magicFind || 0) * 100);
+  const mfBonus = Math.max(0, Number(difficulty?.mfBonus) || 0);
+  const mfPct = Math.max(0, ((heroStats.magicFind || 0) + mfBonus) * 100);
   const mfMult = (factor) => {
     const eff = mfPct * factor;
     if (eff <= 0) return 1;
@@ -79,7 +81,12 @@ export function computeBreakpointsReport(heroStats, data) {
   const crit = heroStats.critChance || 0;
   const leech = heroStats.lifeLeechPct || 0;
   const armor = heroStats.armor || 0;
-  const armorRed = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
+  const rawArmorRed = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
+  const armorPenalty = Math.max(0, Number(difficulty?.armorReductionPenalty) || 0);
+  const effArmorRed = Math.max(0, rawArmorRed - armorPenalty);
+  const leechEff = difficulty?.leechEfficiency !== undefined ? Number(difficulty.leechEfficiency) : 1.0;
+  const effLeech = leech * leechEff;
+  const diffLabel = difficulty?.name || "凡塵";
 
   const aspdTiers = [0.15, 0.35, 0.6, 0.9, 1.35];
   const cdrTiers = [0.15, 0.25, 0.35, 0.45, rules.maxCooldownReduction];
@@ -90,6 +97,7 @@ export function computeBreakpointsReport(heroStats, data) {
   const channelInterval = Math.max(0.08, 0.18 / (1 + aspd));
 
   return {
+    difficultyLabel: diffLabel,
     rows: [
       {
         label: "引導／攻速加成",
@@ -119,19 +127,19 @@ export function computeBreakpointsReport(heroStats, data) {
         scale: 100,
       },
       {
-        label: "擊中汲血",
-        currentText: `${(leech * 100).toFixed(1)}% / 25%`,
-        effectText: `擊殺回血 +${(heroStats.lifeOnKill || 0).toFixed(1)}`,
-        pct: Math.min(100, (leech / 0.25) * 100),
+        label: `擊中汲血（${diffLabel} 實效）`,
+        currentText: `${(effLeech * 100).toFixed(1)}%（面板 ${(leech * 100).toFixed(1)}%）`,
+        effectText: `${diffLabel} 效率 ${(leechEff * 100).toFixed(0)}% · 擊殺回血 +${(heroStats.lifeOnKill || 0).toFixed(1)}`,
+        pct: Math.min(100, (effLeech / 0.25) * 100),
         bp: nextBreakpoint(leech, leechTiers),
         unit: "%",
         scale: 100,
       },
       {
-        label: "護甲減傷",
-        currentText: `${(armorRed * 100).toFixed(1)}% / ${(rules.maxArmorReduction * 100).toFixed(0)}%`,
-        effectText: `當前護甲 ${Math.round(armor)}（上限需 ${Math.round((rules.armorConstant * rules.maxArmorReduction) / (1 - rules.maxArmorReduction))}）`,
-        pct: Math.min(100, (armorRed / rules.maxArmorReduction) * 100),
+        label: `護甲減傷（${diffLabel} 實效）`,
+        currentText: `${(effArmorRed * 100).toFixed(1)}%（原始 ${(rawArmorRed * 100).toFixed(1)}%）`,
+        effectText: `護甲 ${Math.round(armor)}${armorPenalty > 0 ? ` · 壓制 -${(armorPenalty * 100).toFixed(0)}%` : " · 無壓制"}`,
+        pct: Math.min(100, (effArmorRed / rules.maxArmorReduction) * 100),
         bp: { next: null, gap: 0 },
         unit: "%",
         scale: 100,

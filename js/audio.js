@@ -256,6 +256,20 @@ export function createAudioEngine(initialPrefs = {}) {
     tone(640, 520, 0.06, "sine", 0.09, 0.03);
   }
 
+  function playMercRepair() {
+    if (!canPlay("merc_repair", 140)) return;
+    tone(420, 740, 0.14, "triangle", 0.16, 0);
+    tone(840, 1240, 0.2, "sine", 0.14, 0.08);
+    noiseBurst(0.08, 2000, 0.08, 0.02);
+  }
+
+  function playMercDown() {
+    if (!canPlay("merc_down", 240)) return;
+    noiseBurst(0.24, 420, 0.2, 0);
+    tone(240, 78, 0.34, "sawtooth", 0.18, 0.02);
+    tone(180, 62, 0.28, "triangle", 0.14, 0.12);
+  }
+
   return {
     unlock,
     setMuted,
@@ -280,5 +294,7 @@ export function createAudioEngine(initialPrefs = {}) {
     playRuneDrop,
     playRuneword,
     playCharmPlace,
+    playMercRepair,
+    playMercDown,
   };
 }

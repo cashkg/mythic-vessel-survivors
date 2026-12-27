@@ -17,6 +17,7 @@ export const DATA_FILES = Object.freeze({
   runes: "runes.json",
   runewords: "runewords.json",
   charms: "charms.json",
+  mercenaries: "mercenaries.json",
 });
 
 const REQUIRED_KEYS = Object.freeze({
@@ -29,10 +30,11 @@ const REQUIRED_KEYS = Object.freeze({
   sets: ["resonances"],
   treasure: ["rarities", "treasureClasses", "defaultFilter"],
   forgeRules: ["currencies", "salvageYields", "recipes"],
-  realms: ["enemies", "eliteConfig", "realms"],
+  realms: ["enemies", "eliteConfig", "realms", "difficulties", "fearRealm"],
   runes: ["runes", "upgradeConfig"],
   runewords: ["triggerRules", "runewords"],
   charms: ["gridWidth", "gridHeight", "shapes", "prefixes", "suffixes"],
+  mercenaries: ["equipSlots", "models"],
 });
 
 export function buildDataMaps(raw) {
@@ -191,6 +193,25 @@ export function buildDataMaps(raw) {
     craftStyles.set(cs.id, cs);
   }
 
+  const difficulties = new Map();
+  const difficultyOrder = [];
+  for (const diff of raw.realms.difficulties || []) {
+    difficulties.set(diff.id, diff);
+    difficultyOrder.push(diff);
+  }
+
+  const fearAffixes = new Map();
+  for (const fa of raw.realms.fearRealm?.affixes || []) {
+    fearAffixes.set(fa.id, fa);
+  }
+
+  const mercenaries = new Map();
+  const mercenaryOrder = [];
+  for (const m of raw.mercenaries?.models || []) {
+    mercenaries.set(m.id, m);
+    mercenaryOrder.push(m);
+  }
+
   return {
     ...raw,
     maps: {
@@ -221,6 +242,11 @@ export function buildDataMaps(raw) {
       activeRealms,
       stages,
       stageOrder,
+      difficulties,
+      difficultyOrder,
+      fearAffixes,
+      mercenaries,
+      mercenaryOrder,
       runes,
       runesByPantheon,
       runewords,

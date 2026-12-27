@@ -12,6 +12,13 @@ import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from
 import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
 import { formatStatValue, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible } from "./loot.js";
 import {
+  MERC_SLOTS,
+  collectMercAuraBonuses,
+  computeMercStats,
+  getMercModel,
+  getMercRepairCost,
+} from "./mercenary.js";
+import {
   canConvertRune,
   canSocketRuneIntoItem,
   canUpgradeRune,
@@ -29,7 +36,9 @@ import {
   getActiveCharacter,
   getAltarTotalSpent,
   getAltarUpgradeCost,
+  getCharDifficultyProgress,
   getCharXpToNext,
+  getDifficultyDef,
   getDivinityRespecCost,
   getEffectiveSkillParams,
   getInvestedPointsTotal,
@@ -548,8 +557,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const bl = data.maps.bloodlines.get(char.bloodlineId);
     const pDef = data.maps.pantheons.get(char.pantheonId);
     const stats = computeHeroStats(persistent, null, data);
-    const unlockedSet = new Set(char.unlockedStageIds);
-    const clearedSet = new Set(char.clearedStageIds);
+    const diff = getDifficultyDef(char.selectedDifficultyId || "mortal", data);
+    const diffProg = getCharDifficultyProgress(char, diff.id, data);
+    const unlockedSet = new Set(diffProg.unlockedStageIds);
+    const clearedSet = new Set(diffProg.clearedStageIds);
+    const unlockedDiffs = new Set(char.unlockedDifficulties || ["mortal"]);
+    const totalStages = data.maps.stageOrder.length;
     const charXpNext = getCharXpToNext(char.level, data);
     const charXpPct = Math.max(0, Math.min(100, ((char.xp || 0) / Math.max(1, charXpNext)) * 100));
     const bagCap = data.vessels.characterProgression?.characterBagCapacity ?? data.vessels.progression.bagCapacity;
@@ -559,48 +572,176 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const charmBoxCount = (char.charmBox || []).length;
     const unidCharmCount = (shared.charmBag || []).filter((c) => c && c.identified === false).length;
     const totalRunes = getTotalRuneCount(persistent);
+    const mercModel = getMercModel(char, data);
+    const mercDead = Boolean(char.merc?.dead);
+    const frCfg = data.realms.fearRealm || {};
+    const fear = char.fearRealm || { unlocked: false, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
+    const isFearMode = appState.townMode === "fear";
 
-    const realmCards = data.realms.realms
-      .map((realm) => {
-        const rpDef = data.maps.pantheons.get(realm.pantheon);
-        if (!realm.enabled) {
-          return `
-            <div class="realm-card reserved">
-              <div class="realm-head">
-                <span style="color:${rpDef?.color || "#94a3b8"}">${escapeHtml(rpDef?.icon || "✦")} ${escapeHtml(realm.name.replace("（預留）", ""))}</span>
-                <span class="tag-reserved">預留神界</span>
-              </div>
-              <p class="muted-sm">${escapeHtml(rpDef?.description || "後續版本開放")}</p>
-            </div>
-          `;
-        }
-        const stageButtons = realm.stages
-          .map((st) => {
-            const isUnlocked = unlockedSet.has(st.id);
-            const isCleared = clearedSet.has(st.id);
-            const isSelected = char.selectedStageId === st.id;
-            return `
-              <button class="stage-chip ${isSelected ? "selected" : ""} ${isCleared ? "cleared" : ""}"
-                data-action="select-stage" data-stage-id="${escapeHtml(st.id)}" ${isUnlocked ? "" : "disabled"}>
-                <span class="stage-name">${escapeHtml(st.name)} ${isCleared ? "✓" : ""}</span>
-                <span class="stage-meta">iLvl ${st.ilvl} · ${st.durationSeconds}s${isUnlocked ? "" : " · 未解鎖"}</span>
-              </button>
-            `;
-          })
-          .join("");
+    const diffButtons = (data.maps.difficultyOrder || [])
+      .map((d) => {
+        const isUnlocked = unlockedDiffs.has(d.id);
+        const prog = getCharDifficultyProgress(char, d.id, data);
+        const isActive = !isFearMode && diff.id === d.id;
         return `
-          <div class="realm-card" style="--rc:${rpDef?.color || "#38bdf8"}">
-            <div class="realm-head">
-              <span>${escapeHtml(rpDef?.icon || "")} ${escapeHtml(realm.name)}</span>
-              <span class="pantheon-mini">${escapeHtml(rpDef?.shortName || "")}</span>
-            </div>
-            <div class="stage-grid">${stageButtons}</div>
-          </div>
+          <button class="diff-btn ${isActive ? "active" : ""} ${isUnlocked ? "" : "locked"}"
+            style="--dc:${d.color}"
+            data-action="select-difficulty" data-diff-id="${escapeHtml(d.id)}"
+            ${isUnlocked ? "" : "disabled"}>
+            <span class="diff-btn-title">${isUnlocked ? "" : "🔒 "}${escapeHtml(d.name)}</span>
+            <span class="diff-btn-meta">${isUnlocked ? `${prog.clearedStageIds.length} / ${totalStages} 通關` : "破前一難度第8章"}</span>
+          </button>
         `;
       })
       .join("");
 
+    const fearBtn = `
+      <button class="diff-btn fear-btn ${isFearMode ? "active" : ""} ${fear.unlocked ? "" : "locked"}"
+        data-action="open-fear-panel">
+        <span class="diff-btn-title">${fear.unlocked ? "🔥 " : "🔒 "}恐懼領域</span>
+        <span class="diff-btn-meta">${fear.unlocked ? `最高 T${fear.highestClearedTier || 0}` : "破神譴第8章"}</span>
+      </button>
+    `;
+
+    let mainAreaHtml = "";
+    if (isFearMode) {
+      const allAffixesHtml = (frCfg.affixes || [])
+        .map(
+          (af) =>
+            `<span class="fear-affix-pill" style="--ac:${af.color}" title="${escapeHtml(af.description || "")}">${escapeHtml(af.label)}：${escapeHtml(af.description || "")}</span>`
+        )
+        .join("");
+
+      if (!fear.unlocked) {
+        mainAreaHtml = `
+          <div class="fear-panel locked">
+            <div class="fear-panel-head">
+              <h3>🔒 恐懼領域（尚未解鎖）</h3>
+              <span class="tag-reserved">無上限終局模式</span>
+            </div>
+            <p class="muted-sm" style="margin:0">
+              通關「<strong>神譴</strong>」難度第 8 章《七十二柱深淵・魔王座》即可正式開啟無上限恐懼領域。每場隨機抽選 1 座章節地圖與 1 尊邪惡首領，並疊加 1～2 條恐懼詞綴。
+            </p>
+            <div class="section-title" style="margin:4px 0 0">恐懼詞綴預覽（6 種）</div>
+            <div class="fear-affix-grid">${allAffixesHtml}</div>
+          </div>
+        `;
+      } else {
+        const highest = fear.highestClearedTier || 0;
+        const maxSel = Math.max(1, highest + 1);
+        const selTier = Math.max(1, Math.min(maxSel, fear.selectedTier || 1));
+        const tierIlvl = (frCfg.baseIlvl || 76) + (selTier - 1) * (frCfg.ilvlPerTier || 3);
+        const hpMult = Math.pow(frCfg.hpGrowthPerTier || 1.22, selTier - 1);
+        const dmgMult = Math.pow(frCfg.dmgGrowthPerTier || 1.12, selTier - 1);
+        const mfPct = Math.round(((frCfg.mfBonusBase || 1.0) + (selTier - 1) * (frCfg.mfBonusPerTier || 0.08)) * 100);
+        const xpMult = (frCfg.xpMultBase || 5.5) + (selTier - 1) * (frCfg.xpMultPerTier || 0.25);
+        const goldMult = (frCfg.goldMultBase || 4.5) + (selTier - 1) * (frCfg.goldMultPerTier || 0.2);
+        const affixCount = selTier >= 5 ? 2 : 1;
+
+        const quickSet = new Set([1]);
+        for (const t of [5, 10, 15, 20, 30, 50]) {
+          if (t <= highest) quickSet.add(t);
+        }
+        if (highest >= 1) quickSet.add(highest);
+        quickSet.add(maxSel);
+        const quickChips = [...quickSet]
+          .sort((a, b) => a - b)
+          .map(
+            (t) =>
+              `<button class="fear-chip ${t === selTier ? "active" : ""}" data-action="fear-tier-set" data-tier="${t}">${t === maxSel && t > highest ? `衝層 T${t}` : `T${t}`}</button>`
+          )
+          .join("");
+
+        mainAreaHtml = `
+          <div class="fear-panel">
+            <div class="fear-panel-head">
+              <h3>🔥 恐懼領域指揮台（最高通關 T${highest}）</h3>
+              <span class="diff-penalty-tag">護甲壓制 -${Math.round((frCfg.armorReductionPenalty ?? 0.3) * 100)}% · 汲血實效 ${Math.round((frCfg.leechEfficiency ?? 0.42) * 100)}%</span>
+            </div>
+            <div class="fear-tier-controls">
+              <button class="btn btn-sm btn-ghost" data-action="fear-tier-step" data-delta="-10">-10</button>
+              <button class="btn btn-sm btn-ghost" data-action="fear-tier-step" data-delta="-1">-1</button>
+              <input class="fear-tier-input" type="number" min="1" max="${maxSel}" value="${selTier}" data-fear-tier-input aria-label="選擇恐懼領域層數">
+              <button class="btn btn-sm btn-ghost" data-action="fear-tier-step" data-delta="1">+1</button>
+              <button class="btn btn-sm btn-ghost" data-action="fear-tier-step" data-delta="10">+10</button>
+              <span class="muted-sm">可選範圍：T1 ～ T${maxSel}</span>
+            </div>
+            <div class="fear-quick-row">${quickChips}</div>
+            <label class="toggle-row" style="font-size:0.8rem">
+              <input type="checkbox" data-fear-autopush ${fear.autoPushNext ? "checked" : ""}>
+              通關自動往下一層衝刺（取消則鎖定目前層數反覆刷寶）
+            </label>
+            <div class="fear-scale-grid">
+              <div><span>掉落物等</span><strong>iLvl ${tierIlvl}</strong></div>
+              <div><span>怪物血量倍率</span><strong>×${hpMult >= 100 ? hpMult.toFixed(0) : hpMult.toFixed(2)}</strong></div>
+              <div><span>怪物傷害倍率</span><strong>×${dmgMult >= 100 ? dmgMult.toFixed(0) : dmgMult.toFixed(2)}</strong></div>
+              <div><span>恐懼詞綴數</span><strong>${affixCount} 條（隨機）</strong></div>
+              <div><span>尋寶率加成</span><strong>+${mfPct}% MF</strong></div>
+              <div><span>角色經驗倍率</span><strong>×${xpMult.toFixed(2)}</strong></div>
+              <div><span>金幣掉落倍率</span><strong>×${goldMult.toFixed(2)}</strong></div>
+              <div><span>精英詞綴數</span><strong>${frCfg.eliteAffixCount || 3} 詞綴</strong></div>
+            </div>
+            <div class="section-title" style="margin:2px 0 0">隨機詞綴池（6 種）</div>
+            <div class="fear-affix-grid">${allAffixesHtml}</div>
+            <div>
+              <button class="btn btn-primary" data-action="start-fear-run">⚔ 進入恐懼領域 第 ${selTier} 層</button>
+            </div>
+          </div>
+        `;
+      }
+    } else {
+      const realmCards = data.realms.realms
+        .map((realm, idx) => {
+          const rpDef = data.maps.pantheons.get(realm.pantheon);
+          const chNum = realm.chapter || idx + 1;
+          const stageButtons = (realm.stages || [])
+            .map((st) => {
+              const isUnlocked = unlockedSet.has(st.id);
+              const isCleared = clearedSet.has(st.id);
+              const isSelected = char.selectedStageId === st.id;
+              const adjIlvl = st.ilvl + (diff.ilvlOffset || 0);
+              const bossName = data.maps.enemies.get(st.bossId)?.name || "";
+              return `
+                <button class="stage-chip ${isSelected ? "selected" : ""} ${isCleared ? "cleared" : ""}"
+                  data-action="select-stage" data-stage-id="${escapeHtml(st.id)}" ${isUnlocked ? "" : "disabled"}>
+                  <span class="stage-name">${escapeHtml(st.name)} ${isCleared ? "✓" : ""}</span>
+                  <span class="stage-meta">iLvl ${adjIlvl} · ${st.durationSeconds}s${bossName ? ` · ${escapeHtml(bossName)}` : ""}${isUnlocked ? "" : " · 未解鎖"}</span>
+                </button>
+              `;
+            })
+            .join("");
+          return `
+            <div class="realm-card" style="--rc:${rpDef?.color || "#38bdf8"}">
+              <div class="realm-head">
+                <span><span class="chapter-badge">第 ${chNum} 章</span>${escapeHtml(rpDef?.icon || "")} ${escapeHtml(realm.name)}</span>
+                <span class="pantheon-mini">${escapeHtml(rpDef?.shortName || "")}</span>
+              </div>
+              <div class="stage-grid">${stageButtons}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      const diffMetaBanner = `
+        <div class="diff-meta-banner" style="--dc:${diff.color}">
+          <strong>【${escapeHtml(diff.name)}】</strong>
+          <span>${escapeHtml(diff.description || "")}</span>
+          <span class="diff-bonus-tag">精英 ${diff.eliteAffixCount || 1} 詞綴</span>
+          <span class="diff-bonus-tag">iLvl +${diff.ilvlOffset || 0}</span>
+          <span class="diff-bonus-tag">MF +${Math.round((diff.mfBonus || 0) * 100)}%</span>
+          ${(diff.armorReductionPenalty || 0) > 0 ? `<span class="diff-penalty-tag">護甲壓制 -${Math.round(diff.armorReductionPenalty * 100)}%</span>` : ""}
+          ${(diff.leechEfficiency ?? 1) < 1 ? `<span class="diff-penalty-tag">汲血實效 ${Math.round(diff.leechEfficiency * 100)}%</span>` : ""}
+        </div>
+      `;
+      mainAreaHtml = `${diffMetaBanner}<div class="realm-grid">${realmCards}</div>`;
+    }
+
     const selectedStage = data.maps.stages.get(char.selectedStageId) || data.maps.stageOrder[0];
+    const primaryCtaHtml = isFearMode
+      ? fear.unlocked
+        ? `<button class="btn btn-primary" data-action="start-fear-run">🔥 進入恐懼領域 第 ${Math.max(1, Math.min(Math.max(1, (fear.highestClearedTier || 0) + 1), fear.selectedTier || 1))} 層</button>`
+        : `<button class="btn btn-primary" disabled>🔒 尚未解鎖恐懼領域</button>`
+      : `<button class="btn btn-primary" data-action="start-run">⚔ 出擊：${escapeHtml(diff.shortName)}・${escapeHtml(selectedStage?.name || "")}</button>`;
 
     townOverlay.innerHTML = `
       <div class="town-shell bevel-panel">
@@ -630,12 +771,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
         </header>
         <div class="town-toolbar">
-          <button class="btn btn-primary" data-action="start-run">⚔ 出擊：${escapeHtml(selectedStage?.name || "")}</button>
+          ${primaryCtaHtml}
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="tree">
             神格樹${char.unspentPoints > 0 ? ` <span class="badge-dot">+${char.unspentPoints}</span>` : ""}
           </button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="gear">
             10格裝備/倉庫 (${char.bag.length}/${bagCap}｜倉${shared.stash.length})${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}
+          </button>
+          <button class="btn btn-secondary" data-action="open-drawer" data-tab="merc">
+            機械傭兵（${escapeHtml(mercModel?.shortName || "盾衛")}）${mercDead ? ` <span class="badge-danger">破損</span>` : ""}
           </button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="charms">
             4×4 咒符 (${charmBoxCount})${unidCharmCount > 0 ? ` <span class="badge-unid">?${unidCharmCount}</span>` : ""}
@@ -651,7 +795,11 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <button class="btn btn-ghost" data-action="toggle-fullscreen">⛶ 全螢幕</button>
           <button class="btn btn-ghost" data-action="back-title">切換角色</button>
         </div>
-        <div class="realm-grid">${realmCards}</div>
+        <div class="diff-bar" role="tablist" aria-label="難度與恐懼領域選擇">
+          ${diffButtons}
+          ${fearBtn}
+        </div>
+        ${mainAreaHtml}
       </div>
     `;
     updateFullscreenButtons();
@@ -665,6 +813,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const xpPct = Math.max(0, Math.min(100, (run.xp / Math.max(1, run.xpToNext)) * 100));
     const remSec = Math.max(0, Math.ceil(run.stage.durationSeconds - run.elapsed));
     const boss = run.bossIdRef ? run.enemies.find((e) => e.id === run.bossIdRef) : null;
+    const diff = getDifficultyDef(run.difficultyId || char.selectedDifficultyId || "mortal", appState.data);
 
     const skillTiles = run.skills
       .map((s) => {
@@ -691,6 +840,32 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const buffPills = (run.shrineBuffs || [])
       .map((b) => `<span class="buff-pill" style="--bc:${b.color}">${escapeHtml(b.shortLabel)} ${Math.ceil(b.remaining)}s</span>`)
       .join("");
+
+    const diffBadge =
+      run.mode === "fear"
+        ? `<span class="hud-diff-pill fear">恐懼 T${run.fearTier}</span>${(run.fearAffixes || [])
+            .map((af) => `<span class="hud-fear-affix" style="--ac:${af.color}">${escapeHtml(af.label)}</span>`)
+            .join("")}`
+        : `<span class="hud-diff-pill" style="--dc:${diff.color}">${escapeHtml(diff.name)}</span>`;
+
+    const curseBadge =
+      run.player.curseTimer > 0
+        ? `<span class="hud-curse-pill">破甲 ${Math.ceil(run.player.curseTimer)}s</span>`
+        : "";
+
+    let mercPillHtml = "";
+    if (run.merc?.alive) {
+      const mPct = Math.max(0, Math.min(100, (run.merc.hp / Math.max(1, run.merc.maxHp)) * 100));
+      const mShort = run.merc.model?.shortName || "傭兵";
+      mercPillHtml = `
+        <button class="hud-merc-pill" data-action="open-drawer" data-tab="merc" title="檢視機械傭兵">
+          <span>⚙ ${escapeHtml(mShort)}</span>
+          <span class="hud-merc-track"><span class="hud-merc-fill" style="width:${mPct}%"></span></span>
+        </button>
+      `;
+    } else if (char.merc?.dead) {
+      mercPillHtml = `<button class="hud-merc-pill dead" data-action="open-drawer" data-tab="merc" title="回城修復傭兵">⚙ 傭兵破損</button>`;
+    }
 
     const resBadges = run.heroStats.activeResonances
       .filter((r) => r.stacks >= 2)
@@ -724,9 +899,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <div class="bar-track hp-track"><div class="bar-fill hp-fill" style="width:${hpPct}%"></div><span class="bar-text">${Math.round(run.player.hp)} / ${run.heroStats.maxHp}</span></div>
           </div>
           <div class="hud-mini-stats">
+            ${diffBadge}
             <span>☠ ${run.kills}</span>
             <span class="gold-txt">◎ +${run.goldEarned}</span>
             ${run.unidentifiedFound > 0 ? `<span class="unid-hud">?${run.unidentifiedFound}</span>` : ""}
+            ${mercPillHtml}
+            ${curseBadge}
             ${buffPills}
           </div>
         </div>
@@ -790,15 +968,44 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
   function renderStageClear() {
     const run = appState.run;
+    const char = getChar();
     if (!run) return;
-    const nextId = getNextStageId(run.stageId, appState.data);
+    const isFear = run.mode === "fear";
+    const nextId = isFear ? null : getNextStageId(run.stageId, appState.data);
     const nextStage = nextId ? appState.data.maps.stages.get(nextId) : null;
     const countdown = bot.getCountdownInfo(appState);
+    const titleLabel = isFear
+      ? `恐懼領域 第 ${run.fearTier} 層`
+      : `[${run.stage.difficultyName || "凡塵"}] ${run.stage.name}`;
+    const mercStatus = run.merc?.alive ? "運作中" : "已損毀（回城修復）";
+    const unlocks = run.clearUnlocks || {};
+    const unlockedDiffName = unlocks.unlockedDifficultyId
+      ? appState.data.maps.difficulties?.get(unlocks.unlockedDifficultyId)?.name || unlocks.unlockedDifficultyId
+      : null;
+
+    let unlockBanner = "";
+    if (unlockedDiffName) {
+      unlockBanner += `<div class="unlock-banner">🎉 解鎖全新難度：「${escapeHtml(unlockedDiffName)}」！</div>`;
+    }
+    if (unlocks.unlockedFearRealm) {
+      unlockBanner += `<div class="unlock-banner">🔥 已擊穿神譴第 8 章！無上限「恐懼領域」正式開啟！</div>`;
+    }
+
+    let nextBtnHtml = "";
+    if (isFear) {
+      const autoPush = Boolean(char?.fearRealm?.autoPushNext);
+      nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">${autoPush ? `挑戰下一層：T${run.fearTier + 1}` : `鎖定續刷：T${run.fearTier}`}</button>`;
+    } else if (nextStage) {
+      nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">下一關：${escapeHtml(nextStage.name)}</button>`;
+    } else if (unlockedDiffName) {
+      nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">前往新難度：${escapeHtml(unlockedDiffName)}</button>`;
+    }
 
     stageClearOverlay.innerHTML = `
       <div class="modal-card bevel-panel">
-        <div class="eyebrow">STAGE CLEAR</div>
-        <h2>通關成功：${escapeHtml(run.stage.name)}</h2>
+        <div class="eyebrow">${isFear ? "FEAR TIER CLEARED" : "STAGE CLEAR"}</div>
+        <h2>通關成功：${escapeHtml(titleLabel)}</h2>
+        ${unlockBanner}
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
         <div class="summary-grid">
           <div>擊殺 / 精英<strong>${run.kills} / ${run.elitesKilled}</strong></div>
@@ -806,13 +1013,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div>未鑑定獲得<strong>${run.unidentifiedFound || 0}</strong></div>
           <div>保留 / 拆解<strong>${run.itemsKept} / ${run.itemsSalvaged}</strong></div>
           <div>符文 / 咒符<strong>${run.runesFound || 0} / ${run.charmsFound || 0}</strong></div>
+          <div>機械傭兵<strong>${mercStatus}</strong></div>
           <div>綠套裝掉落<strong class="set-txt">${run.setsFound || 0}</strong></div>
           <div>暗金神話<strong class="mythic-txt">${run.mythicsFound || 0}</strong></div>
         </div>
         <div class="currency-bar center">${formatCurrenciesHtml(run.currenciesEarned)}</div>
         <div class="modal-actions">
-          ${nextStage ? `<button class="btn btn-primary" data-action="next-stage">下一關：${escapeHtml(nextStage.name)}</button>` : ""}
-          <button class="btn btn-secondary" data-action="restart-stage">再刷此關</button>
+          ${nextBtnHtml}
+          <button class="btn btn-secondary" data-action="restart-stage">${isFear ? `再刷第 ${run.fearTier} 層` : "再刷此關"}</button>
           <button class="btn btn-ghost" data-action="go-town">回城鑑定/配點</button>
         </div>
       </div>
@@ -822,11 +1030,16 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   function renderGameOver() {
     const run = appState.run;
     if (!run) return;
+    const isFear = run.mode === "fear";
     const countdown = bot.getCountdownInfo(appState);
+    const titleLabel = isFear
+      ? `恐懼領域 第 ${run.fearTier} 層`
+      : `[${run.stage.difficultyName || "凡塵"}] ${run.stage.name}`;
+    const mercStatus = run.merc?.alive ? "運作中" : "已損毀（回城修復）";
     gameOverOverlay.innerHTML = `
       <div class="modal-card bevel-panel danger-border">
         <div class="eyebrow danger">GAME OVER</div>
-        <h2>導體力竭：${escapeHtml(run.stage.name)}</h2>
+        <h2>導體力竭：${escapeHtml(titleLabel)}</h2>
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
         <div class="summary-grid">
           <div>存活時間<strong>${Math.round(run.elapsed)}s</strong></div>
@@ -834,6 +1047,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div>角色經驗<strong>+${run.charXpEarned || 0}${run.charLevelsGained > 0 ? ` (↑${run.charLevelsGained})` : ""}</strong></div>
           <div>保留 / 拆解<strong>${run.itemsKept} / ${run.itemsSalvaged}</strong></div>
           <div>符文 / 咒符<strong>${run.runesFound || 0} / ${run.charmsFound || 0}</strong></div>
+          <div>機械傭兵<strong>${mercStatus}</strong></div>
           <div>未鑑定獲得<strong>${run.unidentifiedFound || 0}</strong></div>
           <div>綠裝 / 神話<strong>${run.setsFound || 0} / ${run.mythicsFound || 0}</strong></div>
         </div>
@@ -853,12 +1067,161 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     });
     if (appState.drawerTab === "tree" || appState.drawerTab === "skills") renderTreeTab();
     else if (appState.drawerTab === "gear") renderGearTab();
+    else if (appState.drawerTab === "merc") renderMercTab();
     else if (appState.drawerTab === "charms") renderCharmsTab();
     else if (appState.drawerTab === "runes") renderRunesTab();
     else if (appState.drawerTab === "forge") renderForgeTab();
     else if (appState.drawerTab === "altar") renderAltarTab();
     else if (appState.drawerTab === "codex") renderCodexTab();
     else if (appState.drawerTab === "filter") renderFilterTab();
+  }
+
+  function renderMercTab() {
+    const data = appState.data;
+    const shared = getShared();
+    const char = getChar();
+    if (!char) return;
+    const models = data.mercenaries?.models || [];
+    const activeModel = getMercModel(char, data);
+    const mStats = computeMercStats(char, data);
+    const aura = collectMercAuraBonuses(char, appState.run, data);
+    const repairCost = getMercRepairCost(char, data);
+    const dead = Boolean(char.merc?.dead);
+    const gold = shared.currencies?.gold || 0;
+    const autoRepair = shared.bot?.autoRepairMerc !== false;
+    const sharePct = Math.round((data.mercenaries?.runewordAuraShareRatio ?? 0.5) * 100);
+
+    const slotLabels = { weapon: "武器", armor: "法衣", helm: "頭冠" };
+
+    const modelCards = models
+      .map((m) => {
+        const isSelected = m.id === activeModel?.id;
+        return `
+          <div class="merc-model-card ${isSelected ? "active" : ""}" style="--mc:${m.color || "#38bdf8"}">
+            <img class="merc-portrait" src="${escapeHtml(m.sprite || "")}" alt="${escapeHtml(m.name)}">
+            <div class="merc-model-name">${escapeHtml(m.name)}</div>
+            <div class="merc-model-role">${escapeHtml(m.role || "")}</div>
+            <div class="muted-sm" style="font-size:0.62rem;line-height:1.25">${escapeHtml(m.aura?.name || "")}</div>
+            <button class="btn btn-sm ${isSelected ? "btn-primary" : "btn-ghost"}" style="width:100%;margin-top:auto"
+              data-action="switch-merc-model" data-model-id="${escapeHtml(m.id)}" ${isSelected ? "disabled" : ""}>
+              ${isSelected ? "部署中" : "切換型號"}
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+
+    const bonusEntries = Object.entries(aura.bonuses || {})
+      .filter(([, v]) => Number(v) > 0)
+      .map(([k, v]) => `${getStatLabel(k, data)} ${formatStatValue(k, v, data)}`);
+
+    const auraBoxHtml = aura.active
+      ? `
+        <div class="merc-aura-box">
+          <div><strong>✦ 啟用中光環：${escapeHtml(aura.modelAuraName)}</strong></div>
+          <div class="muted-sm">${escapeHtml(aura.modelAuraDesc)}</div>
+          ${bonusEntries.length > 0 ? `<div class="stat-line" style="color:#bae6fd;margin-top:3px">總計提供導體：${escapeHtml(bonusEntries.join(" · "))}</div>` : ""}
+          ${
+            aura.runewordNames.length > 0
+              ? `<div class="stat-unique" style="margin-top:3px">★ 符文之語靈氣共享（${sharePct}%）：${escapeHtml(aura.runewordNames.join("、"))}</div>`
+              : `<div class="muted-sm" style="margin-top:3px">給傭兵穿戴「符文之語」可自動共享 ${sharePct}% 屬性與特化效果！</div>`
+          }
+        </div>
+      `
+      : `
+        <div class="merc-aura-box inactive">
+          <strong>⚠ 機體已損毀</strong> — 所有傭兵光環與符文之語靈氣共享暫停中，請花費金幣修復後重新出擊！
+        </div>
+      `;
+
+    const slotsHtml = MERC_SLOTS.map((slot) => {
+      const item = char.merc?.equipped?.[slot];
+      const sName = data.maps.slots.get(slot)?.name || slotLabels[slot] || slot;
+      if (!item) {
+        return `
+          <div class="info-card">
+            <div class="card-head">
+              <strong>${escapeHtml(sName)}槽位</strong>
+              <span class="mini-tag">空槽</span>
+            </div>
+            <div class="merc-slot-empty">尚未裝備（支援虛質 ×1.5 與符文之語 ${sharePct}% 靈氣共享）</div>
+          </div>
+        `;
+      }
+      const rColor = data.affixes?.rarityMeta?.[item.rarity]?.color || "#cbd5e1";
+      return `
+        <div class="item-card" style="--ic:${rColor}">
+          <div class="item-head">
+            <strong style="color:${rColor}">${escapeHtml(item.name)}</strong>
+            <button class="btn btn-sm btn-ghost" data-action="unequip-merc" data-slot="${escapeHtml(slot)}">卸下</button>
+          </div>
+          <div class="muted-sm">${escapeHtml(sName)} · iLvl ${item.ilvl}${item.ethereal ? " · 虛質×1.5" : ""}</div>
+          ${renderItemStatsHtml(item)}
+        </div>
+      `;
+    }).join("");
+
+    const compatibleBag = (char.bag || []).filter(
+      (it) => it && it.identified !== false && MERC_SLOTS.includes(it.slot)
+    );
+    const bagHtml =
+      compatibleBag.length === 0
+        ? `<div class="info-card muted-sm">背包中目前沒有已鑑定的「武器／法衣／頭冠」可供傭兵穿戴。</div>`
+        : compatibleBag
+            .map((item) => {
+              const rColor = data.affixes?.rarityMeta?.[item.rarity]?.color || "#cbd5e1";
+              const sName = data.maps.slots.get(item.slot)?.name || slotLabels[item.slot] || item.slot;
+              return `
+                <div class="item-card" style="--ic:${rColor}">
+                  <div class="item-head">
+                    <strong style="color:${rColor}">${escapeHtml(item.name)}</strong>
+                    <button class="btn btn-sm btn-primary" data-action="equip-merc" data-item-id="${escapeHtml(item.id)}">給傭兵穿戴</button>
+                  </div>
+                  <div class="muted-sm">${escapeHtml(sName)} · iLvl ${item.ilvl}${item.ethereal ? " · 虛質×1.5" : ""}${item.rarity === "runeword" ? " · ★可共享靈氣" : ""}</div>
+                  ${renderItemStatsHtml(item)}
+                </div>
+              `;
+            })
+            .join("");
+
+    drawerBody.innerHTML = `
+      <div class="section-title">選擇機械傭兵型號（切換保留裝備）</div>
+      <div class="merc-model-grid">${modelCards}</div>
+
+      <div class="section-title">機體狀態與光環總覽</div>
+      <div class="info-card">
+        <div class="merc-status-bar">
+          <div>
+            <strong>${escapeHtml(activeModel?.name || "機械傭兵")}</strong>
+            <span class="lv-pill-sm">Lv.${char.level}</span>
+            ${dead ? `<span class="badge-danger">已損毀</span>` : `<span class="mini-tag" style="color:#4ade80">運作中</span>`}
+          </div>
+          <button class="btn btn-sm ${dead ? "btn-primary" : "btn-ghost"}" data-action="repair-merc" ${!dead || gold < repairCost ? "disabled" : ""}>
+            修復機體（${repairCost} 金）
+          </button>
+        </div>
+        <div class="muted-sm">${escapeHtml(activeModel?.description || "")}</div>
+        <label class="toggle-row" style="margin-top:6px;font-size:0.78rem">
+          <input type="checkbox" data-bot-key="autoRepairMerc" ${autoRepair ? "checked" : ""}>
+          掛機開局自動花金幣修復破損傭兵（目前金幣 ${gold}）
+        </label>
+        <div class="merc-stats-grid">
+          <div><span>生命</span><strong>${mStats.maxHp}</strong></div>
+          <div><span>護甲</span><strong>${mStats.armor}</strong></div>
+          <div><span>攻擊傷害</span><strong>${mStats.damage}</strong></div>
+          <div><span>攻擊間隔</span><strong>${mStats.attackCooldown.toFixed(2)}s</strong></div>
+          <div><span>虛質裝備</span><strong>${mStats.etherealCount} 件</strong></div>
+          <div><span>符文之語</span><strong>${mStats.runewordCount} 件</strong></div>
+        </div>
+        ${auraBoxHtml}
+      </div>
+
+      <div class="section-title">傭兵裝備槽（嚴格限定 3 格：武器／法衣／頭冠）</div>
+      <div class="merc-slot-grid">${slotsHtml}</div>
+
+      <div class="section-title">背包可用裝備（已鑑定）</div>
+      <div class="card-list">${bagHtml}</div>
+    `;
   }
 
   function renderTreeTab() {
@@ -1286,6 +1649,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <input type="range" min="15" max="90" step="5" value="${Math.round(b.potionHpThreshold * 100)}" data-bot-range="potionHpThreshold">
         </label>
         <label class="toggle-row"><input type="checkbox" data-bot-key="autoAdvanceEnabled" ${b.autoAdvanceEnabled ? "checked" : ""}> 通關自動接關 / 死亡自動重開</label>
+        <label class="toggle-row"><input type="checkbox" data-bot-key="autoRepairMerc" ${b.autoRepairMerc !== false ? "checked" : ""}> 掛機開局自動花金幣修復破損傭兵</label>
         <label class="field-row">升級選技偏好神系：
           <select data-bot-select="preferredPantheon">
             ${data.maps.activePantheons.map((p) => `<option value="${escapeHtml(p.id)}" ${b.preferredPantheon === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
@@ -1755,8 +2119,22 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="card-list">${mythicCards}</div>
       `;
     } else {
+      const char = getChar();
+      let activeDiff = null;
+      if (appState.run?.mode === "fear" || (!appState.run && appState.townMode === "fear")) {
+        const fr = data.realms.fearRealm || {};
+        const t = appState.run?.fearTier || char?.fearRealm?.selectedTier || 1;
+        activeDiff = {
+          name: `恐懼領域 T${t}`,
+          armorReductionPenalty: fr.armorReductionPenalty ?? 0.3,
+          leechEfficiency: fr.leechEfficiency ?? 0.42,
+          mfBonus: (fr.mfBonusBase || 1.0) + (t - 1) * (fr.mfBonusPerTier || 0.08),
+        };
+      } else {
+        activeDiff = getDifficultyDef(appState.run?.difficultyId || char?.selectedDifficultyId || "mortal", data);
+      }
       const heroStats = computeHeroStats(persistent, appState.run, data);
-      const report = computeBreakpointsReport(heroStats, data);
+      const report = computeBreakpointsReport(heroStats, data, activeDiff);
       const bpRows = report.rows
         .map((row) => {
           const nextTxt =
@@ -1775,7 +2153,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
       const mf = report.mfSummary;
       bodyHtml = `
-        <div class="section-title">角色實戰檔位與收益監控</div>
+        <div class="section-title">角色實戰檔位與收益監控 <span class="mini-tag">基準：${escapeHtml(report.difficultyLabel || activeDiff?.name || "凡塵")}</span></div>
         ${bpRows}
         <div class="info-card">
           <div class="card-head"><strong>尋寶率 (MF) 邊際遞減實算</strong><span class="mini-tag">面板 ${mf.rawPct}%</span></div>
@@ -2178,6 +2556,71 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           handlers.onSave?.();
           renderTownView();
         }
+      } else if (action === "select-difficulty") {
+        const res = handlers.onSelectDifficulty?.(btn.dataset.diffId);
+        if (res?.ok === false) showToast(res.message || "尚未解鎖此難度。", "warn");
+        renderTownView();
+      } else if (action === "open-fear-panel") {
+        handlers.onSetTownMode?.("fear");
+        renderTownView();
+      } else if (action === "fear-tier-step") {
+        const char = getChar();
+        if (char?.fearRealm) {
+          const next = (char.fearRealm.selectedTier || 1) + Number(btn.dataset.delta || 0);
+          handlers.onSetFearTier?.(next);
+          renderTownView();
+        }
+      } else if (action === "fear-tier-set") {
+        handlers.onSetFearTier?.(Number(btn.dataset.tier || 1));
+        renderTownView();
+      } else if (action === "start-fear-run") {
+        const char = getChar();
+        if (!char?.fearRealm?.unlocked) {
+          showToast("尚未解鎖恐懼領域，請先通關「神譴」難度第 8 章。", "warn");
+          return;
+        }
+        appState.drawerOpen = false;
+        handlers.onStartFearRun?.(char.fearRealm.selectedTier || 1);
+      } else if (action === "switch-merc-model") {
+        const res = handlers.onSwitchMercModel?.(btn.dataset.modelId);
+        if (res?.ok) {
+          showToast(res.message, "info");
+          if (appState.state === "TOWN") renderTownView();
+          else if (appState.state === "PLAYING") renderHud();
+        } else {
+          showToast(res?.message || "切換機械傭兵失敗。", "warn");
+        }
+        renderMercTab();
+      } else if (action === "repair-merc") {
+        const res = handlers.onRepairMerc?.();
+        if (res?.ok) {
+          showToast(res.message, "mythic");
+          if (appState.state === "TOWN") renderTownView();
+          else if (appState.state === "PLAYING") renderHud();
+        } else {
+          showToast(res?.message || "修復失敗。", "warn");
+        }
+        renderMercTab();
+      } else if (action === "equip-merc") {
+        const res = handlers.onEquipMerc?.(btn.dataset.itemId);
+        if (res?.ok) {
+          showToast(res.message, "info");
+          if (appState.state === "TOWN") renderTownView();
+          else if (appState.state === "PLAYING") renderHud();
+        } else {
+          showToast(res?.message || "傭兵裝備失敗。", "warn");
+        }
+        renderMercTab();
+      } else if (action === "unequip-merc") {
+        const res = handlers.onUnequipMerc?.(btn.dataset.slot);
+        if (res?.ok) {
+          showToast(res.message, "info");
+          if (appState.state === "TOWN") renderTownView();
+          else if (appState.state === "PLAYING") renderHud();
+        } else {
+          showToast(res?.message || "卸下失敗。", "warn");
+        }
+        renderMercTab();
       } else if (action === "drink-potion") {
         handlers.onDrinkPotion?.();
       } else if (action === "pick-levelup") {
@@ -2547,6 +2990,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         appState.selectedCraftRuneId = target.value;
         forge.cancelPending();
         renderForgeTab();
+      } else if (target.dataset.fearTierInput !== undefined) {
+        handlers.onSetFearTier?.(Number(target.value));
+        renderTownView();
+      } else if (target.dataset.fearAutopush !== undefined) {
+        handlers.onToggleFearAutoPush?.(target.checked);
+        renderTownView();
       } else if (target.id === "save-file-input" && target.files?.[0]) {
         const reader = new FileReader();
         reader.onload = () => {

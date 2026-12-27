@@ -24,6 +24,9 @@ export function collectAssetPaths(data) {
   for (const r of data.realms?.realms || []) {
     if (r.theme?.floorTile) paths.add(r.theme.floorTile);
   }
+  for (const m of data.mercenaries?.models || []) {
+    if (m.sprite) paths.add(m.sprite);
+  }
   if (data.realms?.worldEvents?.shrines?.sprite) paths.add(data.realms.worldEvents.shrines.sprite);
   if (data.realms?.worldEvents?.treasureGoblin?.sprite) paths.add(data.realms.worldEvents.treasureGoblin.sprite);
   return [...paths];

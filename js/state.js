@@ -16,6 +16,7 @@ import {
   isSlotCompatible,
   randomInt,
 } from "./loot.js";
+import { collectMercAuraBonuses, computeMercStats, createDefaultMercState } from "./mercenary.js";
 
 export const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
@@ -93,6 +94,13 @@ export function createCharacter(bloodlineId, customName, data) {
   }
 
   const safeName = String(customName || "").trim().slice(0, 14) || `${bl.name}・行者`;
+  const difficultyProgress = {};
+  for (const d of data.maps.difficultyOrder || [{ id: "mortal" }]) {
+    difficultyProgress[d.id] = {
+      unlockedStageIds: firstStageId ? [firstStageId] : [],
+      clearedStageIds: [],
+    };
+  }
 
   return {
     id: generateUid("chr"),
@@ -104,8 +112,18 @@ export function createCharacter(bloodlineId, customName, data) {
     unspentPoints: Object.keys(treeRanks).length > 0 ? 0 : 1,
     treeRanks,
     selectedStageId: firstStageId,
+    selectedDifficultyId: data.maps.difficultyOrder?.[0]?.id || "mortal",
+    unlockedDifficulties: [data.maps.difficultyOrder?.[0]?.id || "mortal"],
+    difficultyProgress,
     unlockedStageIds: firstStageId ? [firstStageId] : [],
     clearedStageIds: [],
+    fearRealm: {
+      unlocked: false,
+      highestClearedTier: 0,
+      selectedTier: 1,
+      autoPushNext: true,
+    },
+    merc: createDefaultMercState(data),
     equipped,
     bag,
     charmBox: [],
@@ -602,9 +620,35 @@ export function computeHeroStats(persistent, run, data) {
     }
   }
 
-  // 寒冰減速異常狀態
+  // 機械傭兵光環與符文之語靈氣共享（傭兵陣亡立即撤除）
+  const mercAura = collectMercAuraBonuses(char, run, data);
+  stats.mercAura = mercAura;
+  if (mercAura.active) {
+    for (const [k, v] of Object.entries(mercAura.bonuses || {})) {
+      if (k === "allSkillLevel") {
+        const rounded = Math.round(v);
+        stats.allSkillLevel += rounded;
+        for (const p of data.pantheons.pantheons) {
+          stats.skillLevelsByPantheon[p.id] = (stats.skillLevelsByPantheon[p.id] || 0) + rounded;
+        }
+      } else {
+        addStat(k, v);
+      }
+    }
+    for (const [pId, bonus] of Object.entries(mercAura.pantheonDamageBonus || {})) {
+      stats.pantheonDamageBonus[pId] = (stats.pantheonDamageBonus[pId] || 0) + bonus;
+    }
+    stats.extraOrbitCount += mercAura.special?.extraOrbitCount || 0;
+    stats.orbitSpeedBonus += mercAura.special?.orbitSpeedBonus || 0;
+    stats.burstEchoChance += mercAura.special?.burstEchoChance || 0;
+  }
+
+  // 寒冰減速與詛咒破甲異常狀態
   if (run?.player?.slowTimer > 0 && run.player.slowPct > 0) {
     stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct);
+  }
+  if (run?.player?.curseTimer > 0) {
+    stats.armor *= 0.75;
   }
 
   stats.maxHp = Math.max(1, Math.round(stats.maxHp));
@@ -705,10 +749,207 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   return { effectiveLevel: level, synergyBonus, branchBonus, critChance };
 }
 
-export function createRunState(persistent, stageId, data) {
+export function getDifficultyDef(diffId, data) {
+  return data.maps.difficulties?.get(diffId) || data.maps.difficultyOrder?.[0] || {
+    id: "mortal", name: "凡塵", shortName: "凡", color: "#94a3b8",
+    hpMult: 1, dmgMult: 1, speedMult: 1, ilvlOffset: 0,
+    armorReductionPenalty: 0, leechEfficiency: 1, eliteAffixCount: 1, eliteChanceMult: 1, mfBonus: 0, xpMult: 1, goldMult: 1,
+  };
+}
+
+export function getCharDifficultyProgress(char, diffId, data) {
+  const firstId = data.maps.stageOrder[0]?.id || null;
+  if (!char) return { unlockedStageIds: firstId ? [firstId] : [], clearedStageIds: [] };
+  if (!char.difficultyProgress || typeof char.difficultyProgress !== "object") {
+    char.difficultyProgress = {};
+  }
+  const key = data.maps.difficulties?.has(diffId) ? diffId : "mortal";
+  if (!char.difficultyProgress[key]) {
+    char.difficultyProgress[key] = {
+      unlockedStageIds: firstId ? [firstId] : [],
+      clearedStageIds: [],
+    };
+  }
+  const prog = char.difficultyProgress[key];
+  if (!Array.isArray(prog.unlockedStageIds)) prog.unlockedStageIds = firstId ? [firstId] : [];
+  if (firstId && !prog.unlockedStageIds.includes(firstId)) prog.unlockedStageIds.unshift(firstId);
+  if (!Array.isArray(prog.clearedStageIds)) prog.clearedStageIds = [];
+  return prog;
+}
+
+export function syncLegacyStageArrays(char, data) {
+  if (!char) return;
+  const prog = getCharDifficultyProgress(char, char.selectedDifficultyId || "mortal", data);
+  char.unlockedStageIds = [...prog.unlockedStageIds];
+  char.clearedStageIds = [...prog.clearedStageIds];
+}
+
+export function buildEffectiveStageForDifficulty(stageId, diffId, data) {
+  const baseStage = data.maps.stages.get(stageId) || data.maps.stageOrder[0];
+  if (!baseStage) return null;
+  const diff = getDifficultyDef(diffId, data);
+  return {
+    ...baseStage,
+    mode: "campaign",
+    difficultyId: diff.id,
+    difficultyName: diff.name,
+    ilvl: Math.max(1, baseStage.ilvl + (diff.ilvlOffset || 0)),
+    enemyScale: Number(((baseStage.enemyScale || 1) * (diff.hpMult || 1)).toFixed(3)),
+    dmgScale: Number(((baseStage.enemyScale || 1) * (diff.dmgMult || 1)).toFixed(3)),
+    speedScale: diff.speedMult || 1.0,
+    eliteChance: Math.min(0.65, (baseStage.eliteChance || 0.1) * (diff.eliteChanceMult || 1)),
+    eliteAffixCount: diff.eliteAffixCount || 1,
+    armorReductionPenalty: diff.armorReductionPenalty || 0,
+    leechEfficiency: diff.leechEfficiency ?? 1.0,
+    mfBonus: diff.mfBonus || 0,
+    xpMult: diff.xpMult || 1.0,
+    goldMult: diff.goldMult || 1.0,
+    fearTier: 0,
+    fearAffixes: [],
+  };
+}
+
+export function createFearRunStage(tier, data, rng = Math.random) {
+  const fr = data.realms.fearRealm;
+  const safeTier = Math.max(1, Math.round(Number(tier) || 1));
+  const realms = data.maps.activeRealms;
+  const chosenRealm = realms[randomInt(0, realms.length - 1, rng)] || realms[0];
+  const baseStage = chosenRealm.stages?.[chosenRealm.stages.length - 1] || data.maps.stageOrder[data.maps.stageOrder.length - 1];
+  const bossIds = realms.map((r) => r.bossId || r.stages?.[0]?.bossId).filter((id) => id && data.maps.enemies.has(id));
+  const chosenBossId = bossIds[randomInt(0, bossIds.length - 1, rng)] || baseStage.bossId;
+
+  const allAffixes = fr.affixes || [];
+  const affixCount = safeTier >= 5 ? 2 : 1;
+  const pool = [...allAffixes];
+  const fearAffixes = [];
+  for (let i = 0; i < affixCount && pool.length > 0; i++) {
+    const idx = randomInt(0, pool.length - 1, rng);
+    fearAffixes.push(pool.splice(idx, 1)[0]);
+  }
+
+  let hpAffixMult = 1;
+  let dmgAffixMult = 1;
+  let spdAffixMult = 1;
+  let eliteShieldPct = 0;
+  let mfAffixBonus = 0;
+  let goldAffixMult = 1;
+  for (const af of fearAffixes) {
+    if (af.enemyHpMult) hpAffixMult *= af.enemyHpMult;
+    if (af.enemyDmgMult) dmgAffixMult *= af.enemyDmgMult;
+    if (af.enemySpeedMult) spdAffixMult *= af.enemySpeedMult;
+    if (af.eliteShieldPct) eliteShieldPct += af.eliteShieldPct;
+    if (af.mfBonus) mfAffixBonus += af.mfBonus;
+    if (af.goldMult) goldAffixMult *= af.goldMult;
+  }
+
+  // 在神譴第 8 章基準上隨層數無上限遞增
+  const jd = getDifficultyDef("judgment", data);
+  const tExp = safeTier - 1;
+  const enemyScale = Number(((jd.hpMult || 6.5) * 1.42 * Math.pow(fr.hpGrowthPerTier || 1.22, tExp) * hpAffixMult).toFixed(3));
+  const dmgScale = Number(((jd.dmgMult || 2.95) * 1.42 * Math.pow(fr.dmgGrowthPerTier || 1.12, tExp) * dmgAffixMult).toFixed(3));
+  const speedScale = Math.min(1.85, (1.16 + Math.min(fr.maxSpeedBonus || 0.35, tExp * (fr.speedBonusPerTier || 0.012))) * spdAffixMult);
+
+  return {
+    id: `fear_${safeTier}`,
+    mode: "fear",
+    name: `恐懼領域 T${safeTier}・${chosenRealm.name}`,
+    realmId: chosenRealm.id,
+    realmName: chosenRealm.name,
+    pantheon: chosenRealm.pantheon,
+    theme: chosenRealm.theme,
+    tier: 4,
+    difficultyId: "fear",
+    difficultyName: `恐懼 T${safeTier}`,
+    fearTier: safeTier,
+    fearAffixes,
+    eliteShieldPct,
+    durationSeconds: fr.durationSeconds || 90,
+    ilvl: (fr.baseIlvl || 76) + safeTier * (fr.ilvlPerTier || 3),
+    enemyScale,
+    dmgScale,
+    speedScale,
+    spawnIntervalStart: Math.max(0.45, 0.74 - tExp * 0.01),
+    spawnIntervalEnd: Math.max(0.24, 0.31 - tExp * 0.005),
+    maxActiveEnemies: Math.min(125, (fr.maxActiveEnemiesBase || 92) + Math.floor(safeTier / 2) * 2),
+    eliteChance: Math.min(0.65, (fr.eliteChanceBase || 0.28) + tExp * 0.01),
+    eliteAffixCount: fr.eliteAffixCount || 3,
+    eliteTcId: "tc_elite_t3",
+    clearTcId: fr.clearTcId || "tc_fear_clear",
+    bossTcId: fr.bossTcId || "tc_fear_boss",
+    enemyPool: baseStage.enemyPool,
+    bossId: chosenBossId,
+    armorReductionPenalty: fr.armorReductionPenalty ?? 0.3,
+    leechEfficiency: fr.leechEfficiency ?? 0.42,
+    mfBonus: (fr.mfBonusBase || 1.0) + tExp * (fr.mfBonusPerTier || 0.08) + mfAffixBonus,
+    xpMult: (fr.xpMultBase || 5.5) + tExp * (fr.xpMultPerTier || 0.25),
+    goldMult: ((fr.goldMultBase || 4.5) + tExp * (fr.goldMultPerTier || 0.2)) * goldAffixMult,
+  };
+}
+
+export function recordStageClearProgress(char, run, data) {
+  const result = { unlockedStageId: null, unlockedDifficultyId: null, unlockedFearRealm: false, nextFearTier: null };
+  if (!char || !run) return result;
+
+  if (run.mode === "fear") {
+    if (!char.fearRealm) char.fearRealm = { unlocked: true, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
+    const clearedTier = Math.max(1, Math.round(run.fearTier || 1));
+    if (clearedTier > (char.fearRealm.highestClearedTier || 0)) {
+      char.fearRealm.highestClearedTier = clearedTier;
+    }
+    const maxSel = (char.fearRealm.highestClearedTier || 0) + 1;
+    if (char.fearRealm.autoPushNext) {
+      char.fearRealm.selectedTier = Math.min(maxSel, clearedTier + 1);
+      result.nextFearTier = char.fearRealm.selectedTier;
+    } else {
+      char.fearRealm.selectedTier = Math.min(maxSel, clearedTier);
+      result.nextFearTier = char.fearRealm.selectedTier;
+    }
+    return result;
+  }
+
+  const diffId = run.difficultyId || char.selectedDifficultyId || "mortal";
+  const prog = getCharDifficultyProgress(char, diffId, data);
+  if (!prog.clearedStageIds.includes(run.stageId)) {
+    prog.clearedStageIds.push(run.stageId);
+  }
+  const nextId = getNextStageId(run.stageId, data);
+  if (nextId && !prog.unlockedStageIds.includes(nextId)) {
+    prog.unlockedStageIds.push(nextId);
+    result.unlockedStageId = nextId;
+  }
+
+  // 檢查是否解鎖下一難度或恐懼領域
+  if (!Array.isArray(char.unlockedDifficulties)) char.unlockedDifficulties = ["mortal"];
+  for (const dDef of data.maps.difficultyOrder || []) {
+    const req = dDef.unlockRequires;
+    if (!req || char.unlockedDifficulties.includes(dDef.id)) continue;
+    const reqProg = getCharDifficultyProgress(char, req.difficultyId, data);
+    if (reqProg.clearedStageIds.includes(req.stageId)) {
+      char.unlockedDifficulties.push(dDef.id);
+      result.unlockedDifficultyId = dDef.id;
+    }
+  }
+  const frReq = data.realms.fearRealm?.unlockRequires;
+  if (frReq && !char.fearRealm?.unlocked) {
+    const reqProg = getCharDifficultyProgress(char, frReq.difficultyId, data);
+    if (reqProg.clearedStageIds.includes(frReq.stageId)) {
+      if (!char.fearRealm) char.fearRealm = { unlocked: true, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
+      char.fearRealm.unlocked = true;
+      result.unlockedFearRealm = true;
+    }
+  }
+
+  syncLegacyStageArrays(char, data);
+  return result;
+}
+
+export function createRunState(persistent, stageId, data, options = {}) {
   const char = getActiveCharacter(persistent);
   if (!char) throw new Error("沒有可用角色。");
-  const stage = data.maps.stages.get(stageId) || data.maps.stageOrder[0];
+  const isFear = options.mode === "fear";
+  const stage = isFear
+    ? createFearRunStage(options.fearTier || char.fearRealm?.selectedTier || 1, data, options.rng || Math.random)
+    : buildEffectiveStageForDifficulty(stageId, options.difficultyId || char.selectedDifficultyId || "mortal", data);
   if (!stage) throw new Error("沒有任何可用關卡。");
 
   const arenaW = data.vessels.combatRules.arenaWidth;
@@ -734,10 +975,44 @@ export function createRunState(persistent, stageId, data) {
   });
 
   const eventsCfg = data.realms.worldEvents || {};
+  let mercEntity = null;
+  if (char.merc && !char.merc.dead) {
+    const mStats = computeMercStats(char, data);
+    mercEntity = {
+      alive: true,
+      modelId: mStats.model?.id || char.merc.modelId,
+      model: mStats.model,
+      stats: mStats,
+      x: arenaW / 2 - 48,
+      y: arenaH / 2 + 24,
+      vx: 0,
+      vy: 0,
+      facing: 0,
+      hp: mStats.maxHp,
+      maxHp: mStats.maxHp,
+      invulnTimer: 0,
+      attackTimer: 0.35,
+      hitFlash: 0,
+      walkPhase: 0,
+    };
+  }
+
   const run = {
     characterId: char.id,
     pantheonId: char.pantheonId,
     bloodlineId: char.bloodlineId,
+    mode: stage.mode || "campaign",
+    difficultyId: stage.difficultyId || "mortal",
+    difficultyName: stage.difficultyName || "凡塵",
+    fearTier: stage.fearTier || 0,
+    fearAffixes: stage.fearAffixes || [],
+    armorReductionPenalty: stage.armorReductionPenalty || 0,
+    leechEfficiency: stage.leechEfficiency ?? 1.0,
+    mfBonus: stage.mfBonus || 0,
+    xpMult: stage.xpMult || 1.0,
+    goldMult: stage.goldMult || 1.0,
+    eliteAffixCount: stage.eliteAffixCount || 1,
+    fearTempestTimer: 5.0,
     stageId: stage.id,
     stage,
     elapsed: 0,
@@ -748,6 +1023,8 @@ export function createRunState(persistent, stageId, data) {
     charLevelsGained: 0,
     unidentifiedFound: 0,
     tempBonuses: {},
+    merc: mercEntity,
+    mercProjectiles: [],
     player: {
       x: arenaW / 2,
       y: arenaH / 2,
@@ -759,6 +1036,7 @@ export function createRunState(persistent, stageId, data) {
       contactCooldown: 0,
       slowTimer: 0,
       slowPct: 0,
+      curseTimer: 0,
       walkPhase: 0,
     },
     potion: {
@@ -997,6 +1275,7 @@ export function createAppState(persistent, data) {
     fullscreenActive: false,
     drawerOpen: false,
     drawerTab: "tree",
+    townMode: "campaign",
     inventoryMode: "bag",
     selectedGearItemId: null,
     selectedForgeItemId: null,

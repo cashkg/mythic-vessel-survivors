@@ -14,6 +14,7 @@ import { loadGameData } from "./dataLoader.js";
 import { applyLootToInventory, grantCurrency, identifyAllInList } from "./filter.js";
 import { createForgeController } from "./forge.js";
 import { computeItemPower, identifyItem, rollTreasureClass } from "./loot.js";
+import { equipItemToMerc, repairMercenary, switchMercModel, unequipItemFromMerc } from "./mercenary.js";
 import { convertRuneCrossPantheon, getTotalRuneCount, grantRune, socketRuneIntoItem, upgradeRune } from "./runes.js";
 import {
   GAME_STATES,
@@ -25,13 +26,16 @@ import {
   createRunState,
   deleteCharacter,
   getActiveCharacter,
+  getCharDifficultyProgress,
   getInvestedActiveSkillIds,
   getNextStageId,
   investDivinityNode,
   moveItemBagToStash,
   moveItemStashToBag,
+  recordStageClearProgress,
   respecDivinityTree,
   switchCharacter,
+  syncLegacyStageArrays,
   transitionState,
 } from "./state.js";
 import { clearSave, importSaveJson, loadGame, saveGame } from "./storage.js";
@@ -99,7 +103,7 @@ async function bootstrap() {
     const run = appState.run;
     if (!run) return;
     if (drop.type === "gold") {
-      const bonusMult = 1 + (run.heroStats?.goldGainPct || 0);
+      const bonusMult = (1 + (run.heroStats?.goldGainPct || 0)) * (run.goldMult || 1);
       const amt = Math.max(1, Math.round(drop.amount * bonusMult));
       grantCurrency(appState.persistent, "gold", amt);
       run.goldEarned += amt;
@@ -175,7 +179,7 @@ async function bootstrap() {
     }
   }
 
-  function startRun(stageId) {
+  function startRun(stageId, options = {}) {
     audio.unlock();
     const char = getActiveCharacter(appState.persistent);
     if (!char) return;
@@ -186,14 +190,36 @@ async function bootstrap() {
       ui.renderAll(true);
       return;
     }
-    const chosenId = data.maps.stages.has(stageId)
-      ? stageId
-      : data.maps.stages.has(char.selectedStageId)
-      ? char.selectedStageId
-      : data.maps.stageOrder[0].id;
-    char.selectedStageId = chosenId;
+
+    // 掛機開局自動修復破損傭兵
+    const botCfg = appState.persistent.shared.bot;
+    if (botCfg?.enabled && botCfg?.autoRepairMerc && char.merc?.dead) {
+      const rep = repairMercenary(appState.persistent, char, data);
+      if (rep.ok) {
+        audio.playMercRepair();
+        ui.showToast(`掛機自動修復機械傭兵（-${rep.cost} 金）！`, "info");
+      } else {
+        ui.showToast(rep.message, "warn");
+      }
+    }
+
+    const isFear = options.mode === "fear";
+    let chosenId = stageId;
+    if (!isFear) {
+      chosenId = data.maps.stages.has(stageId)
+        ? stageId
+        : data.maps.stages.has(char.selectedStageId)
+        ? char.selectedStageId
+        : data.maps.stageOrder[0].id;
+      char.selectedStageId = chosenId;
+    }
+
     appState.persistent.shared.stats.runsStarted = (appState.persistent.shared.stats.runsStarted || 0) + 1;
-    appState.run = createRunState(appState.persistent, chosenId, data);
+    appState.run = createRunState(appState.persistent, chosenId, data, {
+      mode: isFear ? "fear" : "campaign",
+      difficultyId: options.difficultyId || char.selectedDifficultyId || "mortal",
+      fearTier: options.fearTier || char.fearRealm?.selectedTier || 1,
+    });
     bot.resetTimers();
     forge.cancelPending();
     transitionState(appState, GAME_STATES.PLAYING);
@@ -205,18 +231,22 @@ async function bootstrap() {
     const run = appState.run;
     const char = getActiveCharacter(appState.persistent);
     if (!run || !char) return;
-    if (!char.clearedStageIds.includes(run.stageId)) {
-      char.clearedStageIds.push(run.stageId);
-    }
-    const nextId = getNextStageId(run.stageId, data);
-    if (nextId && !char.unlockedStageIds.includes(nextId)) {
-      char.unlockedStageIds.push(nextId);
-    }
+    const progressRes = recordStageClearProgress(char, run, data);
+    run.clearUnlocks = progressRes;
     appState.persistent.shared.stats.runsCleared = (appState.persistent.shared.stats.runsCleared || 0) + 1;
 
-    const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: run.heroStats.magicFind }, data);
+    const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
+    const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: effMf }, data);
     for (const drop of clearDrops) {
       handleLootPickup(drop);
+    }
+
+    if (progressRes.unlockedDifficultyId) {
+      const dName = data.maps.difficulties?.get(progressRes.unlockedDifficultyId)?.name || progressRes.unlockedDifficultyId;
+      ui.showToast(`🎉 解鎖全新難度：「${dName}」！`, "mythic");
+    }
+    if (progressRes.unlockedFearRealm) {
+      ui.showToast("🔥 已擊穿神譴第 8 章！無上限「恐懼領域」正式開啟！", "mythic");
     }
 
     transitionState(appState, GAME_STATES.STAGE_CLEAR);
@@ -243,11 +273,23 @@ async function bootstrap() {
 
   function autoNextStage() {
     const run = appState.run;
-    if (!run) return;
+    const char = getActiveCharacter(appState.persistent);
+    if (!run || !char) return;
+    if (run.mode === "fear") {
+      const nextTier = char.fearRealm?.autoPushNext ? run.fearTier + 1 : run.fearTier;
+      startRun(null, { mode: "fear", fearTier: nextTier });
+      return;
+    }
     const nextId = getNextStageId(run.stageId, data);
-    if (nextId) startRun(nextId);
-    else if (appState.persistent.shared.bot.repeatCurrentStage) startRun(run.stageId);
-    else {
+    if (nextId) {
+      startRun(nextId, { difficultyId: run.difficultyId });
+    } else if (run.clearUnlocks?.unlockedDifficultyId) {
+      char.selectedDifficultyId = run.clearUnlocks.unlockedDifficultyId;
+      syncLegacyStageArrays(char, data);
+      startRun(data.maps.stageOrder[0].id, { difficultyId: run.clearUnlocks.unlockedDifficultyId });
+    } else if (appState.persistent.shared.bot.repeatCurrentStage) {
+      startRun(run.stageId, { difficultyId: run.difficultyId });
+    } else {
       transitionState(appState, GAME_STATES.TOWN);
       ui.renderAll(true);
     }
@@ -265,7 +307,15 @@ async function bootstrap() {
   }
 
   const handlers = {
-    onStartRun: () => startRun(),
+    onStartRun: (stageId) => startRun(stageId),
+    onStartFearRun: (tier) => {
+      const char = getActiveCharacter(appState.persistent);
+      if (!char?.fearRealm?.unlocked) {
+        ui.showToast("尚未解鎖恐懼領域，請先通關「神譴」難度第 8 章。", "warn");
+        return;
+      }
+      startRun(null, { mode: "fear", fearTier: tier });
+    },
     onGoTown: () => {
       forge.cancelPending();
       transitionState(appState, GAME_STATES.TOWN);
@@ -284,7 +334,11 @@ async function bootstrap() {
     },
     onSelectLevelUp: (idx) => selectLevelUp(idx),
     onNextStage: () => autoNextStage(),
-    onRestartStage: () => startRun(appState.run?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId),
+    onRestartStage: () => {
+      const run = appState.run;
+      if (run?.mode === "fear") startRun(null, { mode: "fear", fearTier: run.fearTier });
+      else startRun(run?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: run?.difficultyId });
+    },
     onToggleBot: () => {
       audio.unlock();
       appState.persistent.shared.bot.enabled = !appState.persistent.shared.bot.enabled;
@@ -469,6 +523,76 @@ async function bootstrap() {
       if (res.ok) persist();
       return res;
     },
+    onSelectDifficulty: (diffId) => {
+      const char = getActiveCharacter(appState.persistent);
+      if (!char) return { ok: false, message: "找不到角色。" };
+      if (!(char.unlockedDifficulties || ["mortal"]).includes(diffId)) {
+        return { ok: false, message: "尚未解鎖此難度，請先通關前一難度第 8 章。" };
+      }
+      char.selectedDifficultyId = diffId;
+      syncLegacyStageArrays(char, data);
+      const prog = getCharDifficultyProgress(char, diffId, data);
+      if (!prog.unlockedStageIds.includes(char.selectedStageId)) {
+        char.selectedStageId = prog.unlockedStageIds[0] || data.maps.stageOrder[0].id;
+      }
+      appState.townMode = "campaign";
+      persist();
+      return { ok: true };
+    },
+    onSetTownMode: (mode) => {
+      appState.townMode = mode === "fear" ? "fear" : "campaign";
+    },
+    onSetFearTier: (tier) => {
+      const char = getActiveCharacter(appState.persistent);
+      if (!char?.fearRealm) return;
+      const maxSel = Math.max(1, (char.fearRealm.highestClearedTier || 0) + 1);
+      char.fearRealm.selectedTier = Math.max(1, Math.min(maxSel, Math.round(Number(tier) || 1)));
+      persist();
+    },
+    onToggleFearAutoPush: (enabled) => {
+      const char = getActiveCharacter(appState.persistent);
+      if (!char?.fearRealm) return;
+      char.fearRealm.autoPushNext = Boolean(enabled);
+      persist();
+    },
+    onSwitchMercModel: (modelId) => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = switchMercModel(char, modelId, data);
+      if (res.ok) {
+        recalculateStats();
+      }
+      return res;
+    },
+    onRepairMerc: () => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = repairMercenary(appState.persistent, char, data);
+      if (res.ok) {
+        audio.playMercRepair();
+        recalculateStats();
+      }
+      return res;
+    },
+    onEquipMerc: (itemId) => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = equipItemToMerc(appState.persistent, char, itemId, data);
+      if (res.ok) {
+        if (res.item?.runewordId) recordCodexDiscovery(appState.persistent, "runewords", res.item.runewordId);
+        if (res.item?.mythicId) recordCodexDiscovery(appState.persistent, "mythics", res.item.mythicId);
+        if (res.item?.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", res.item.setPieceId);
+        audio.playCharmPlace();
+        recalculateStats();
+      }
+      return res;
+    },
+    onUnequipMerc: (slot) => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = unequipItemFromMerc(appState.persistent, char, slot, data);
+      if (res.ok) {
+        audio.playCharmPlace();
+        recalculateStats();
+      }
+      return res;
+    },
     onSave: () => persist(),
     onStatsChanged: () => recalculateStats(),
     onImportSave: (rawText) => {
@@ -493,6 +617,7 @@ async function bootstrap() {
       clearSave();
       appState.persistent = createInitialPersistentState(data);
       appState.run = null;
+      appState.townMode = "campaign";
       appState.selectedGearItemId = null;
       appState.selectedForgeItemId = null;
       appState.selectedForgeCharmId = null;
@@ -562,9 +687,30 @@ async function bootstrap() {
         codexMythics: (codex.mythics || []).length,
       };
     },
+    getPhase3Summary: () => {
+      const c = getActiveCharacter(appState.persistent);
+      return {
+        stageCount: data.maps.stageOrder.length,
+        realmCount: data.maps.activeRealms.length,
+        selectedDifficultyId: c?.selectedDifficultyId || "mortal",
+        unlockedDifficulties: [...(c?.unlockedDifficulties || ["mortal"])],
+        fearRealm: c?.fearRealm ? { ...c.fearRealm } : null,
+        merc: c?.merc
+          ? {
+              modelId: c.merc.modelId,
+              dead: Boolean(c.merc.dead),
+              equippedCount: Object.values(c.merc.equipped || {}).filter(Boolean).length,
+            }
+          : null,
+        autoRepairMerc: Boolean(appState.persistent.shared.bot?.autoRepairMerc),
+      };
+    },
     getRunSummary: () =>
       appState.run
         ? {
+            mode: appState.run.mode,
+            difficultyId: appState.run.difficultyId,
+            fearTier: appState.run.fearTier,
             stageId: appState.run.stageId,
             pantheonId: appState.run.pantheonId,
             elapsed: appState.run.elapsed,
@@ -573,6 +719,8 @@ async function bootstrap() {
             goblinsKilled: appState.run.goblinsKilled,
             shrinesUsed: appState.run.shrinesUsed,
             hp: appState.run.player.hp,
+            mercAlive: Boolean(appState.run.merc?.alive),
+            mercHp: appState.run.merc?.hp ?? 0,
             skills: appState.run.skills.length,
             runesFound: appState.run.runesFound || 0,
             charmsFound: appState.run.charmsFound || 0,
@@ -591,7 +739,11 @@ async function bootstrap() {
       drinkPotion: () => tryDrinkPotion(appState, audio),
       selectLevelUp: (idx) => selectLevelUp(idx),
       autoNextStage: () => autoNextStage(),
-      restartCurrentStage: () => startRun(appState.run?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId),
+      restartCurrentStage: () => {
+        const r = appState.run;
+        if (r?.mode === "fear") startRun(null, { mode: "fear", fearTier: r.fearTier });
+        else startRun(r?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: r?.difficultyId });
+      },
     });
 
     combat.update(appState, safeDt, botMove, {
@@ -602,6 +754,11 @@ async function bootstrap() {
       onCharLevelUp: (res) => {
         audio.playLevelUp();
         ui.showToast(`神格等級提升至 Lv.${res.newLevel}！獲得 +${res.levelsGained} 神格點數！`, "mythic");
+      },
+      onMercDied: () => {
+        audio.playMercDown();
+        ui.showToast("機械傭兵過載損毀，光環失效！回城可花金幣修復。", "warn");
+        persist();
       },
       onStageClear: () => finishStageClear(),
       onGameOver: () => finishGameOver(),

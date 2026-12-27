@@ -9,6 +9,7 @@
 import { canPlaceCharmInBox, sanitizeCharm } from "./charms.js";
 import { backfillCodexFromState, ensureCodex } from "./codex.js";
 import { isSlotCompatible, sanitizeItem } from "./loot.js";
+import { sanitizeMercState } from "./mercenary.js";
 import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState } from "./state.js";
 
 export const SAVE_KEY = "mvs_save_v2";
@@ -59,6 +60,7 @@ function sanitizeBot(rawBot, data) {
       : defaults.potionHpThreshold,
     autoAdvanceEnabled: typeof b.autoAdvanceEnabled === "boolean" ? b.autoAdvanceEnabled : defaults.autoAdvanceEnabled,
     repeatCurrentStage: typeof b.repeatCurrentStage === "boolean" ? b.repeatCurrentStage : defaults.repeatCurrentStage,
+    autoRepairMerc: typeof b.autoRepairMerc === "boolean" ? b.autoRepairMerc : defaults.autoRepairMerc ?? true,
     preferredPantheon: validPantheons.has(b.preferredPantheon) ? b.preferredPantheon : defaults.preferredPantheon,
   };
 }
@@ -258,6 +260,53 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     }
   }
 
+  const diffIds = (data.maps.difficultyOrder || []).map((d) => d.id);
+  const validDiffSet = new Set(diffIds.length > 0 ? diffIds : ["mortal"]);
+  const defaultDiff = diffIds[0] || "mortal";
+
+  const unlockedDifficulties = Array.isArray(rawChar.unlockedDifficulties)
+    ? [...new Set(rawChar.unlockedDifficulties.filter((id) => validDiffSet.has(id)))]
+    : [];
+  if (!unlockedDifficulties.includes(defaultDiff)) unlockedDifficulties.unshift(defaultDiff);
+
+  const selectedDifficultyId =
+    validDiffSet.has(rawChar.selectedDifficultyId) && unlockedDifficulties.includes(rawChar.selectedDifficultyId)
+      ? rawChar.selectedDifficultyId
+      : defaultDiff;
+
+  const difficultyProgress = {};
+  const rawDp = rawChar.difficultyProgress && typeof rawChar.difficultyProgress === "object" ? rawChar.difficultyProgress : {};
+  for (const dId of validDiffSet) {
+    const src = rawDp[dId];
+    const uList = Array.isArray(src?.unlockedStageIds)
+      ? [...new Set(src.unlockedStageIds.filter((id) => validStageIds.has(id)))]
+      : dId === defaultDiff
+      ? [...unlockedStageIds]
+      : [];
+    if (firstId && !uList.includes(firstId)) uList.unshift(firstId);
+    const cList = Array.isArray(src?.clearedStageIds)
+      ? [...new Set(src.clearedStageIds.filter((id) => validStageIds.has(id)))]
+      : dId === defaultDiff
+      ? [...clearedStageIds]
+      : [];
+    difficultyProgress[dId] = { unlockedStageIds: uList, clearedStageIds: cList };
+  }
+
+  // 若舊存檔已通關，仍保留同步的 unlockedStageIds / clearedStageIds
+  const activeProg = difficultyProgress[selectedDifficultyId] || difficultyProgress[defaultDiff];
+
+  const rawFear = rawChar.fearRealm && typeof rawChar.fearRealm === "object" ? rawChar.fearRealm : {};
+  const highestClearedTier = Math.max(0, Math.round(Number(rawFear.highestClearedTier) || 0));
+  const maxSelectableTier = Math.max(1, highestClearedTier + 1);
+  const fearRealm = {
+    unlocked: Boolean(rawFear.unlocked),
+    highestClearedTier,
+    selectedTier: Math.max(1, Math.min(maxSelectableTier, Math.round(Number(rawFear.selectedTier) || 1))),
+    autoPushNext: typeof rawFear.autoPushNext === "boolean" ? rawFear.autoPushNext : true,
+  };
+
+  const merc = sanitizeMercState(rawChar.merc, data, usedIds);
+
   return {
     id: typeof rawChar.id === "string" && rawChar.id ? rawChar.id : `chr_mig_${Math.random().toString(36).slice(2, 8)}`,
     name: String(rawChar.name || `${chosenBl.name}・行者`).trim().slice(0, 14) || `${chosenBl.name}・行者`,
@@ -268,8 +317,13 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     unspentPoints,
     treeRanks,
     selectedStageId,
-    unlockedStageIds,
-    clearedStageIds,
+    selectedDifficultyId,
+    unlockedDifficulties,
+    difficultyProgress,
+    unlockedStageIds: [...activeProg.unlockedStageIds],
+    clearedStageIds: [...activeProg.clearedStageIds],
+    fearRealm,
+    merc,
     equipped,
     bag,
     charmBox,

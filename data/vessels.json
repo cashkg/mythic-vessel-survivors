@@ -258,6 +258,7 @@
     "autoRestartDelayMs": 2200,
     "autoAdvanceEnabled": true,
     "repeatCurrentStage": true,
+    "autoRepairMerc": true,
     "preferredPantheon": "norse",
     "dangerRadius": 170,
     "kiteMinDistance": 95,

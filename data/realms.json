@@ -1,5 +1,133 @@
 {
   "schemaVersion": 2,
+  "difficulties": [
+    {
+      "id": "mortal",
+      "name": "凡塵",
+      "shortName": "凡",
+      "color": "#94a3b8",
+      "description": "標準難度：探索八大神界並擊敗八尊邪惡首領以開啟蝕月。",
+      "hpMult": 1.0,
+      "dmgMult": 1.0,
+      "speedMult": 1.0,
+      "ilvlOffset": 0,
+      "armorReductionPenalty": 0,
+      "leechEfficiency": 1.0,
+      "eliteAffixCount": 1,
+      "eliteChanceMult": 1.0,
+      "mfBonus": 0,
+      "xpMult": 1.0,
+      "goldMult": 1.0,
+      "unlockRequires": null
+    },
+    {
+      "id": "eclipse",
+      "name": "蝕月",
+      "shortName": "蝕",
+      "color": "#fbbf24",
+      "description": "進階難度：雙詞綴精英現身；護甲減傷 -15%、汲血效率 72%，掉落與經驗大幅提升。",
+      "hpMult": 2.6,
+      "dmgMult": 1.75,
+      "speedMult": 1.08,
+      "ilvlOffset": 24,
+      "armorReductionPenalty": 0.15,
+      "leechEfficiency": 0.72,
+      "eliteAffixCount": 2,
+      "eliteChanceMult": 1.3,
+      "mfBonus": 0.35,
+      "xpMult": 2.2,
+      "goldMult": 2.0,
+      "unlockRequires": { "difficultyId": "mortal", "stageId": "abyss_2" }
+    },
+    {
+      "id": "judgment",
+      "name": "神譴",
+      "shortName": "譴",
+      "color": "#f43f5e",
+      "description": "終極難度：三詞綴精英橫行；護甲減傷 -30%、汲血效率 45%，通關第 8 章解鎖無上限恐懼領域。",
+      "hpMult": 6.5,
+      "dmgMult": 2.95,
+      "speedMult": 1.16,
+      "ilvlOffset": 52,
+      "armorReductionPenalty": 0.3,
+      "leechEfficiency": 0.45,
+      "eliteAffixCount": 3,
+      "eliteChanceMult": 1.65,
+      "mfBonus": 0.8,
+      "xpMult": 4.5,
+      "goldMult": 3.5,
+      "unlockRequires": { "difficultyId": "eclipse", "stageId": "abyss_2" }
+    }
+  ],
+  "fearRealm": {
+    "name": "恐懼領域",
+    "unlockRequires": { "difficultyId": "judgment", "stageId": "abyss_2" },
+    "baseIlvl": 76,
+    "ilvlPerTier": 3,
+    "hpGrowthPerTier": 1.22,
+    "dmgGrowthPerTier": 1.12,
+    "speedBonusPerTier": 0.012,
+    "maxSpeedBonus": 0.35,
+    "durationSeconds": 90,
+    "maxActiveEnemiesBase": 92,
+    "eliteChanceBase": 0.28,
+    "eliteAffixCount": 3,
+    "mfBonusBase": 1.0,
+    "mfBonusPerTier": 0.08,
+    "xpMultBase": 5.5,
+    "xpMultPerTier": 0.25,
+    "goldMultBase": 4.5,
+    "goldMultPerTier": 0.2,
+    "armorReductionPenalty": 0.3,
+    "leechEfficiency": 0.42,
+    "bossTcId": "tc_fear_boss",
+    "clearTcId": "tc_fear_clear",
+    "affixes": [
+      {
+        "id": "fear_frenzy",
+        "label": "狂亂",
+        "color": "#fb7185",
+        "description": "怪物移動與施法速度 +18%",
+        "enemySpeedMult": 1.18
+      },
+      {
+        "id": "fear_fortified",
+        "label": "堅甲",
+        "color": "#94a3b8",
+        "description": "怪物最大生命 +32%",
+        "enemyHpMult": 1.32
+      },
+      {
+        "id": "fear_brutal",
+        "label": "殘暴",
+        "color": "#f97316",
+        "description": "怪物傷害 +24%",
+        "enemyDmgMult": 1.24
+      },
+      {
+        "id": "fear_shielded",
+        "label": "障壁",
+        "color": "#38bdf8",
+        "description": "所有精英額外獲得 40% 奧術護盾",
+        "eliteShieldPct": 0.4
+      },
+      {
+        "id": "fear_tempest",
+        "label": "雷劫",
+        "color": "#facc15",
+        "description": "每 5 秒降下追蹤雷劫預警轟擊",
+        "tempestInterval": 5.0
+      },
+      {
+        "id": "fear_bounty",
+        "label": "豐饒",
+        "color": "#4ade80",
+        "description": "尋寶率 +35%、金幣收益 +40%",
+        "mfBonus": 0.35,
+        "goldMult": 1.4
+      }
+    ]
+  },
   "eliteConfig": {
     "hpMultiplier": 3.8,
     "damageMultiplier": 1.35,
@@ -108,190 +236,219 @@
   },
   "enemies": {
     "frost_thrall": {
-      "id": "frost_thrall",
-      "name": "霜骸奴僕",
-      "ai": "chase",
-      "sprite": "./assets/sprites/frost_thrall.png",
-      "hp": 42,
-      "speed": 98,
-      "damage": 12,
-      "radius": 14,
-      "xp": 6,
-      "color": "#64748b",
-      "outlineColor": "#bae6fd",
-      "tcId": "tc_trash_t1"
+      "id": "frost_thrall", "name": "霜骸奴僕", "ai": "chase", "sprite": "./assets/sprites/frost_thrall.png",
+      "hp": 42, "speed": 98, "damage": 12, "radius": 14, "xp": 6, "color": "#64748b", "outlineColor": "#bae6fd", "tcId": "tc_trash_t1"
     },
     "draugr_archer": {
-      "id": "draugr_archer",
-      "name": "屍鬼弓手",
-      "ai": "ranged",
-      "sprite": "./assets/sprites/draugr_archer.png",
-      "hp": 54,
-      "speed": 84,
-      "damage": 15,
-      "radius": 15,
-      "xp": 9,
-      "color": "#475569",
-      "outlineColor": "#38bdf8",
-      "preferredRange": 255,
-      "fireCooldown": 2.6,
-      "projectileSpeed": 225,
-      "projectileRadius": 6,
-      "projectileColor": "#7dd3fc",
-      "tcId": "tc_trash_t1"
+      "id": "draugr_archer", "name": "屍鬼弓手", "ai": "ranged", "sprite": "./assets/sprites/draugr_archer.png",
+      "hp": 54, "speed": 84, "damage": 15, "radius": 15, "xp": 9, "color": "#475569", "outlineColor": "#38bdf8",
+      "preferredRange": 255, "fireCooldown": 2.6, "projectileSpeed": 225, "projectileRadius": 6, "projectileColor": "#7dd3fc", "tcId": "tc_trash_t1"
     },
     "berserker_charger": {
-      "id": "berserker_charger",
-      "name": "狂戰衝鋒者",
-      "ai": "charger",
-      "sprite": "./assets/sprites/berserker_charger.png",
-      "hp": 72,
-      "speed": 106,
-      "damage": 20,
-      "radius": 17,
-      "xp": 12,
-      "color": "#1e3a5f",
-      "outlineColor": "#f43f5e",
-      "chargeTriggerRange": 270,
-      "chargeWindup": 0.65,
-      "chargeDuration": 0.52,
-      "chargeSpeed": 330,
-      "chargeCooldown": 3.8,
-      "tcId": "tc_trash_t1"
+      "id": "berserker_charger", "name": "狂戰衝鋒者", "ai": "charger", "sprite": "./assets/sprites/berserker_charger.png",
+      "hp": 72, "speed": 106, "damage": 20, "radius": 17, "xp": 12, "color": "#1e3a5f", "outlineColor": "#f43f5e",
+      "chargeTriggerRange": 270, "chargeWindup": 0.65, "chargeDuration": 0.52, "chargeSpeed": 330, "chargeCooldown": 3.8, "tcId": "tc_trash_t1"
     },
     "jotun_brute": {
-      "id": "jotun_brute",
-      "name": "霜巨力士",
-      "ai": "chase",
-      "sprite": "./assets/sprites/jotun_brute.png",
-      "hp": 145,
-      "speed": 74,
-      "damage": 26,
-      "radius": 22,
-      "xp": 18,
-      "color": "#334155",
-      "outlineColor": "#60a5fa",
-      "tcId": "tc_trash_t1"
+      "id": "jotun_brute", "name": "霜巨力士", "ai": "chase", "sprite": "./assets/sprites/jotun_brute.png",
+      "hp": 145, "speed": 74, "damage": 26, "radius": 22, "xp": 18, "color": "#334155", "outlineColor": "#60a5fa", "tcId": "tc_trash_t1"
     },
     "boss_ymir_echo": {
-      "id": "boss_ymir_echo",
-      "name": "尤彌爾殘響",
-      "ai": "boss",
-      "sprite": "./assets/sprites/boss_ymir_echo.png",
-      "hp": 1650,
-      "speed": 72,
-      "damage": 30,
-      "radius": 38,
-      "xp": 95,
-      "color": "#0c4a6e",
-      "outlineColor": "#38bdf8",
-      "slamCooldown": 4.2,
-      "slamWindup": 1.05,
-      "slamRadius": 125,
-      "slamDamage": 42,
-      "novaCooldown": 5.5,
-      "novaCount": 10,
-      "projectileSpeed": 205,
-      "projectileRadius": 8,
-      "projectileColor": "#38bdf8",
-      "tcId": "tc_boss_t1"
+      "id": "boss_ymir_echo", "name": "尤彌爾殘響", "ai": "boss", "sprite": "./assets/sprites/boss_ymir_echo.png",
+      "hp": 1650, "speed": 72, "damage": 30, "radius": 38, "xp": 95, "color": "#0c4a6e", "outlineColor": "#38bdf8",
+      "slamCooldown": 4.2, "slamWindup": 1.05, "slamRadius": 125, "slamDamage": 42, "novaCooldown": 5.5, "novaCount": 10,
+      "projectileSpeed": 205, "projectileRadius": 8, "projectileColor": "#38bdf8", "tcId": "tc_boss_t1"
     },
+
     "spirit_imp": {
-      "id": "spirit_imp",
-      "name": "赤符鬼童",
-      "ai": "chase",
-      "sprite": "./assets/sprites/spirit_imp.png",
-      "hp": 68,
-      "speed": 116,
-      "damage": 17,
-      "radius": 14,
-      "xp": 9,
-      "color": "#7c2d12",
-      "outlineColor": "#fb923c",
-      "tcId": "tc_trash_t2"
+      "id": "spirit_imp", "name": "赤符鬼童", "ai": "chase", "sprite": "./assets/sprites/spirit_imp.png",
+      "hp": 68, "speed": 116, "damage": 17, "radius": 14, "xp": 9, "color": "#7c2d12", "outlineColor": "#fb923c", "tcId": "tc_trash_t2"
     },
     "talisman_acolyte": {
-      "id": "talisman_acolyte",
-      "name": "劫火符修",
-      "ai": "ranged",
-      "sprite": "./assets/sprites/talisman_acolyte.png",
-      "hp": 88,
-      "speed": 90,
-      "damage": 21,
-      "radius": 16,
-      "xp": 13,
-      "color": "#991b1b",
-      "outlineColor": "#facc15",
-      "preferredRange": 270,
-      "fireCooldown": 2.2,
-      "projectileSpeed": 255,
-      "projectileRadius": 6,
-      "projectileColor": "#fbbf24",
-      "tcId": "tc_trash_t2"
+      "id": "talisman_acolyte", "name": "劫火符修", "ai": "ranged", "sprite": "./assets/sprites/talisman_acolyte.png",
+      "hp": 88, "speed": 90, "damage": 21, "radius": 16, "xp": 13, "color": "#991b1b", "outlineColor": "#facc15",
+      "preferredRange": 270, "fireCooldown": 2.2, "projectileSpeed": 255, "projectileRadius": 6, "projectileColor": "#fbbf24", "tcId": "tc_trash_t2"
     },
     "ember_wraith": {
-      "id": "ember_wraith",
-      "name": "流火遊魂",
-      "ai": "charger",
-      "sprite": "./assets/sprites/ember_wraith.png",
-      "hp": 112,
-      "speed": 120,
-      "damage": 26,
-      "radius": 17,
-      "xp": 16,
-      "color": "#9a3412",
-      "outlineColor": "#fde047",
-      "chargeTriggerRange": 290,
-      "chargeWindup": 0.58,
-      "chargeDuration": 0.52,
-      "chargeSpeed": 355,
-      "chargeCooldown": 3.4,
-      "tcId": "tc_trash_t2"
+      "id": "ember_wraith", "name": "流火遊魂", "ai": "charger", "sprite": "./assets/sprites/ember_wraith.png",
+      "hp": 112, "speed": 120, "damage": 26, "radius": 17, "xp": 16, "color": "#9a3412", "outlineColor": "#fde047",
+      "chargeTriggerRange": 290, "chargeWindup": 0.58, "chargeDuration": 0.52, "chargeSpeed": 355, "chargeCooldown": 3.4, "tcId": "tc_trash_t2"
     },
     "jade_golem": {
-      "id": "jade_golem",
-      "name": "玄玉俑衛",
-      "ai": "chase",
-      "sprite": "./assets/sprites/jade_golem.png",
-      "hp": 220,
-      "speed": 80,
-      "damage": 31,
-      "radius": 23,
-      "xp": 24,
-      "color": "#065f46",
-      "outlineColor": "#6ee7b7",
-      "tcId": "tc_trash_t2"
+      "id": "jade_golem", "name": "玄玉俑衛", "ai": "chase", "sprite": "./assets/sprites/jade_golem.png",
+      "hp": 220, "speed": 80, "damage": 31, "radius": 23, "xp": 24, "color": "#065f46", "outlineColor": "#6ee7b7", "tcId": "tc_trash_t2"
     },
     "boss_xingtian_avatar": {
-      "id": "boss_xingtian_avatar",
-      "name": "刑天戰相",
-      "ai": "boss",
-      "sprite": "./assets/sprites/boss_xingtian_avatar.png",
-      "hp": 2850,
-      "speed": 82,
-      "damage": 38,
-      "radius": 40,
-      "xp": 135,
-      "color": "#7f1d1d",
-      "outlineColor": "#f59e0b",
-      "slamCooldown": 3.6,
-      "slamWindup": 0.92,
-      "slamRadius": 140,
-      "slamDamage": 52,
-      "novaCooldown": 4.8,
-      "novaCount": 14,
-      "projectileSpeed": 235,
-      "projectileRadius": 8,
-      "projectileColor": "#fb923c",
-      "tcId": "tc_boss_t2"
+      "id": "boss_xingtian_avatar", "name": "刑天戰相", "ai": "boss", "sprite": "./assets/sprites/boss_xingtian_avatar.png",
+      "hp": 2850, "speed": 82, "damage": 38, "radius": 40, "xp": 135, "color": "#7f1d1d", "outlineColor": "#f59e0b",
+      "slamCooldown": 3.6, "slamWindup": 0.92, "slamRadius": 140, "slamDamage": 52, "novaCooldown": 4.8, "novaCount": 14,
+      "multiSlamCount": 2, "projectileSpeed": 235, "projectileRadius": 8, "projectileColor": "#fb923c", "tcId": "tc_boss_t2"
+    },
+
+    "gorgon_stalker": {
+      "id": "gorgon_stalker", "name": "蛇髮伏影", "ai": "ranged", "sprite": "./assets/sprites/draugr_archer.png", "tintColor": "#a78bfa",
+      "hp": 115, "speed": 96, "damage": 24, "radius": 16, "xp": 16, "color": "#3b0764", "outlineColor": "#a78bfa",
+      "preferredRange": 280, "fireCooldown": 2.1, "projectileSpeed": 265, "projectileRadius": 6, "projectileColor": "#c084fc", "tcId": "tc_trash_t2"
+    },
+    "minotaur_charger": {
+      "id": "minotaur_charger", "name": "牛頭猛撞", "ai": "charger", "sprite": "./assets/sprites/berserker_charger.png", "tintColor": "#c084fc",
+      "hp": 160, "speed": 112, "damage": 32, "radius": 19, "xp": 20, "color": "#4c1d95", "outlineColor": "#e879f9",
+      "chargeTriggerRange": 300, "chargeWindup": 0.56, "chargeDuration": 0.54, "chargeSpeed": 370, "chargeCooldown": 3.2, "tcId": "tc_trash_t2"
+    },
+    "cyclops_crusher": {
+      "id": "cyclops_crusher", "name": "獨眼巨鎚", "ai": "chase", "sprite": "./assets/sprites/jotun_brute.png", "tintColor": "#a78bfa",
+      "hp": 280, "speed": 84, "damage": 38, "radius": 24, "xp": 28, "color": "#312e81", "outlineColor": "#c4b5fd", "tcId": "tc_trash_t2"
+    },
+    "harpy_curser": {
+      "id": "harpy_curser", "name": "風暴詛鳥", "ai": "curser", "sprite": "./assets/sprites/talisman_acolyte.png", "tintColor": "#a855f7",
+      "hp": 125, "speed": 108, "damage": 22, "radius": 16, "xp": 20, "color": "#581c87", "outlineColor": "#d8b4fe",
+      "preferredRange": 275, "curseCooldown": 4.8, "curseWindup": 0.9, "curseRadius": 84, "curseDuration": 3.5, "tcId": "tc_trash_t2"
+    },
+    "boss_typhon_storm": {
+      "id": "boss_typhon_storm", "name": "風暴堤豐", "ai": "boss", "sprite": "./assets/sprites/boss_typhon_storm.png",
+      "hp": 4200, "speed": 86, "damage": 46, "radius": 42, "xp": 185, "color": "#3b0764", "outlineColor": "#c084fc",
+      "slamCooldown": 3.8, "slamWindup": 0.95, "slamRadius": 148, "slamDamage": 60, "novaCooldown": 4.2, "novaCount": 16,
+      "spiralNova": true, "dashCooldown": 7.5, "dashSpeed": 390, "projectileSpeed": 250, "projectileRadius": 8, "projectileColor": "#c084fc", "tcId": "tc_boss_t2"
+    },
+
+    "scarab_bomber": {
+      "id": "scarab_bomber", "name": "爆裂甲蟲", "ai": "exploder", "sprite": "./assets/sprites/spirit_imp.png", "tintColor": "#eab308",
+      "hp": 120, "speed": 134, "damage": 44, "radius": 15, "xp": 18, "color": "#713f12", "outlineColor": "#facc15",
+      "explodeTriggerRange": 74, "explodeWindup": 0.65, "explodeRadius": 84, "tcId": "tc_trash_t2"
+    },
+    "anubis_hound": {
+      "id": "anubis_hound", "name": "沙原冥犬", "ai": "charger", "sprite": "./assets/sprites/ember_wraith.png", "tintColor": "#facc15",
+      "hp": 185, "speed": 128, "damage": 36, "radius": 18, "xp": 22, "color": "#78350f", "outlineColor": "#fde047",
+      "chargeTriggerRange": 310, "chargeWindup": 0.52, "chargeDuration": 0.5, "chargeSpeed": 385, "chargeCooldown": 3.0, "tcId": "tc_trash_t2"
+    },
+    "sand_mummy": {
+      "id": "sand_mummy", "name": "古陵縛屍", "ai": "chase", "sprite": "./assets/sprites/frost_thrall.png", "tintColor": "#d97706",
+      "hp": 195, "speed": 96, "damage": 30, "radius": 17, "xp": 20, "color": "#451a03", "outlineColor": "#fbbf24", "tcId": "tc_trash_t2"
+    },
+    "duat_necromancer": {
+      "id": "duat_necromancer", "name": "冥砂喚屍者", "ai": "summoner", "sprite": "./assets/sprites/talisman_acolyte.png", "tintColor": "#eab308",
+      "hp": 190, "speed": 88, "damage": 24, "radius": 17, "xp": 26, "color": "#854d0e", "outlineColor": "#fef08a",
+      "preferredRange": 295, "summonCooldown": 5.2, "summonId": "sand_mummy", "tcId": "tc_trash_t2"
+    },
+    "boss_apep_serpent": {
+      "id": "boss_apep_serpent", "name": "混沌阿佩普", "ai": "boss", "sprite": "./assets/sprites/boss_apep_serpent.png",
+      "hp": 5800, "speed": 92, "damage": 54, "radius": 42, "xp": 235, "color": "#451a03", "outlineColor": "#facc15",
+      "slamCooldown": 3.5, "slamWindup": 0.9, "slamRadius": 152, "slamDamage": 68, "novaCooldown": 4.0, "novaCount": 14,
+      "multiSlamCount": 2, "dashCooldown": 6.8, "dashSpeed": 410, "projectileSpeed": 265, "projectileRadius": 9, "projectileColor": "#fb923c", "tcId": "tc_boss_t2"
+    },
+
+    "fallen_zealot": {
+      "id": "fallen_zealot", "name": "燼誓狂徒", "ai": "chase", "sprite": "./assets/sprites/frost_thrall.png", "tintColor": "#fb923c",
+      "hp": 250, "speed": 114, "damage": 38, "radius": 17, "xp": 28, "color": "#7c2d12", "outlineColor": "#fed7aa", "tcId": "tc_trash_t3"
+    },
+    "cinder_archer": {
+      "id": "cinder_archer", "name": "餘燼羽衛", "ai": "ranged", "sprite": "./assets/sprites/draugr_archer.png", "tintColor": "#f97316",
+      "hp": 225, "speed": 100, "damage": 36, "radius": 16, "xp": 28, "color": "#9a3412", "outlineColor": "#fdba74",
+      "preferredRange": 285, "fireCooldown": 1.9, "projectileSpeed": 285, "projectileRadius": 6, "projectileColor": "#fb923c", "tcId": "tc_trash_t3"
+    },
+    "ash_seraph_lancer": {
+      "id": "ash_seraph_lancer", "name": "熾灰翼騎", "ai": "charger", "sprite": "./assets/sprites/berserker_charger.png", "tintColor": "#fbbf24",
+      "hp": 310, "speed": 124, "damage": 46, "radius": 19, "xp": 34, "color": "#b45309", "outlineColor": "#fef08a",
+      "chargeTriggerRange": 320, "chargeWindup": 0.5, "chargeDuration": 0.52, "chargeSpeed": 405, "chargeCooldown": 2.9, "tcId": "tc_trash_t3"
+    },
+    "fallen_oracle": {
+      "id": "fallen_oracle", "name": "灰冠詛祭", "ai": "curser", "sprite": "./assets/sprites/talisman_acolyte.png", "tintColor": "#f59e0b",
+      "hp": 240, "speed": 98, "damage": 32, "radius": 17, "xp": 32, "color": "#92400e", "outlineColor": "#fde68a",
+      "preferredRange": 280, "curseCooldown": 4.4, "curseWindup": 0.85, "curseRadius": 88, "curseDuration": 3.8, "tcId": "tc_trash_t3"
+    },
+    "boss_cinder_seraph": {
+      "id": "boss_cinder_seraph", "name": "燼翼薩麥爾", "ai": "boss", "sprite": "./assets/sprites/boss_cinder_seraph.png",
+      "hp": 7900, "speed": 94, "damage": 64, "radius": 44, "xp": 300, "color": "#7c2d12", "outlineColor": "#fb923c",
+      "slamCooldown": 3.2, "slamWindup": 0.88, "slamRadius": 158, "slamDamage": 82, "novaCooldown": 3.8, "novaCount": 18,
+      "spiralNova": true, "multiSlamCount": 2, "dashCooldown": 6.4, "dashSpeed": 420, "projectileSpeed": 280, "projectileRadius": 8, "projectileColor": "#fbbf24", "tcId": "tc_boss_t3"
+    },
+
+    "yomi_oni": {
+      "id": "yomi_oni", "name": "黃泉赤鬼", "ai": "chase", "sprite": "./assets/sprites/jade_golem.png", "tintColor": "#f43f5e",
+      "hp": 410, "speed": 98, "damage": 48, "radius": 23, "xp": 38, "color": "#881337", "outlineColor": "#fb7185", "tcId": "tc_trash_t3"
+    },
+    "tengu_sniper": {
+      "id": "tengu_sniper", "name": "烏鴉天狗", "ai": "ranged", "sprite": "./assets/sprites/draugr_archer.png", "tintColor": "#f43f5e",
+      "hp": 290, "speed": 112, "damage": 44, "radius": 16, "xp": 35, "color": "#4c0519", "outlineColor": "#fda4af",
+      "preferredRange": 300, "fireCooldown": 1.8, "projectileSpeed": 300, "projectileRadius": 6, "projectileColor": "#fb7185", "tcId": "tc_trash_t3"
+    },
+    "kitsune_summoner": {
+      "id": "kitsune_summoner", "name": "九尾妖巫", "ai": "summoner", "sprite": "./assets/sprites/talisman_acolyte.png", "tintColor": "#f43f5e",
+      "hp": 310, "speed": 106, "damage": 36, "radius": 17, "xp": 40, "color": "#9f1239", "outlineColor": "#fecdd3",
+      "preferredRange": 300, "summonCooldown": 4.9, "summonId": "spirit_imp", "tcId": "tc_trash_t3"
+    },
+    "will_o_bomber": {
+      "id": "will_o_bomber", "name": "鬼燈火怨", "ai": "exploder", "sprite": "./assets/sprites/ember_wraith.png", "tintColor": "#f43f5e",
+      "hp": 230, "speed": 144, "damage": 58, "radius": 16, "xp": 32, "color": "#be123c", "outlineColor": "#fda4af",
+      "explodeTriggerRange": 78, "explodeWindup": 0.6, "explodeRadius": 90, "tcId": "tc_trash_t3"
+    },
+    "boss_orochi_hydra": {
+      "id": "boss_orochi_hydra", "name": "八岐大蛇", "ai": "boss", "sprite": "./assets/sprites/boss_orochi_hydra.png",
+      "hp": 10600, "speed": 96, "damage": 74, "radius": 45, "xp": 380, "color": "#4c0519", "outlineColor": "#f43f5e",
+      "slamCooldown": 3.0, "slamWindup": 0.85, "slamRadius": 162, "slamDamage": 92, "novaCooldown": 3.4, "novaCount": 20,
+      "spiralNova": true, "multiSlamCount": 3, "projectileSpeed": 290, "projectileRadius": 8, "projectileColor": "#fb7185", "tcId": "tc_boss_t3"
+    },
+
+    "rakshasa_rusher": {
+      "id": "rakshasa_rusher", "name": "羅剎疾鋒", "ai": "charger", "sprite": "./assets/sprites/berserker_charger.png", "tintColor": "#2dd4bf",
+      "hp": 460, "speed": 130, "damage": 56, "radius": 19, "xp": 46, "color": "#115e59", "outlineColor": "#5eead4",
+      "chargeTriggerRange": 330, "chargeWindup": 0.48, "chargeDuration": 0.52, "chargeSpeed": 420, "chargeCooldown": 2.8, "tcId": "tc_trash_t3"
+    },
+    "naga_spitter": {
+      "id": "naga_spitter", "name": "蛇神毒祭", "ai": "ranged", "sprite": "./assets/sprites/draugr_archer.png", "tintColor": "#14b8a6",
+      "hp": 370, "speed": 108, "damage": 52, "radius": 17, "xp": 42, "color": "#134e4a", "outlineColor": "#99f6e4",
+      "preferredRange": 295, "fireCooldown": 1.75, "projectileSpeed": 305, "projectileRadius": 7, "projectileColor": "#2dd4bf", "tcId": "tc_trash_t3"
+    },
+    "asura_brute": {
+      "id": "asura_brute", "name": "修羅重衛", "ai": "chase", "sprite": "./assets/sprites/jotun_brute.png", "tintColor": "#2dd4bf",
+      "hp": 580, "speed": 96, "damage": 62, "radius": 24, "xp": 50, "color": "#042f2e", "outlineColor": "#5eead4", "tcId": "tc_trash_t3"
+    },
+    "naraka_hexer": {
+      "id": "naraka_hexer", "name": "業火咒僧", "ai": "curser", "sprite": "./assets/sprites/talisman_acolyte.png", "tintColor": "#2dd4bf",
+      "hp": 360, "speed": 104, "damage": 44, "radius": 17, "xp": 45, "color": "#0f766e", "outlineColor": "#facc15",
+      "preferredRange": 285, "curseCooldown": 4.2, "curseWindup": 0.85, "curseRadius": 92, "curseDuration": 4.0, "tcId": "tc_trash_t3"
+    },
+    "boss_asura_ravana": {
+      "id": "boss_asura_ravana", "name": "十首羅波那", "ai": "boss", "sprite": "./assets/sprites/boss_asura_ravana.png",
+      "hp": 14200, "speed": 100, "damage": 84, "radius": 45, "xp": 480, "color": "#134e4a", "outlineColor": "#2dd4bf",
+      "slamCooldown": 2.9, "slamWindup": 0.82, "slamRadius": 168, "slamDamage": 106, "novaCooldown": 3.2, "novaCount": 20,
+      "spiralNova": true, "multiSlamCount": 3, "dashCooldown": 5.8, "dashSpeed": 430, "projectileSpeed": 300, "projectileRadius": 8, "projectileColor": "#fbbf24", "tcId": "tc_boss_t3"
+    },
+
+    "void_bomber": {
+      "id": "void_bomber", "name": "星淵爆靈", "ai": "exploder", "sprite": "./assets/sprites/ember_wraith.png", "tintColor": "#c084fc",
+      "hp": 390, "speed": 148, "damage": 74, "radius": 17, "xp": 52, "color": "#4c1d95", "outlineColor": "#e879f9",
+      "explodeTriggerRange": 80, "explodeWindup": 0.58, "explodeRadius": 94, "tcId": "tc_trash_t3"
+    },
+    "sigil_cultist": {
+      "id": "sigil_cultist", "name": "星鑰召魔師", "ai": "summoner", "sprite": "./assets/sprites/talisman_acolyte.png", "tintColor": "#c084fc",
+      "hp": 470, "speed": 106, "damage": 52, "radius": 18, "xp": 56, "color": "#581c87", "outlineColor": "#d8b4fe",
+      "preferredRange": 305, "summonCooldown": 4.7, "summonId": "void_bomber", "tcId": "tc_trash_t3"
+    },
+    "rift_stalker": {
+      "id": "rift_stalker", "name": "裂隙魔犬", "ai": "charger", "sprite": "./assets/sprites/berserker_charger.png", "tintColor": "#c084fc",
+      "hp": 590, "speed": 134, "damage": 68, "radius": 20, "xp": 58, "color": "#3b0764", "outlineColor": "#e9d5ff",
+      "chargeTriggerRange": 340, "chargeWindup": 0.46, "chargeDuration": 0.54, "chargeSpeed": 435, "chargeCooldown": 2.7, "tcId": "tc_trash_t3"
+    },
+    "star_golem": {
+      "id": "star_golem", "name": "星骸魔像", "ai": "chase", "sprite": "./assets/sprites/jade_golem.png", "tintColor": "#a855f7",
+      "hp": 760, "speed": 98, "damage": 74, "radius": 25, "xp": 66, "color": "#2e1065", "outlineColor": "#c084fc", "tcId": "tc_trash_t3"
+    },
+    "boss_goetia_paimon": {
+      "id": "boss_goetia_paimon", "name": "星淵魔皇・帕蒙", "ai": "boss", "sprite": "./assets/sprites/boss_goetia_paimon.png",
+      "hp": 19000, "speed": 104, "damage": 96, "radius": 46, "xp": 620, "color": "#2e1065", "outlineColor": "#e879f9",
+      "slamCooldown": 2.7, "slamWindup": 0.8, "slamRadius": 175, "slamDamage": 122, "novaCooldown": 2.9, "novaCount": 24,
+      "spiralNova": true, "multiSlamCount": 3, "dashCooldown": 5.4, "dashSpeed": 445, "projectileSpeed": 315, "projectileRadius": 9, "projectileColor": "#e879f9", "tcId": "tc_boss_t3"
     }
   },
   "realms": [
     {
       "id": "midgard",
+      "chapter": 1,
       "name": "米德加爾特・霜原",
       "pantheon": "norse",
       "enabled": true,
+      "bossId": "boss_ymir_echo",
       "theme": {
         "bgColor": "#0b1322",
         "floorTile": "./assets/tiles/floor_midgard.png",
@@ -302,18 +459,9 @@
       },
       "stages": [
         {
-          "id": "midgard_1",
-          "name": "寒霜邊境",
-          "tier": 1,
-          "durationSeconds": 60,
-          "ilvl": 3,
-          "enemyScale": 1.0,
-          "spawnIntervalStart": 1.25,
-          "spawnIntervalEnd": 0.58,
-          "maxActiveEnemies": 55,
-          "eliteChance": 0.09,
-          "eliteTcId": "tc_elite_t1",
-          "clearTcId": "tc_stage_clear_t1",
+          "id": "midgard_1", "name": "寒霜邊境", "tier": 1, "durationSeconds": 60, "ilvl": 3, "enemyScale": 1.0,
+          "spawnIntervalStart": 1.25, "spawnIntervalEnd": 0.58, "maxActiveEnemies": 55, "eliteChance": 0.09,
+          "eliteTcId": "tc_elite_t1", "clearTcId": "tc_stage_clear_t1",
           "enemyPool": [
             { "id": "frost_thrall", "weight": 68 },
             { "id": "draugr_archer", "weight": 22 },
@@ -322,18 +470,9 @@
           "bossId": "boss_ymir_echo"
         },
         {
-          "id": "midgard_2",
-          "name": "雷暴裂谷",
-          "tier": 1,
-          "durationSeconds": 75,
-          "ilvl": 7,
-          "enemyScale": 1.45,
-          "spawnIntervalStart": 1.05,
-          "spawnIntervalEnd": 0.48,
-          "maxActiveEnemies": 68,
-          "eliteChance": 0.13,
-          "eliteTcId": "tc_elite_t1",
-          "clearTcId": "tc_stage_clear_t1",
+          "id": "midgard_2", "name": "雷暴裂谷", "tier": 1, "durationSeconds": 70, "ilvl": 6, "enemyScale": 1.32,
+          "spawnIntervalStart": 1.08, "spawnIntervalEnd": 0.5, "maxActiveEnemies": 64, "eliteChance": 0.12,
+          "eliteTcId": "tc_elite_t1", "clearTcId": "tc_stage_clear_t1",
           "enemyPool": [
             { "id": "frost_thrall", "weight": 42 },
             { "id": "draugr_archer", "weight": 25 },
@@ -346,9 +485,11 @@
     },
     {
       "id": "kunlun",
+      "chapter": 2,
       "name": "崑崙・劫火台",
       "pantheon": "eastern",
       "enabled": true,
+      "bossId": "boss_xingtian_avatar",
       "theme": {
         "bgColor": "#160f12",
         "floorTile": "./assets/tiles/floor_kunlun.png",
@@ -359,18 +500,9 @@
       },
       "stages": [
         {
-          "id": "kunlun_1",
-          "name": "赤符外壇",
-          "tier": 2,
-          "durationSeconds": 75,
-          "ilvl": 11,
-          "enemyScale": 1.05,
-          "spawnIntervalStart": 1.0,
-          "spawnIntervalEnd": 0.46,
-          "maxActiveEnemies": 72,
-          "eliteChance": 0.15,
-          "eliteTcId": "tc_elite_t2",
-          "clearTcId": "tc_stage_clear_t2",
+          "id": "kunlun_1", "name": "赤符外壇", "tier": 2, "durationSeconds": 70, "ilvl": 8, "enemyScale": 1.15,
+          "spawnIntervalStart": 1.02, "spawnIntervalEnd": 0.48, "maxActiveEnemies": 70, "eliteChance": 0.14,
+          "eliteTcId": "tc_elite_t2", "clearTcId": "tc_stage_clear_t2",
           "enemyPool": [
             { "id": "spirit_imp", "weight": 50 },
             { "id": "talisman_acolyte", "weight": 24 },
@@ -380,18 +512,9 @@
           "bossId": "boss_xingtian_avatar"
         },
         {
-          "id": "kunlun_2",
-          "name": "九天祭臺",
-          "tier": 2,
-          "durationSeconds": 90,
-          "ilvl": 15,
-          "enemyScale": 1.48,
-          "spawnIntervalStart": 0.9,
-          "spawnIntervalEnd": 0.4,
-          "maxActiveEnemies": 85,
-          "eliteChance": 0.19,
-          "eliteTcId": "tc_elite_t2",
-          "clearTcId": "tc_stage_clear_t2",
+          "id": "kunlun_2", "name": "九天祭臺", "tier": 2, "durationSeconds": 75, "ilvl": 10, "enemyScale": 1.38,
+          "spawnIntervalStart": 0.94, "spawnIntervalEnd": 0.44, "maxActiveEnemies": 76, "eliteChance": 0.16,
+          "eliteTcId": "tc_elite_t2", "clearTcId": "tc_stage_clear_t2",
           "enemyPool": [
             { "id": "spirit_imp", "weight": 35 },
             { "id": "talisman_acolyte", "weight": 25 },
@@ -404,29 +527,255 @@
     },
     {
       "id": "olympus",
-      "name": "奧林匹斯・雷庭（預留）",
+      "chapter": 3,
+      "name": "奧林匹斯・雷庭",
       "pantheon": "greek",
-      "enabled": false,
+      "enabled": true,
+      "bossId": "boss_typhon_storm",
       "theme": {
         "bgColor": "#141024",
+        "floorTile": "./assets/tiles/floor_olympus.png",
+        "ambientType": "lightning",
         "gridColor": "rgba(167, 139, 250, 0.12)",
-        "runeColor": "rgba(221, 214, 254, 0.15)",
-        "vignetteColor": "rgba(8, 5, 18, 0.68)"
+        "runeColor": "rgba(221, 214, 254, 0.18)",
+        "vignetteColor": "rgba(8, 5, 18, 0.72)"
       },
-      "stages": []
+      "stages": [
+        {
+          "id": "olympus_1", "name": "碎星列柱", "tier": 2, "durationSeconds": 75, "ilvl": 12, "enemyScale": 1.15,
+          "spawnIntervalStart": 0.92, "spawnIntervalEnd": 0.42, "maxActiveEnemies": 78, "eliteChance": 0.17,
+          "eliteTcId": "tc_elite_t2", "clearTcId": "tc_stage_clear_t2",
+          "enemyPool": [
+            { "id": "gorgon_stalker", "weight": 32 },
+            { "id": "minotaur_charger", "weight": 28 },
+            { "id": "cyclops_crusher", "weight": 22 },
+            { "id": "harpy_curser", "weight": 18 }
+          ],
+          "bossId": "boss_typhon_storm"
+        },
+        {
+          "id": "olympus_2", "name": "雷霆絕巔", "tier": 2, "durationSeconds": 80, "ilvl": 14, "enemyScale": 1.38,
+          "spawnIntervalStart": 0.88, "spawnIntervalEnd": 0.4, "maxActiveEnemies": 82, "eliteChance": 0.18,
+          "eliteTcId": "tc_elite_t2", "clearTcId": "tc_stage_clear_t2",
+          "enemyPool": [
+            { "id": "gorgon_stalker", "weight": 26 },
+            { "id": "minotaur_charger", "weight": 28 },
+            { "id": "cyclops_crusher", "weight": 24 },
+            { "id": "harpy_curser", "weight": 22 }
+          ],
+          "bossId": "boss_typhon_storm"
+        }
+      ]
     },
     {
       "id": "duat",
-      "name": "杜阿特・沙海（預留）",
+      "chapter": 4,
+      "name": "杜阿特・沙海",
       "pantheon": "egyptian",
-      "enabled": false,
+      "enabled": true,
+      "bossId": "boss_apep_serpent",
       "theme": {
         "bgColor": "#1c160c",
+        "floorTile": "./assets/tiles/floor_duat.png",
+        "ambientType": "sand",
         "gridColor": "rgba(234, 179, 8, 0.12)",
-        "runeColor": "rgba(254, 240, 138, 0.15)",
-        "vignetteColor": "rgba(12, 9, 4, 0.68)"
+        "runeColor": "rgba(254, 240, 138, 0.16)",
+        "vignetteColor": "rgba(12, 9, 4, 0.72)"
       },
-      "stages": []
+      "stages": [
+        {
+          "id": "duat_1", "name": "冥砂墓道", "tier": 2, "durationSeconds": 75, "ilvl": 16, "enemyScale": 1.2,
+          "spawnIntervalStart": 0.88, "spawnIntervalEnd": 0.39, "maxActiveEnemies": 82, "eliteChance": 0.19,
+          "eliteTcId": "tc_elite_t2", "clearTcId": "tc_stage_clear_t2",
+          "enemyPool": [
+            { "id": "sand_mummy", "weight": 34 },
+            { "id": "scarab_bomber", "weight": 24 },
+            { "id": "anubis_hound", "weight": 24 },
+            { "id": "duat_necromancer", "weight": 18 }
+          ],
+          "bossId": "boss_apep_serpent"
+        },
+        {
+          "id": "duat_2", "name": "日蝕方尖碑", "tier": 2, "durationSeconds": 80, "ilvl": 18, "enemyScale": 1.42,
+          "spawnIntervalStart": 0.85, "spawnIntervalEnd": 0.38, "maxActiveEnemies": 85, "eliteChance": 0.2,
+          "eliteTcId": "tc_elite_t2", "clearTcId": "tc_stage_clear_t2",
+          "enemyPool": [
+            { "id": "sand_mummy", "weight": 28 },
+            { "id": "scarab_bomber", "weight": 26 },
+            { "id": "anubis_hound", "weight": 24 },
+            { "id": "duat_necromancer", "weight": 22 }
+          ],
+          "bossId": "boss_apep_serpent"
+        }
+      ]
+    },
+    {
+      "id": "empyrean",
+      "chapter": 5,
+      "name": "焦灼聖穹",
+      "pantheon": "angelic",
+      "enabled": true,
+      "bossId": "boss_cinder_seraph",
+      "theme": {
+        "bgColor": "#1b1210",
+        "floorTile": "./assets/tiles/floor_empyrean.png",
+        "ambientType": "ash",
+        "gridColor": "rgba(251, 146, 60, 0.1)",
+        "runeColor": "rgba(254, 240, 138, 0.18)",
+        "vignetteColor": "rgba(15, 7, 5, 0.72)"
+      },
+      "stages": [
+        {
+          "id": "empyrean_1", "name": "燼羽迴廊", "tier": 3, "durationSeconds": 80, "ilvl": 19, "enemyScale": 1.12,
+          "spawnIntervalStart": 0.84, "spawnIntervalEnd": 0.38, "maxActiveEnemies": 85, "eliteChance": 0.21,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "fallen_zealot", "weight": 32 },
+            { "id": "cinder_archer", "weight": 26 },
+            { "id": "ash_seraph_lancer", "weight": 22 },
+            { "id": "fallen_oracle", "weight": 20 }
+          ],
+          "bossId": "boss_cinder_seraph"
+        },
+        {
+          "id": "empyrean_2", "name": "崩毀聖座", "tier": 3, "durationSeconds": 85, "ilvl": 20, "enemyScale": 1.32,
+          "spawnIntervalStart": 0.82, "spawnIntervalEnd": 0.36, "maxActiveEnemies": 88, "eliteChance": 0.22,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "fallen_zealot", "weight": 26 },
+            { "id": "cinder_archer", "weight": 26 },
+            { "id": "ash_seraph_lancer", "weight": 26 },
+            { "id": "fallen_oracle", "weight": 22 }
+          ],
+          "bossId": "boss_cinder_seraph"
+        }
+      ]
+    },
+    {
+      "id": "yomi",
+      "chapter": 6,
+      "name": "黃泉比良坂",
+      "pantheon": "japanese",
+      "enabled": true,
+      "bossId": "boss_orochi_hydra",
+      "theme": {
+        "bgColor": "#180d14",
+        "floorTile": "./assets/tiles/floor_yomi.png",
+        "ambientType": "petal",
+        "gridColor": "rgba(244, 63, 94, 0.1)",
+        "runeColor": "rgba(254, 205, 211, 0.16)",
+        "vignetteColor": "rgba(12, 4, 9, 0.74)"
+      },
+      "stages": [
+        {
+          "id": "yomi_1", "name": "緋霧鳥居", "tier": 3, "durationSeconds": 80, "ilvl": 21, "enemyScale": 1.15,
+          "spawnIntervalStart": 0.8, "spawnIntervalEnd": 0.36, "maxActiveEnemies": 88, "eliteChance": 0.22,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "yomi_oni", "weight": 28 },
+            { "id": "tengu_sniper", "weight": 26 },
+            { "id": "kitsune_summoner", "weight": 22 },
+            { "id": "will_o_bomber", "weight": 24 }
+          ],
+          "bossId": "boss_orochi_hydra"
+        },
+        {
+          "id": "yomi_2", "name": "八岐祭池", "tier": 3, "durationSeconds": 85, "ilvl": 22, "enemyScale": 1.35,
+          "spawnIntervalStart": 0.78, "spawnIntervalEnd": 0.35, "maxActiveEnemies": 90, "eliteChance": 0.23,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "yomi_oni", "weight": 24 },
+            { "id": "tengu_sniper", "weight": 26 },
+            { "id": "kitsune_summoner", "weight": 24 },
+            { "id": "will_o_bomber", "weight": 26 }
+          ],
+          "bossId": "boss_orochi_hydra"
+        }
+      ]
+    },
+    {
+      "id": "naraka",
+      "chapter": 7,
+      "name": "梵林・阿修羅獄",
+      "pantheon": "indian",
+      "enabled": true,
+      "bossId": "boss_asura_ravana",
+      "theme": {
+        "bgColor": "#0d1a18",
+        "floorTile": "./assets/tiles/floor_naraka.png",
+        "ambientType": "sulfur",
+        "gridColor": "rgba(45, 212, 191, 0.1)",
+        "runeColor": "rgba(153, 246, 228, 0.15)",
+        "vignetteColor": "rgba(4, 14, 12, 0.74)"
+      },
+      "stages": [
+        {
+          "id": "naraka_1", "name": "輪迴火殿", "tier": 3, "durationSeconds": 85, "ilvl": 22, "enemyScale": 1.18,
+          "spawnIntervalStart": 0.78, "spawnIntervalEnd": 0.34, "maxActiveEnemies": 90, "eliteChance": 0.23,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "asura_brute", "weight": 28 },
+            { "id": "rakshasa_rusher", "weight": 26 },
+            { "id": "naga_spitter", "weight": 24 },
+            { "id": "naraka_hexer", "weight": 22 }
+          ],
+          "bossId": "boss_asura_ravana"
+        },
+        {
+          "id": "naraka_2", "name": "十首王城", "tier": 3, "durationSeconds": 85, "ilvl": 23, "enemyScale": 1.38,
+          "spawnIntervalStart": 0.76, "spawnIntervalEnd": 0.33, "maxActiveEnemies": 92, "eliteChance": 0.24,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "asura_brute", "weight": 25 },
+            { "id": "rakshasa_rusher", "weight": 26 },
+            { "id": "naga_spitter", "weight": 25 },
+            { "id": "naraka_hexer", "weight": 24 }
+          ],
+          "bossId": "boss_asura_ravana"
+        }
+      ]
+    },
+    {
+      "id": "abyss",
+      "chapter": 8,
+      "name": "星淵・魔鑰殿堂",
+      "pantheon": "goetia",
+      "enabled": true,
+      "bossId": "boss_goetia_paimon",
+      "theme": {
+        "bgColor": "#120c1d",
+        "floorTile": "./assets/tiles/floor_abyss.png",
+        "ambientType": "void",
+        "gridColor": "rgba(192, 132, 252, 0.12)",
+        "runeColor": "rgba(233, 213, 255, 0.2)",
+        "vignetteColor": "rgba(7, 3, 14, 0.76)"
+      },
+      "stages": [
+        {
+          "id": "abyss_1", "name": "裂隙前廊", "tier": 3, "durationSeconds": 85, "ilvl": 23, "enemyScale": 1.22,
+          "spawnIntervalStart": 0.76, "spawnIntervalEnd": 0.33, "maxActiveEnemies": 92, "eliteChance": 0.24,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "star_golem", "weight": 28 },
+            { "id": "rift_stalker", "weight": 26 },
+            { "id": "sigil_cultist", "weight": 24 },
+            { "id": "void_bomber", "weight": 22 }
+          ],
+          "bossId": "boss_goetia_paimon"
+        },
+        {
+          "id": "abyss_2", "name": "星淵王座", "tier": 3, "durationSeconds": 90, "ilvl": 24, "enemyScale": 1.42,
+          "spawnIntervalStart": 0.72, "spawnIntervalEnd": 0.31, "maxActiveEnemies": 96, "eliteChance": 0.26,
+          "eliteTcId": "tc_elite_t3", "clearTcId": "tc_stage_clear_t3",
+          "enemyPool": [
+            { "id": "star_golem", "weight": 24 },
+            { "id": "rift_stalker", "weight": 26 },
+            { "id": "sigil_cultist", "weight": 26 },
+            { "id": "void_bomber", "weight": 24 }
+          ],
+          "bossId": "boss_goetia_paimon"
+        }
+      ]
     }
   ]
 }
