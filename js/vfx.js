@@ -1,0 +1,1264 @@
+/**
+ * Phase 4D：輕量程式化攻擊動作與八神系矢量特效骨架（純 Canvas 2D，0 新增圖片）
+ * - 未來 Phase 5 換上紙娃娃與高精貼圖後，角色/武器圖層可直接沿用此動作狀態機與變形矩陣。
+ */
+
+export const VFX_QUALITIES = ["high", "standard", "low"];
+
+export const PROJECTILE_SHAPES = [
+  "hammer",
+  "raven",
+  "spear",
+  "sword",
+  "talisman",
+  "ring",
+  "whip",
+  "arrow",
+  "sun_orb",
+  "feather",
+  "magatama",
+  "wisp",
+  "trident",
+  "alch_drop",
+];
+
+export const ALLY_UNIT_TYPES = [
+  "scarab",
+  "shabti",
+  "falcon_guard",
+  "jackal_guard",
+  "sphinx_guard",
+  "croc_god",
+  "bronze_golem",
+  "trojan_soldier",
+  "shiki_fox",
+  "shiki_komainu",
+  "shiki_oni",
+  "shiki_yuki",
+  "shiki_tengu",
+  "voodoo_doll",
+];
+
+const ANIM_PRIORITY = {
+  hurt: 1,
+  shoot: 2,
+  cast: 2,
+  slash: 3,
+  slam: 3,
+  dash: 4,
+};
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function safeNum(v, fallback = 0) {
+  return Number.isFinite(v) ? v : fallback;
+}
+
+export function getVfxProfile(appState, run = null) {
+  const rawQ = appState?.persistent?.shared?.vfx?.quality;
+  const quality = VFX_QUALITIES.includes(rawQ) ? rawQ : "standard";
+  const load = run
+    ? (run.playerProjectiles?.length || 0) + (run.effects?.length || 0) + (run.domains?.length || 0) * 2
+    : 0;
+  const crowded = load > 28;
+  const baseAlpha = quality === "high" ? 1.0 : quality === "low" ? 0.62 : 0.88;
+  return {
+    quality,
+    crowded,
+    load,
+    alphaScale: crowded ? baseAlpha * 0.72 : baseAlpha,
+    allowShadow: quality === "high" && load <= 24,
+    sparkCap: quality === "high" ? 56 : quality === "low" ? 12 : 32,
+    afterimageCap: quality === "high" ? 16 : quality === "low" ? 4 : 10,
+    trailScale: quality === "high" ? 1.0 : quality === "low" ? 0.45 : 0.78,
+    showCastRing: quality !== "low",
+  };
+}
+
+// ── Procedural Actor Animation State Machine ──
+export function createActorAnim() {
+  return { type: null, timer: 0, duration: 0.24, angle: 0, color: "#fde68a", hitSquash: 0 };
+}
+
+export function triggerActorAnim(anim, type, angle = 0, color = "#fde68a", duration = 0.22) {
+  if (!anim || !type) return;
+  const curPrio = anim.timer > 0 && anim.type ? ANIM_PRIORITY[anim.type] || 0 : 0;
+  const nextPrio = ANIM_PRIORITY[type] || 1;
+  if (anim.timer > anim.duration * 0.48 && nextPrio < curPrio) return;
+  anim.type = type;
+  anim.duration = Math.max(0.08, safeNum(duration, 0.22));
+  anim.timer = anim.duration;
+  anim.angle = safeNum(angle, 0);
+  anim.color = color || "#fde68a";
+}
+
+export function updateActorAnim(anim, dt) {
+  if (!anim) return;
+  const safeDt = Math.max(0, safeNum(dt, 0));
+  if (anim.timer > 0) {
+    anim.timer = Math.max(0, anim.timer - safeDt);
+    if (anim.timer === 0) anim.type = null;
+  }
+  if (anim.hitSquash > 0) {
+    anim.hitSquash = Math.max(0, anim.hitSquash - safeDt * 6.5);
+  }
+}
+
+export function computeActorTransform(anim, facing = 0, walkPhase = 0) {
+  const safeFacing = safeNum(facing, 0);
+  const safeWalk = safeNum(walkPhase, 0);
+  const bobY = Math.sin(safeWalk) * 2.4;
+  let offsetX = 0;
+  let offsetY = bobY;
+  let tiltRad = 0;
+  let scaleX = 1;
+  let scaleY = 1;
+  let castGlow = 0;
+  let swingProgress = 0;
+
+  if (anim && anim.timer > 0 && anim.duration > 0) {
+    const u = clamp(1 - anim.timer / anim.duration, 0, 1); // 0 -> 1
+    const env = Math.sin(u * Math.PI); // smooth 0 -> 1 -> 0
+    const dirX = Math.cos(safeNum(anim.angle, safeFacing));
+    const dirY = Math.sin(safeNum(anim.angle, safeFacing));
+    const sign = dirX >= 0 ? 1 : -1;
+
+    if (anim.type === "slash") {
+      swingProgress = u;
+      offsetX += dirX * 5.5 * env;
+      offsetY += dirY * 2.5 * env;
+      tiltRad += (u - 0.35) * 0.26 * sign * (1 - u * 0.4);
+      scaleX *= 1 + 0.08 * env;
+      scaleY *= 1 - 0.06 * env;
+    } else if (anim.type === "shoot") {
+      offsetX -= dirX * 4.5 * env;
+      offsetY -= dirY * 2.0 * env;
+      tiltRad -= 0.08 * sign * env;
+      scaleX *= 1 - 0.07 * env;
+      scaleY *= 1 + 0.06 * env;
+    } else if (anim.type === "cast") {
+      offsetY -= 4.5 * env;
+      scaleX *= 1 - 0.05 * env;
+      scaleY *= 1 + 0.08 * env;
+      castGlow = env;
+    } else if (anim.type === "slam") {
+      offsetY += (u < 0.38 ? -7 * (u / 0.38) : 4.5 * ((u - 0.38) / 0.62));
+      scaleX *= u < 0.38 ? 0.94 : 1 + 0.14 * env;
+      scaleY *= u < 0.38 ? 1.12 : 1 - 0.12 * env;
+      castGlow = env * 0.95;
+    } else if (anim.type === "dash") {
+      offsetX += dirX * 8 * env;
+      offsetY += dirY * 3 * env;
+      tiltRad += 0.24 * sign * env;
+      scaleX *= 1 + 0.18 * env;
+      scaleY *= 1 - 0.14 * env;
+      castGlow = env * 0.5;
+    }
+  }
+
+  const sq = clamp(safeNum(anim?.hitSquash, 0), 0, 1);
+  if (sq > 0) {
+    scaleX *= 1 + 0.22 * sq;
+    scaleY *= 1 - 0.18 * sq;
+  }
+
+  return {
+    offsetX: safeNum(offsetX, 0),
+    offsetY: safeNum(offsetY, 0),
+    tiltRad: safeNum(tiltRad, 0),
+    scaleX: clamp(safeNum(scaleX, 1), 0.72, 1.38),
+    scaleY: clamp(safeNum(scaleY, 1), 0.72, 1.38),
+    castGlow: clamp(safeNum(castGlow, 0), 0, 1),
+    swingProgress: clamp(safeNum(swingProgress, 0), 0, 1),
+  };
+}
+
+// ── Afterimages (Dash / Core Ultimates) ──
+export function pushAfterimage(run, x, y, facing, color, sprite = null, profile = null) {
+  if (!run?.afterimages) return;
+  const cap = profile?.afterimageCap ?? 10;
+  if (run.afterimages.length >= cap) run.afterimages.shift();
+  run.afterimages.push({
+    x: safeNum(x),
+    y: safeNum(y),
+    facing: safeNum(facing),
+    color: color || "#38bdf8",
+    sprite,
+    life: 0.24,
+    maxLife: 0.24,
+  });
+}
+
+export function updateAfterimages(run, dt) {
+  if (!run?.afterimages?.length) return;
+  for (let i = run.afterimages.length - 1; i >= 0; i--) {
+    run.afterimages[i].life -= dt;
+    if (run.afterimages[i].life <= 0) run.afterimages.splice(i, 1);
+  }
+}
+
+export function renderAfterimages(ctx, run, assets, profile) {
+  if (!run?.afterimages?.length) return;
+  const aScale = profile?.alphaScale ?? 0.88;
+  for (const af of run.afterimages) {
+    const ratio = clamp(af.life / Math.max(0.01, af.maxLife), 0, 1);
+    const img = af.sprite ? assets?.get?.(af.sprite) : null;
+    ctx.save();
+    ctx.translate(af.x, af.y);
+    ctx.globalAlpha = ratio * 0.42 * aScale;
+    const flipX = Math.cos(af.facing) < -0.15 ? -1 : 1;
+    if (img) {
+      ctx.fillStyle = af.color;
+      ctx.globalAlpha = ratio * 0.22 * aScale;
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 24, 30, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = ratio * 0.42 * aScale;
+      ctx.scale(flipX, 1);
+      ctx.drawImage(img, -34, -44, 68, 68);
+    } else {
+      ctx.fillStyle = af.color;
+      ctx.beginPath();
+      ctx.arc(0, -10, 16 * ratio + 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+// ── Directional Slash Arcs ──
+export function pushSlashArc(run, x, y, angle, radius, color, secondaryColor, pantheon, profile = null) {
+  if (!run?.slashArcs) return;
+  const cap = profile?.quality === "low" ? 6 : 16;
+  if (run.slashArcs.length >= cap) run.slashArcs.shift();
+  run.slashArcs.push({
+    x: safeNum(x),
+    y: safeNum(y),
+    angle: safeNum(angle),
+    radius: Math.max(24, safeNum(radius, 58)),
+    color: color || "#38bdf8",
+    secondaryColor: secondaryColor || "#ffffff",
+    pantheon: pantheon || "norse",
+    life: 0.22,
+    maxLife: 0.22,
+  });
+}
+
+export function updateSlashArcs(run, dt) {
+  if (!run?.slashArcs?.length) return;
+  for (let i = run.slashArcs.length - 1; i >= 0; i--) {
+    run.slashArcs[i].life -= dt;
+    if (run.slashArcs[i].life <= 0) run.slashArcs.splice(i, 1);
+  }
+}
+
+export function renderSlashArcs(ctx, run, profile) {
+  if (!run?.slashArcs?.length) return;
+  const aScale = profile?.alphaScale ?? 0.88;
+  for (const arc of run.slashArcs) {
+    const t = clamp(1 - arc.life / Math.max(0.01, arc.maxLife), 0, 1);
+    const sweep = 1.65;
+    const start = arc.angle - sweep * 0.55 + t * 0.25;
+    const end = start + sweep * (0.6 + 0.4 * Math.sin(t * Math.PI));
+    const r = arc.radius * (0.85 + 0.22 * t);
+
+    ctx.save();
+    ctx.translate(arc.x, arc.y);
+    ctx.lineCap = "round";
+    ctx.globalAlpha = (1 - t) * 0.85 * aScale;
+
+    if (arc.pantheon === "japanese") {
+      // 水墨飛白雙刀弧
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = Math.max(4, 14 * (1 - t * 0.6));
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, end);
+      ctx.stroke();
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = Math.max(1.5, 4.5 * (1 - t * 0.5));
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.94, start + 0.1, end - 0.05);
+      ctx.stroke();
+    } else if (arc.pantheon === "norse") {
+      // 折線電弧揮斬
+      ctx.strokeStyle = arc.color;
+      ctx.lineWidth = Math.max(3, 9 * (1 - t * 0.5));
+      ctx.beginPath();
+      const segs = 7;
+      for (let k = 0; k <= segs; k++) {
+        const a = start + ((end - start) * k) / segs;
+        const jit = k === 0 || k === segs ? 0 : (k % 2 === 0 ? 5 : -5) * (1 - t);
+        const px = Math.cos(a) * (r + jit);
+        const py = Math.sin(a) * (r + jit);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = Math.max(1.2, 2.5 * (1 - t * 0.4));
+      ctx.stroke();
+    } else if (arc.pantheon === "angelic") {
+      // 白金雙層光羽弧
+      ctx.strokeStyle = "#fef08a";
+      ctx.lineWidth = Math.max(2.5, 10 * (1 - t * 0.55));
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, end);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(1.2, 3.5 * (1 - t * 0.5));
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.84, start + 0.15, end - 0.1);
+      ctx.stroke();
+    } else {
+      // 通用／東方／希臘／埃及／印度／星鑰銳弧
+      ctx.strokeStyle = arc.color;
+      ctx.lineWidth = Math.max(3, 10 * (1 - t * 0.55));
+      ctx.beginPath();
+      ctx.arc(0, 0, r, start, end);
+      ctx.stroke();
+      ctx.strokeStyle = arc.secondaryColor || "#ffffff";
+      ctx.lineWidth = Math.max(1.5, 3.2 * (1 - t * 0.5));
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.96, start + 0.12, end - 0.08);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ── Directional Hit Sparks & Crit Slash Marks ──
+export function pushHitSpark(run, x, y, angle, color, isCrit = false, pantheon = null, profile = null) {
+  if (!run?.hitSparks) return;
+  const cap = profile?.sparkCap ?? 32;
+  if (run.hitSparks.length >= cap) {
+    if (!isCrit) return;
+    run.hitSparks.shift();
+  }
+  run.hitSparks.push({
+    x: safeNum(x),
+    y: safeNum(y),
+    angle: safeNum(angle),
+    color: isCrit ? "#fde047" : color || "#f8fafc",
+    isCrit: Boolean(isCrit),
+    pantheon,
+    life: isCrit ? 0.22 : 0.14,
+    maxLife: isCrit ? 0.22 : 0.14,
+  });
+}
+
+export function updateHitSparks(run, dt) {
+  if (!run?.hitSparks?.length) return;
+  for (let i = run.hitSparks.length - 1; i >= 0; i--) {
+    run.hitSparks[i].life -= dt;
+    if (run.hitSparks[i].life <= 0) run.hitSparks.splice(i, 1);
+  }
+}
+
+export function renderHitSparks(ctx, run, profile) {
+  if (!run?.hitSparks?.length) return;
+  const aScale = profile?.alphaScale ?? 0.88;
+  for (const sp of run.hitSparks) {
+    const t = clamp(1 - sp.life / Math.max(0.01, sp.maxLife), 0, 1);
+    const alpha = (1 - t) * aScale;
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(sp.angle);
+    ctx.globalAlpha = alpha;
+    ctx.lineCap = "round";
+
+    if (sp.isCrit) {
+      // 暴擊俐落斜向交叉斬痕
+      const len = 12 + t * 18;
+      ctx.strokeStyle = sp.pantheon === "japanese" ? "#0f172a" : sp.color;
+      ctx.lineWidth = Math.max(1.5, 4.2 * (1 - t * 0.55));
+      ctx.beginPath();
+      ctx.moveTo(-len, -len * 0.42);
+      ctx.lineTo(len, len * 0.42);
+      ctx.moveTo(-len * 0.6, len * 0.58);
+      ctx.lineTo(len * 0.6, -len * 0.58);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    } else {
+      // 方向性雙芒火花
+      const d = 5 + t * 12;
+      ctx.strokeStyle = sp.color;
+      ctx.lineWidth = Math.max(1.2, 2.4 * (1 - t * 0.5));
+      ctx.beginPath();
+      ctx.moveTo(-d * 0.5, 0);
+      ctx.lineTo(d, 0);
+      ctx.moveTo(0, -d * 0.45);
+      ctx.lineTo(d * 0.55, d * 0.45);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ── 33 Projectile Shapes Mapping ──
+const SKILL_SHAPE_MAP = {
+  norse_a1: "hammer",
+  norse_a4: "hammer",
+  norse_c7: "raven",
+  norse_c9: "spear",
+  norse_c10: "spear",
+  eastern_a1: "sword",
+  eastern_a2: "sword",
+  eastern_a9: "sword",
+  eastern_a10: "sword",
+  eastern_b1: "talisman",
+  eastern_b2: "talisman",
+  eastern_b4: "talisman",
+  eastern_b6: "talisman",
+  eastern_c1: "ring",
+  eastern_c5: "whip",
+  greek_a1: "arrow",
+  greek_a2: "arrow",
+  greek_a3: "arrow",
+  greek_a9: "arrow",
+  greek_a10: "arrow",
+  greek_b7: "spear",
+  egyptian_b3: "sun_orb",
+  egyptian_c1: "feather",
+  angelic_b2: "feather",
+  japanese_b3: "magatama",
+  japanese_c7: "wisp",
+  indian_a4: "feather",
+  indian_b1: "ring",
+  indian_b6: "trident",
+  indian_b9: "ring",
+  goetia_c1: "alch_drop",
+  goetia_c2: "alch_drop",
+  goetia_c8: "alch_drop",
+};
+
+export function inferProjectileShape(skillId, proj = null) {
+  if (skillId && SKILL_SHAPE_MAP[skillId]) return SKILL_SHAPE_MAP[skillId];
+  if (proj?.label === "渡鴉") return "raven";
+  if (proj?.rollGrow) return "sun_orb";
+  if (proj?.alchemyElement) return "alch_drop";
+  if (proj?.wuxingElement) return "talisman";
+  if (proj?.boomerang) return "hammer";
+  return "bolt_orb";
+}
+
+export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile = null) {
+  const r = Math.max(4, safeNum(pr.radius, 10));
+  const ang = Math.atan2(safeNum(pr.vy, 0), safeNum(pr.vx, 1));
+  const shape = pr.shape || inferProjectileShape(pr.skillId, pr);
+  const col = pr.color || "#38bdf8";
+  const sec = pr.stargateBuffed ? "#fde047" : pr.secondaryColor || "#ffffff";
+  const aScale = profile?.alphaScale ?? 0.88;
+  const trailLen = r * 2.2 * (profile?.trailScale ?? 0.78);
+
+  // Subtle directional tail (kept crisp & behind projectile)
+  if (trailLen > 4) {
+    ctx.save();
+    ctx.globalAlpha = (pr.stargateBuffed ? 0.56 : 0.34) * aScale;
+    ctx.strokeStyle = col;
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(2, r * (shape === "arrow" || shape === "spear" ? 0.48 : 0.72));
+    ctx.beginPath();
+    ctx.moveTo(pr.x, pr.y);
+    ctx.lineTo(pr.x - Math.cos(ang) * trailLen, pr.y - Math.sin(ang) * trailLen);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(pr.x, pr.y);
+  ctx.globalAlpha = Math.min(1, aScale + 0.12);
+  if (profile?.allowShadow) {
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 7;
+  }
+
+  const sprite = pr.sprite ? assets?.get?.(pr.sprite) : null;
+  if (sprite) {
+    ctx.rotate(ang + (pr.boomerang ? ambientTime * 14 : Math.PI * 0.25));
+    const sz = r * 2.7;
+    ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
+    if (pr.stargateBuffed) {
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  ctx.rotate(ang);
+  ctx.fillStyle = col;
+  ctx.strokeStyle = sec;
+  ctx.lineWidth = pr.stargateBuffed ? 2.6 : 1.5;
+
+  switch (shape) {
+    case "hammer": {
+      ctx.rotate(ambientTime * 13);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(-r * 0.22, -r * 0.9, r * 0.44, r * 1.5);
+      ctx.fillStyle = col;
+      ctx.fillRect(-r * 0.9, -r * 0.85, r * 1.8, r * 0.88);
+      ctx.strokeRect(-r * 0.9, -r * 0.85, r * 1.8, r * 0.88);
+      break;
+    }
+    case "raven": {
+      ctx.beginPath();
+      ctx.moveTo(r * 1.2, 0);
+      ctx.lineTo(-r * 0.6, -r * 0.95);
+      ctx.lineTo(-r * 0.25, 0);
+      ctx.lineTo(-r * 0.6, r * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "spear": {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, r * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.8, 0);
+      ctx.lineTo(r * 0.6, 0);
+      ctx.stroke();
+      ctx.fillStyle = sec;
+      ctx.beginPath();
+      ctx.moveTo(r * 1.5, 0);
+      ctx.lineTo(r * 0.25, -r * 0.55);
+      ctx.lineTo(r * 0.45, 0);
+      ctx.lineTo(r * 0.25, r * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case "sword": {
+      ctx.beginPath();
+      ctx.moveTo(r * 1.65, 0);
+      ctx.lineTo(r * 0.2, -r * 0.42);
+      ctx.lineTo(-r * 1.0, -r * 0.22);
+      ctx.lineTo(-r * 1.2, 0);
+      ctx.lineTo(-r * 1.0, r * 0.22);
+      ctx.lineTo(r * 0.2, r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Guard
+      ctx.fillStyle = sec;
+      ctx.fillRect(-r * 0.72, -r * 0.62, r * 0.24, r * 1.24);
+      break;
+    }
+    case "talisman": {
+      ctx.fillRect(-r * 1.05, -r * 0.55, r * 2.1, r * 1.1);
+      ctx.strokeRect(-r * 1.05, -r * 0.55, r * 2.1, r * 1.1);
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, 0);
+      ctx.lineTo(r * 0.55, 0);
+      ctx.moveTo(0, -r * 0.28);
+      ctx.lineTo(0, r * 0.28);
+      ctx.stroke();
+      break;
+    }
+    case "ring": {
+      ctx.rotate(ambientTime * 11);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2.5, r * 0.42);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = sec;
+      ctx.lineWidth = 1.4;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case "whip": {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2.5, r * 0.42);
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.4, Math.sin(ambientTime * 16) * 4);
+      ctx.quadraticCurveTo(0, -r * 0.75, r * 1.45, 0);
+      ctx.stroke();
+      ctx.strokeStyle = sec;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      break;
+    }
+    case "arrow": {
+      ctx.strokeStyle = sec;
+      ctx.lineWidth = Math.max(1.8, r * 0.24);
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.45, 0);
+      ctx.lineTo(r * 0.9, 0);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(r * 1.45, 0);
+      ctx.lineTo(r * 0.45, -r * 0.52);
+      ctx.lineTo(r * 0.65, 0);
+      ctx.lineTo(r * 0.45, r * 0.52);
+      ctx.closePath();
+      ctx.fill();
+      // Fletching
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.1, 0);
+      ctx.lineTo(-r * 1.55, -r * 0.42);
+      ctx.moveTo(-r * 1.1, 0);
+      ctx.lineTo(-r * 1.55, r * 0.42);
+      ctx.stroke();
+      break;
+    }
+    case "sun_orb": {
+      ctx.rotate(ambientTime * 3.2);
+      const rays = 8;
+      ctx.strokeStyle = sec;
+      ctx.lineWidth = 1.8;
+      for (let k = 0; k < rays; k++) {
+        const a = (Math.PI * 2 * k) / rays;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78);
+        ctx.lineTo(Math.cos(a) * r * 1.18, Math.sin(a) * r * 1.18);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "feather": {
+      ctx.beginPath();
+      ctx.moveTo(r * 1.35, 0);
+      ctx.quadraticCurveTo(0, -r * 0.68, -r * 1.25, 0);
+      ctx.quadraticCurveTo(0, r * 0.68, r * 1.35, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "magatama": {
+      ctx.rotate(ambientTime * 10);
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.25, r * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.48, -r * 0.15);
+      ctx.quadraticCurveTo(r * 0.7, r * 0.85, -r * 0.35, r * 0.88);
+      ctx.quadraticCurveTo(r * 0.1, r * 0.3, -r * 0.25, r * 0.1);
+      ctx.fill();
+      break;
+    }
+    case "wisp": {
+      ctx.beginPath();
+      ctx.moveTo(r * 1.2, 0);
+      ctx.quadraticCurveTo(0, -r * 0.82, -r * 0.75, -r * 0.42);
+      ctx.lineTo(-r * 1.4, 0);
+      ctx.lineTo(-r * 0.75, r * 0.42);
+      ctx.quadraticCurveTo(0, r * 0.82, r * 1.2, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "trident": {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2, r * 0.26);
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.45, 0);
+      ctx.lineTo(r * 1.25, 0);
+      ctx.moveTo(r * 0.25, -r * 0.65);
+      ctx.lineTo(r * 1.15, -r * 0.65);
+      ctx.moveTo(r * 0.25, r * 0.65);
+      ctx.lineTo(r * 1.15, r * 0.65);
+      ctx.moveTo(r * 0.25, -r * 0.65);
+      ctx.lineTo(r * 0.25, r * 0.65);
+      ctx.stroke();
+      break;
+    }
+    case "alch_drop": {
+      ctx.beginPath();
+      ctx.moveTo(r * 1.15, 0);
+      ctx.quadraticCurveTo(0, -r * 0.9, -r * 0.95, 0);
+      ctx.quadraticCurveTo(0, r * 0.9, r * 1.15, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    default: {
+      // Sharp diamond bolt fallback instead of plain dot
+      ctx.beginPath();
+      ctx.moveTo(r * 1.25, 0);
+      ctx.lineTo(0, -r * 0.68);
+      ctx.lineTo(-r * 0.95, 0);
+      ctx.lineTo(0, r * 0.68);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+// ── 14 Stylized Ally / Minion Silhouettes ──
+export function drawStylizedAlly(ctx, al, ambientTime = 0, profile = null) {
+  const r = Math.max(8, safeNum(al.radius, 14));
+  const lx = safeNum(al.lungeX, 0);
+  const ly = safeNum(al.lungeY, 0);
+  const bob = al.attackType === "voodoo" ? 0 : Math.sin(ambientTime * 7 + (al.x || 0) * 0.04) * 2.1;
+  const col = al.hitFlash > 0 ? "#ffffff" : al.color || "#eab308";
+  const sec = al.secondaryColor || "#fef08a";
+  const aScale = profile?.alphaScale ?? 0.88;
+
+  ctx.save();
+  ctx.translate(al.x + lx, al.y + ly);
+  ctx.globalAlpha = Math.min(1, aScale + 0.14);
+
+  // Ground shadow
+  ctx.fillStyle = "rgba(0,0,0,0.36)";
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.72, r * 0.88, r * 0.36, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(0, bob);
+  ctx.fillStyle = col;
+  ctx.strokeStyle = sec;
+  ctx.lineWidth = 1.8;
+
+  switch (al.unitType) {
+    case "scarab": {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.86, r * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.62);
+      ctx.lineTo(0, r * 0.62);
+      ctx.stroke();
+      break;
+    }
+    case "shabti": {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.1);
+      ctx.lineTo(r * 0.78, -r * 0.1);
+      ctx.lineTo(r * 0.56, r * 0.88);
+      ctx.lineTo(-r * 0.56, r * 0.88);
+      ctx.lineTo(-r * 0.78, -r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "falcon_guard": {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.05);
+      ctx.lineTo(r * 0.98, -r * 0.35);
+      ctx.lineTo(r * 0.48, r * 0.78);
+      ctx.lineTo(-r * 0.48, r * 0.78);
+      ctx.lineTo(-r * 0.98, -r * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.8, r * 0.7);
+      ctx.lineTo(r * 0.8, -r * 1.2);
+      ctx.stroke();
+      break;
+    }
+    case "jackal_guard": {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.62, -r * 1.2);
+      ctx.lineTo(-r * 0.18, -r * 0.45);
+      ctx.lineTo(r * 0.18, -r * 0.45);
+      ctx.lineTo(r * 0.62, -r * 1.2);
+      ctx.lineTo(r * 0.72, r * 0.8);
+      ctx.lineTo(-r * 0.72, r * 0.8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "sphinx_guard": {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, r * 0.7);
+      ctx.lineTo(-r * 0.75, -r * 0.65);
+      ctx.lineTo(0, -r * 1.05);
+      ctx.lineTo(r * 0.75, -r * 0.65);
+      ctx.lineTo(r * 0.95, r * 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "croc_god": {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.15, r * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.6, -r * 0.45);
+      ctx.lineTo(-r * 0.2, -r * 0.78);
+      ctx.lineTo(r * 0.25, -r * 0.42);
+      ctx.stroke();
+      break;
+    }
+    case "bronze_golem":
+    case "trojan_soldier": {
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.6);
+      ctx.lineTo(0, r * 0.6);
+      ctx.moveTo(-r * 0.6, 0);
+      ctx.lineTo(r * 0.6, 0);
+      ctx.stroke();
+      break;
+    }
+    case "shiki_fox": {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, -r * 1.08);
+      ctx.lineTo(-r * 0.12, -r * 0.4);
+      ctx.lineTo(r * 0.12, -r * 0.4);
+      ctx.lineTo(r * 0.72, -r * 1.08);
+      ctx.lineTo(r * 0.65, r * 0.25);
+      ctx.lineTo(0, r * 0.88);
+      ctx.lineTo(-r * 0.65, r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "shiki_komainu": {
+      ctx.fillRect(-r * 0.78, -r * 0.68, r * 1.56, r * 1.38);
+      ctx.strokeRect(-r * 0.78, -r * 0.68, r * 1.56, r * 1.38);
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.1, r * 0.4, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
+    case "shiki_oni": {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.65, -r * 1.25);
+      ctx.lineTo(-r * 0.3, -r * 0.52);
+      ctx.lineTo(r * 0.3, -r * 0.52);
+      ctx.lineTo(r * 0.65, -r * 1.25);
+      ctx.lineTo(r * 0.88, 0);
+      ctx.lineTo(r * 0.5, r * 0.88);
+      ctx.lineTo(-r * 0.5, r * 0.88);
+      ctx.lineTo(-r * 0.88, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "shiki_yuki": {
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (Math.PI * 2 * k) / 6 + ambientTime * 1.2;
+        const px = Math.cos(a) * r * 0.92;
+        const py = Math.sin(a) * r * 0.92;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "shiki_tengu": {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.88);
+      ctx.lineTo(r * 1.25, -r * 0.18);
+      ctx.lineTo(r * 0.55, r * 0.72);
+      ctx.lineTo(0, r * 0.35);
+      ctx.lineTo(-r * 0.55, r * 0.72);
+      ctx.lineTo(-r * 1.25, -r * 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+    case "voodoo_doll": {
+      // 丑時草人＋咒釘十字
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.9);
+      ctx.lineTo(0, r * 0.85);
+      ctx.moveTo(-r * 0.82, -r * 0.15);
+      ctx.lineTo(r * 0.82, -r * 0.15);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.55, r * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.45, -r * 0.5);
+      ctx.lineTo(r * 0.45, r * 0.2);
+      ctx.stroke();
+      break;
+    }
+    default: {
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.85, 0);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.85, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+  }
+
+  // HP bar above ally
+  const hpPct = clamp((al.hp || 0) / Math.max(1, al.maxHp || 1), 0, 1);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  ctx.fillRect(-r, -r - 9, r * 2, 3.5);
+  ctx.fillStyle = "#4ade80";
+  ctx.fillRect(-r, -r - 9, r * 2 * hpPct, 3.5);
+  ctx.restore();
+}
+
+// ── 8 Pantheon Geometric Signatures ──
+export function drawPantheonBurst(ctx, ef, t, profile) {
+  const curR = ef.radius * (0.28 + 0.72 * t);
+  const aScale = profile?.alphaScale ?? 0.88;
+  ctx.globalAlpha = (1 - t) * (ef.isEcho ? 0.52 : 0.78) * aScale;
+  ctx.strokeStyle = ef.color;
+  ctx.lineWidth = ef.isEcho ? 3.5 : 6.5;
+  ctx.beginPath();
+  ctx.arc(ef.x, ef.y, curR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const p = ef.pantheon || null;
+  if (!p) return;
+  ctx.strokeStyle = ef.secondaryColor || ef.color;
+  ctx.lineWidth = 2;
+
+  if (p === "norse") {
+    // 六角冰晶紋
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (Math.PI * 2 * k) / 6 + t * 0.4;
+      ctx.moveTo(ef.x + Math.cos(a) * curR * 0.42, ef.y + Math.sin(a) * curR * 0.42);
+      ctx.lineTo(ef.x + Math.cos(a) * curR * 0.96, ef.y + Math.sin(a) * curR * 0.96);
+    }
+    ctx.stroke();
+  } else if (p === "eastern") {
+    // 八卦細框
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) {
+      const a = (Math.PI * 2 * k) / 8 + t * 0.7;
+      const px = ef.x + Math.cos(a) * curR * 0.76;
+      const py = ef.y + Math.sin(a) * curR * 0.76;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else if (p === "greek") {
+    // 八芒星芒
+    ctx.beginPath();
+    for (let k = 0; k <= 16; k++) {
+      const a = (Math.PI * 2 * k) / 16 + t * 0.6;
+      const rr = k % 2 === 0 ? curR * 0.95 : curR * 0.52;
+      const px = ef.x + Math.cos(a) * rr;
+      const py = ef.y + Math.sin(a) * rr;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else if (p === "egyptian") {
+    // 十字日輪金紋
+    ctx.beginPath();
+    ctx.moveTo(ef.x - curR * 0.78, ef.y);
+    ctx.lineTo(ef.x + curR * 0.78, ef.y);
+    ctx.moveTo(ef.x, ef.y - curR * 0.78);
+    ctx.lineTo(ef.x, ef.y + curR * 0.78);
+    ctx.stroke();
+  } else if (p === "angelic") {
+    // 白金雙翼弧
+    ctx.beginPath();
+    ctx.arc(ef.x, ef.y, curR * 0.72, -0.9, 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ef.x, ef.y, curR * 0.72, Math.PI - 0.9, Math.PI + 0.9);
+    ctx.stroke();
+  } else if (p === "japanese") {
+    // 緋櫻微瓣
+    const petals = ef.petals > 0 ? ef.petals : 6;
+    ctx.fillStyle = ef.secondaryColor || "#fecdd3";
+    for (let i = 0; i < petals; i++) {
+      const a = (Math.PI * 2 * i) / petals + t * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(ef.x + Math.cos(a) * curR * 0.8, ef.y + Math.sin(a) * curR * 0.8, 12, 5.5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (p === "indian") {
+    // 八瓣蓮花曼荼羅
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8 + t * 0.5;
+      ctx.beginPath();
+      ctx.ellipse(ef.x + Math.cos(a) * curR * 0.56, ef.y + Math.sin(a) * curR * 0.56, curR * 0.34, curR * 0.14, a, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (p === "goetia") {
+    // 六芒雙三角星陣
+    for (const off of [0, Math.PI]) {
+      ctx.beginPath();
+      for (let k = 0; k <= 3; k++) {
+        const a = off + t * 0.9 + (Math.PI * 2 * k) / 3;
+        const px = ef.x + Math.cos(a) * curR * 0.8;
+        const py = ef.y + Math.sin(a) * curR * 0.8;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+export function drawPantheonDomainDetail(ctx, dm, alpha, ambientTime, profile) {
+  const spin = ambientTime * (dm.blackHoleVisual ? 2.4 : 0.9);
+  const aScale = profile?.alphaScale ?? 0.88;
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 0.5 * alpha * aScale;
+  ctx.strokeStyle = dm.secondaryColor || dm.color || "#38bdf8";
+  ctx.lineWidth = 1.6;
+
+  if (dm.blackHoleVisual) {
+    // 旋臂微黑洞吸積盤
+    for (let arm = 0; arm < 3; arm++) {
+      ctx.beginPath();
+      const baseA = spin + (Math.PI * 2 * arm) / 3;
+      for (let k = 0; k <= 10; k++) {
+        const f = k / 10;
+        const a = baseA + f * 2.1;
+        const rr = dm.radius * (0.14 + f * 0.72);
+        const px = dm.x + Math.cos(a) * rr;
+        const py = dm.y + Math.sin(a) * rr;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    return;
+  }
+
+  const p = dm.pantheon;
+  if (dm.stargate || p === "goetia") {
+    for (const off of [0, Math.PI]) {
+      ctx.beginPath();
+      for (let k = 0; k <= 3; k++) {
+        const a = spin + off + (Math.PI * 2 * k) / 3;
+        const px = dm.x + Math.cos(a) * dm.radius * 0.65;
+        const py = dm.y + Math.sin(a) * dm.radius * 0.65;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+  } else if (dm.edictType || p === "angelic") {
+    const s = dm.radius * 0.58;
+    ctx.strokeRect(dm.x - s, dm.y - s, s * 2, s * 2);
+    ctx.beginPath();
+    ctx.arc(dm.x, dm.y, dm.radius * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (dm.mandalaVisual || p === "indian") {
+    for (let k = 0; k < 6; k++) {
+      const a = spin * 0.6 + (Math.PI * 2 * k) / 6;
+      ctx.beginPath();
+      ctx.ellipse(dm.x + Math.cos(a) * dm.radius * 0.46, dm.y + Math.sin(a) * dm.radius * 0.46, dm.radius * 0.3, dm.radius * 0.14, a, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else if (dm.pyramidTag || p === "egyptian") {
+    ctx.beginPath();
+    for (let k = 0; k <= 3; k++) {
+      const a = spin * 0.4 + (Math.PI * 2 * k) / 3;
+      const px = dm.x + Math.cos(a) * dm.radius * 0.68;
+      const py = dm.y + Math.sin(a) * dm.radius * 0.68;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else if (p === "eastern") {
+    ctx.beginPath();
+    for (let k = 0; k <= 8; k++) {
+      const a = spin * 0.5 + (Math.PI * 2 * k) / 8;
+      const px = dm.x + Math.cos(a) * dm.radius * 0.66;
+      const py = dm.y + Math.sin(a) * dm.radius * 0.66;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else if (p === "japanese") {
+    ctx.fillStyle = dm.color || "#f43f5e";
+    for (let k = 0; k < 5; k++) {
+      const a = spin * 0.5 + (Math.PI * 2 * k) / 5;
+      ctx.beginPath();
+      ctx.ellipse(dm.x + Math.cos(a) * dm.radius * 0.62, dm.y + Math.sin(a) * dm.radius * 0.62, 10, 4.5, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+export function drawPantheonDashLane(ctx, ef, t, profile) {
+  const aScale = profile?.alphaScale ?? 0.88;
+  const p = ef.pantheon || "norse";
+  ctx.globalAlpha = (1 - t) * 0.82 * aScale;
+  ctx.lineCap = "round";
+
+  if (p === "japanese") {
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = Math.max(5, (ef.width || 42) * 0.9 * (1 - t * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(ef.x1, ef.y1);
+    ctx.lineTo(ef.x2, ef.y2);
+    ctx.stroke();
+    ctx.strokeStyle = "#fb7185";
+    ctx.lineWidth = Math.max(2, (ef.width || 42) * 0.25 * (1 - t * 0.4));
+    ctx.stroke();
+  } else if (p === "norse") {
+    ctx.strokeStyle = ef.color || "#38bdf8";
+    ctx.lineWidth = Math.max(4, (ef.width || 42) * 0.8 * (1 - t * 0.55));
+    ctx.beginPath();
+    ctx.moveTo(ef.x1, ef.y1);
+    ctx.lineTo(ef.x2, ef.y2);
+    ctx.stroke();
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    const segs = 8;
+    const dx = ef.x2 - ef.x1;
+    const dy = ef.y2 - ef.y1;
+    const nx = -dy / (Math.hypot(dx, dy) || 1);
+    const ny = dx / (Math.hypot(dx, dy) || 1);
+    for (let k = 0; k <= segs; k++) {
+      const f = k / segs;
+      const jit = k === 0 || k === segs ? 0 : (k % 2 === 0 ? 11 : -11) * (1 - t);
+      const px = ef.x1 + dx * f + nx * jit;
+      const py = ef.y1 + dy * f + ny * jit;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = ef.color || "#38bdf8";
+    ctx.lineWidth = Math.max(4, (ef.width || 42) * (1 - t * 0.55));
+    ctx.beginPath();
+    ctx.moveTo(ef.x1, ef.y1);
+    ctx.lineTo(ef.x2, ef.y2);
+    ctx.stroke();
+    ctx.strokeStyle = ef.secondaryColor || "#ffffff";
+    ctx.lineWidth = Math.max(2, (ef.width || 42) * 0.3 * (1 - t * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(ef.x1, ef.y1);
+    ctx.lineTo(ef.x2, ef.y2);
+    ctx.stroke();
+  }
+}
+
+export function drawPantheonChannelBeam(ctx, x1, y1, x2, y2, width, angle, def, ambientTime, profile) {
+  const aScale = profile?.alphaScale ?? 0.88;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = def.color;
+  ctx.globalAlpha = 0.32 * aScale;
+  ctx.lineWidth = width * 1.55;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+
+  ctx.globalAlpha = 0.9 * aScale;
+  ctx.strokeStyle = def.secondaryColor || "#ffffff";
+  ctx.lineWidth = Math.max(3.5, width * 0.42);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+
+  // Pantheon-tuned side wave instead of hardcoded Norse blue arc
+  ctx.strokeStyle = def.pantheon === "japanese" ? "#fb7185" : def.color || "#38bdf8";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  const segs = 8;
+  const nx = -Math.sin(angle);
+  const ny = Math.cos(angle);
+  const freq = def.pantheon === "norse" ? 24 : 10;
+  for (let k = 0; k <= segs; k++) {
+    const f = k / segs;
+    const wave = k === 0 || k === segs ? 0 : Math.sin(f * Math.PI * 4 - ambientTime * freq) * 8;
+    const px = x1 + (x2 - x1) * f + nx * wave;
+    const py = y1 + (y2 - y1) * f + ny * wave;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  ctx.fillStyle = def.secondaryColor || "#ffffff";
+  ctx.beginPath();
+  ctx.arc(x2, y2, width * 0.52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawPantheonTether(ctx, th, run, ambientTime, profile) {
+  const aScale = profile?.alphaScale ?? 0.88;
+  ctx.save();
+  ctx.strokeStyle = th.color || "#c084fc";
+  ctx.globalAlpha = 0.74 * aScale;
+
+  if (th.symbiotic) {
+    const comp = run.merc?.alive ? run.merc : run.core?.phantom?.active ? run.core.phantom : null;
+    if (comp) {
+      const dx = comp.x - run.player.x;
+      const dy = comp.y - run.player.y;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(run.player.x, run.player.y);
+      ctx.lineTo(comp.x, comp.y);
+      ctx.stroke();
+      ctx.strokeStyle = "#fef9c3";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(run.player.x, run.player.y);
+      ctx.lineTo(comp.x, comp.y);
+      ctx.stroke();
+      // Traveling energy bead
+      const f = (ambientTime * 1.8) % 1;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(run.player.x + dx * f, run.player.y + dy * f, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    const alive = (th.enemyIds || []).map((id) => run.enemies.find((e) => e.id === id)).filter(Boolean);
+    ctx.lineWidth = 2.6;
+    for (let i = 0; i < alive.length - 1; i++) {
+      const a = alive[i];
+      const b = alive[i + 1];
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2 + Math.sin(ambientTime * 8 + i) * 10;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(mx, my, b.x, b.y);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}

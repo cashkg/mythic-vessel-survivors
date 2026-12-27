@@ -1834,6 +1834,23 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         </label>
       </div>
 
+      <div class="section-title">視覺特效強度（帳號共享）</div>
+      <div class="info-card">
+        <div class="muted-sm" style="margin-bottom:6px">控制攻擊軌跡、八神系幾何殘影與打擊火花密度；人多時會自動節流保持敵方紅圈清晰。</div>
+        <div class="vfx-quality-bar">
+          ${[
+            { id: "high", label: "華麗" },
+            { id: "standard", label: "標準" },
+            { id: "low", label: "精簡" },
+          ]
+            .map((opt) => {
+              const curQ = shared.vfx?.quality || "standard";
+              return `<button type="button" class="btn btn-sm ${curQ === opt.id ? "btn-primary" : "btn-ghost"}" data-action="set-vfx-quality" data-quality="${opt.id}" aria-pressed="${curQ === opt.id ? "true" : "false"}">${opt.label}</button>`;
+            })
+            .join("")}
+        </div>
+      </div>
+
       <div class="section-title">硬派純顏色過濾器（帳號共享）</div>
       <div class="info-card">
         <div class="toggle-list">
@@ -2814,6 +2831,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         toggleFullscreen();
       } else if (action === "toggle-mute") {
         handlers.onToggleMute?.();
+      } else if (action === "set-vfx-quality") {
+        handlers.onSetVfxQuality?.(btn.dataset.quality);
+        renderFilterTab();
       } else if (action === "toggle-create-char") {
         appState.createCharOpen = !appState.createCharOpen;
         appState.pendingDeleteCharId = null;

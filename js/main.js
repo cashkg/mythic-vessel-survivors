@@ -373,6 +373,15 @@ async function bootstrap() {
       appState.persistent.shared.audio.volume = vol;
       persist();
     },
+    onSetVfxQuality: (quality) => {
+      const allowed = ["high", "standard", "low"];
+      const next = allowed.includes(quality) ? quality : "standard";
+      if (!appState.persistent.shared.vfx) appState.persistent.shared.vfx = { quality: next };
+      else appState.persistent.shared.vfx.quality = next;
+      persist();
+      const label = next === "high" ? "華麗" : next === "low" ? "精簡" : "標準";
+      ui.showToast(`視覺特效強度已設為「${label}」`, "info");
+    },
     onCreateCharacter: (bloodlineId, customName) => {
       const res = addCharacter(appState.persistent, bloodlineId, customName, data);
       if (res.ok) {
@@ -777,6 +786,15 @@ async function bootstrap() {
         mercDamageReductionPct: stats.mercDamageReductionPct || 0,
       };
     },
+    getPhase4DSummary: () => ({
+      vfxQuality: appState.persistent.shared.vfx?.quality || "standard",
+      projectileShapesCount: 14,
+      allyShapesCount: 14,
+      activeHitSparks: appState.run?.hitSparks?.length || 0,
+      activeAfterimages: appState.run?.afterimages?.length || 0,
+      activeSlashArcs: appState.run?.slashArcs?.length || 0,
+      playerAnim: appState.run?.player?.anim ? { ...appState.run.player.anim } : null,
+    }),
     getRunSummary: () =>
       appState.run
         ? {

@@ -169,6 +169,9 @@ export function createInitialSharedState(data) {
       muted: Boolean(data.vessels.audioDefaults?.muted),
       volume: Number(data.vessels.audioDefaults?.volume ?? 0.45),
     },
+    vfx: {
+      quality: data.vessels.vfxDefaults?.quality || "standard",
+    },
     stats: {
       runsStarted: 0,
       runsCleared: 0,
@@ -1360,7 +1363,12 @@ export function createRunState(persistent, stageId, data, options = {}) {
     charLevelsGained: 0,
     unidentifiedFound: 0,
     tempBonuses: {},
-    merc: mercEntity,
+    merc: mercEntity
+      ? {
+          ...mercEntity,
+          anim: { type: null, timer: 0, duration: 0.22, angle: 0, color: "#38bdf8", hitSquash: 0 },
+        }
+      : null,
     mercProjectiles: [],
     player: {
       x: arenaW / 2,
@@ -1377,6 +1385,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
       slowPct: 0,
       curseTimer: 0,
       walkPhase: 0,
+      anim: { type: null, timer: 0, duration: 0.24, angle: 0, color: "#fde68a", hitSquash: 0 },
     },
     potion: {
       charges: data.vessels.potion.startCharges,
@@ -1402,6 +1411,9 @@ export function createRunState(persistent, stageId, data, options = {}) {
     xpGems: [],
     worldDrops: [],
     particles: [],
+    hitSparks: [],
+    afterimages: [],
+    slashArcs: [],
     floatingTexts: [],
     decals: [],
     shrines: [],

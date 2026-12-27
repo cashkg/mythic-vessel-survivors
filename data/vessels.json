@@ -611,6 +611,9 @@
     "goblinWeight": 1.35,
     "centerWeight": 0.55
   },
+  "vfxDefaults": {
+    "quality": "standard"
+  },
   "ui": {
     "hudUpdateIntervalMs": 100,
     "toastDurationMs": 3200,

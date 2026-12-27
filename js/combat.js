@@ -9,6 +9,29 @@
 import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
 import { addCoreGauge, getTreePassiveValue, grantHeroShield, onCoreEvent, setIndianStance, updatePantheonCore } from "./pantheonCore.js";
 import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getActiveCharacter, getEffectiveSkillParams, grantCharacterXp } from "./state.js";
+import {
+  computeActorTransform,
+  drawPantheonBurst,
+  drawPantheonChannelBeam,
+  drawPantheonDashLane,
+  drawPantheonDomainDetail,
+  drawPantheonTether,
+  drawStylizedAlly,
+  drawStylizedProjectile,
+  getVfxProfile,
+  inferProjectileShape,
+  pushAfterimage,
+  pushHitSpark,
+  pushSlashArc,
+  renderAfterimages,
+  renderHitSparks,
+  renderSlashArcs,
+  triggerActorAnim,
+  updateActorAnim,
+  updateAfterimages,
+  updateHitSparks,
+  updateSlashArcs,
+} from "./vfx.js";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -410,6 +433,11 @@ export class CombatEngine {
 
     // 特效、貼花與浮動文字
     this._updateVisualEffects(run, dt);
+    updateActorAnim(run.player.anim, dt);
+    updateActorAnim(run.merc?.anim, dt);
+    updateAfterimages(run, dt);
+    updateSlashArcs(run, dt);
+    updateHitSparks(run, dt);
 
     // 檢查升級
     if (run.pendingLevelUps > 0 && appState.state === "PLAYING") {
@@ -1001,6 +1029,7 @@ export class CombatEngine {
             skillState.channelTimer = params.duration;
             skillState.channelTickTimer = 0;
             skillState.channelTargetAngle = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing;
+            triggerActorAnim(player.anim, "cast", skillState.channelTargetAngle, def.color, 0.24);
             onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
           }
         }
@@ -1074,6 +1103,8 @@ export class CombatEngine {
       ? run.enemies.find((e) => e.isBoss) || this._findPriorityEnemy(run, 680)
       : this._findPriorityEnemy(run, 640);
     const baseAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing || 0;
+    triggerActorAnim(player.anim, "shoot", baseAng, def.color, 0.2);
+    const projShape = inferProjectileShape(def.id, params);
     const spread = count > 1 ? Math.min(1.8, (params.arcCone ? 0.65 : 0.24 * (count - 1))) : 0;
 
     if (run.playerProjectiles.length > 90) {
@@ -1086,6 +1117,8 @@ export class CombatEngine {
       run.playerProjectiles.push({
         id: generateUid("pp"),
         skillId: def.id,
+        pantheon: def.pantheon,
+        shape: projShape,
         x: player.x + Math.cos(ang) * 14,
         y: player.y + Math.sin(ang) * 14,
         vx: Math.cos(ang) * speed,
@@ -1136,6 +1169,7 @@ export class CombatEngine {
     const data = appState.data;
     const rules = data.vessels.combatRules;
     const player = run.player;
+    triggerActorAnim(player.anim, "cast", player.facing || 0, def.color, 0.24);
     const se = run.heroStats?.specialEffects || {};
     const sameCount = run.domains.filter((d) => d.skillId === def.id).length;
     const maxCap = (params.maxCount || 2) + (def.id === "goetia_b1" ? (se.sigilExtraCount || 0) : 0);
@@ -1166,6 +1200,7 @@ export class CombatEngine {
       run.domains.push({
         id: generateUid("dom"),
         skillId: def.id,
+        pantheon: def.pantheon,
         x: tx,
         y: ty,
         radius: params.radius || 140,
@@ -1228,6 +1263,7 @@ export class CombatEngine {
   _triggerMinion(appState, def, params, callbacks) {
     const run = appState.run;
     const player = run.player;
+    triggerActorAnim(player.anim, "cast", player.facing || 0, def.color, 0.24);
     const existing = run.allies.filter((a) => a.alive && a.skillId === def.id);
     const needed = Math.max(0, (params.count || 1) - existing.length);
     for (let i = 0; i < needed; i++) {
@@ -1272,14 +1308,17 @@ export class CombatEngine {
   _triggerDashStrike(appState, def, params, callbacks) {
     const run = appState.run;
     const player = run.player;
+    const vfxProfile = getVfxProfile(appState, run);
     const target = this._findPriorityEnemy(run, 540);
     const baseAng = target ? Math.atan2(target.y - player.y, target.x - player.x) : player.facing || 0;
     const lanes = params.lanes || 1;
     const len = params.length || 340;
     const width = params.width || 48;
 
+    triggerActorAnim(player.anim, "dash", baseAng, def.color, 0.28);
     this.addShake(run, 5.5);
     if (params.clearEnemyProjectiles) run.enemyProjectiles.length = 0;
+    pushSlashArc(run, player.x, player.y, baseAng, Math.min(96, width * 1.4), def.color, def.secondaryColor, def.pantheon, vfxProfile);
 
     for (let i = 0; i < lanes; i++) {
       const ang = lanes === 1 ? baseAng : baseAng - 0.36 + (0.72 * i) / (lanes - 1);
@@ -1287,6 +1326,10 @@ export class CombatEngine {
       const sy = player.y - Math.sin(ang) * 40;
       const ex = player.x + Math.cos(ang) * len;
       const ey = player.y + Math.sin(ang) * len;
+      const heroSprite = appState.data.vessels.protagonist.sprite;
+      for (const frac of [0.12, 0.36, 0.62]) {
+        pushAfterimage(run, sx + (ex - sx) * frac, sy + (ey - sy) * frac, ang, def.color, heroSprite, vfxProfile);
+      }
       run.effects.push({
         type: "dash_lane",
         x1: sx,
@@ -1296,6 +1339,7 @@ export class CombatEngine {
         width,
         color: def.color,
         secondaryColor: def.secondaryColor || "#ffffff",
+        pantheon: def.pantheon,
         life: 0.38,
         maxLife: 0.38,
       });
@@ -1324,10 +1368,14 @@ export class CombatEngine {
       }
     }
     if (params.spawnProjectiles > 0) {
+      const subShape = inferProjectileShape(def.id, params);
       for (let i = 0; i < params.spawnProjectiles; i++) {
         const a = (Math.PI * 2 * i) / params.spawnProjectiles;
         run.playerProjectiles.push({
           id: generateUid("dp"),
+          skillId: def.id,
+          pantheon: def.pantheon,
+          shape: subShape,
           x: player.x, y: player.y,
           vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, speed: 480, radius: 10, life: 1.2,
           damage: params.damage * 0.55, critChance: params.critChance, pierce: 1, bounces: 0,
@@ -1360,6 +1408,7 @@ export class CombatEngine {
   _triggerTether(appState, def, params, callbacks) {
     const run = appState.run;
     const player = run.player;
+    triggerActorAnim(player.anim, "cast", player.facing || 0, def.color, 0.24);
     if (params.symbiotic) {
       // 天使共生光束：優先連向存活傭兵，單人無傭兵則自動連向光翼虛影
       const existIdx = run.tethers.findIndex((t) => t.symbiotic);
@@ -1367,6 +1416,7 @@ export class CombatEngine {
       run.tethers.push({
         id: generateUid("tth"),
         skillId: def.id,
+        pantheon: def.pantheon,
         symbiotic: true,
         life: Math.min(20, params.duration || 12),
         tickInterval: params.tickInterval || 0.25,
@@ -1393,6 +1443,7 @@ export class CombatEngine {
     run.tethers.push({
       id: generateUid("tth"),
       skillId: def.id,
+      pantheon: def.pantheon,
       symbiotic: false,
       enemyIds: pickedIds,
       sharePct: params.sharePct || 0.45,
@@ -1412,6 +1463,7 @@ export class CombatEngine {
   _triggerBuff(appState, def, params, callbacks) {
     const run = appState.run;
     const player = run.player;
+    triggerActorAnim(player.anim, "cast", player.facing || 0, def.color, 0.24);
     const char = getActiveCharacter(appState.persistent);
     const maxHp = Math.max(1, run.heroStats.maxHp);
 
@@ -1458,7 +1510,7 @@ export class CombatEngine {
     }
     if (params.damage > 0) {
       const r = params.radius || 180;
-      run.effects.push({ type: "burst_ring", x: player.x, y: player.y, radius: r, color: def.color, secondaryColor: def.secondaryColor || "#ffffff", life: 0.45, maxLife: 0.45 });
+      run.effects.push({ type: "burst_ring", x: player.x, y: player.y, radius: r, color: def.color, secondaryColor: def.secondaryColor || "#ffffff", pantheon: def.pantheon, life: 0.45, maxLife: 0.45 });
       for (let i = run.enemies.length - 1; i >= 0; i--) {
         const e = run.enemies[i];
         if (!e || e.hp <= 0) continue;
@@ -1640,7 +1692,7 @@ export class CombatEngine {
       }
       if (dm.life <= 0) {
         if (dm.finalBoomDmg > 0) {
-          run.effects.push({ type: "burst_ring", x: dm.x, y: dm.y, radius: dm.radius * 1.15, color: dm.color, secondaryColor: dm.secondaryColor, life: 0.45, maxLife: 0.45 });
+          run.effects.push({ type: "burst_ring", x: dm.x, y: dm.y, radius: dm.radius * 1.15, color: dm.color, secondaryColor: dm.secondaryColor, pantheon: dm.pantheon, life: 0.45, maxLife: 0.45 });
           for (let j = run.enemies.length - 1; j >= 0; j--) {
             const e = run.enemies[j];
             if (!e || e.hp <= 0) continue;
@@ -1674,6 +1726,8 @@ export class CombatEngine {
             const a = baseA + (Math.PI * 2 * s) / dm.radialShotCount;
             run.playerProjectiles.push({
               id: generateUid("sg"),
+              pantheon: dm.pantheon,
+              shape: dm.stargate ? "alch_drop" : undefined,
               x: dm.x, y: dm.y, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, speed: 440,
               radius: 10, life: 1.4, damage: dm.damage * 0.9, critChance: dm.critChance,
               pierce: 1, bounces: 0, hitSet: new Set(), color: dm.color, secondaryColor: dm.secondaryColor,
@@ -1827,6 +1881,8 @@ export class CombatEngine {
       al.life -= dt;
       if (al.life <= 0) { run.allies.splice(i, 1); continue; }
       if (al.hitFlash > 0) al.hitFlash = Math.max(0, al.hitFlash - dt);
+      al.lungeX = (al.lungeX || 0) * Math.max(0, 1 - dt * 12);
+      al.lungeY = (al.lungeY || 0) * Math.max(0, 1 - dt * 12);
 
       if (al.attackType === "voodoo") {
         // 丑時草人原地不動，定期將傷害以 200% 真傷導向附近精英/首領（可由神話/套裝放大）
@@ -1872,6 +1928,9 @@ export class CombatEngine {
         al.attackTimer -= dt;
         if (al.attackTimer <= 0 && d <= al.attackRange + tgt.radius + 14) {
           al.attackTimer = al.attackCooldown;
+          const lungeAmt = al.attackType === "ranged" ? -4 : 10;
+          al.lungeX = (dx / d) * lungeAmt;
+          al.lungeY = (dy / d) * lungeAmt;
           if (al.attackType === "ranged") {
             run.playerProjectiles.push({
               id: generateUid("ap"), x: al.x, y: al.y,
@@ -1887,7 +1946,7 @@ export class CombatEngine {
           // Dual-shikigami combo bonus!
           if (shikiList.length >= 2 && run.core?.id === "hyakki_spirit" && run.core.shikiComboCd <= 0) {
             run.core.shikiComboCd = 3.2;
-            run.effects.push({ type: "burst_ring", x: tgt.x, y: tgt.y, radius: 105, color: "#f43f5e", secondaryColor: "#fecdd3", life: 0.35, maxLife: 0.35 });
+            run.effects.push({ type: "burst_ring", x: tgt.x, y: tgt.y, radius: 105, color: "#f43f5e", secondaryColor: "#fecdd3", pantheon: "japanese", life: 0.35, maxLife: 0.35 });
             this._dealDamage(appState, tgt, al.damage * 1.4, al.critChance + 0.1, tgt.x, tgt.y, 50, "#fecdd3", callbacks, { skipCoreEvent: true });
           }
         }
@@ -1941,7 +2000,7 @@ export class CombatEngine {
       mk.timer -= dt;
       if (mk.timer <= 0) {
         run.inkMarks.splice(i, 1);
-        run.effects.push({ type: "dash_lane", x1: mk.x1, y1: mk.y1, x2: mk.x2, y2: mk.y2, width: mk.width, color: "#0f172a", secondaryColor: "#fb7185", life: 0.34, maxLife: 0.34 });
+        run.effects.push({ type: "dash_lane", x1: mk.x1, y1: mk.y1, x2: mk.x2, y2: mk.y2, width: mk.width, color: "#0f172a", secondaryColor: "#fb7185", pantheon: "japanese", life: 0.34, maxLife: 0.34 });
         for (let j = run.enemies.length - 1; j >= 0; j--) {
           const e = run.enemies[j];
           if (!e || e.hp <= 0) continue;
@@ -1994,9 +2053,14 @@ export class CombatEngine {
     const run = appState.run;
     const data = appState.data;
     const player = run.player;
+    const vfxProfile = getVfxProfile(appState, run);
     const isFire = (params.petals || 0) > 0;
     const maxHp = Math.max(1, run.heroStats.maxHp);
 
+    triggerActorAnim(player.anim, "slam", player.facing || 0, def.color, 0.26);
+    if (params.radius <= 240) {
+      pushSlashArc(run, player.x, player.y, player.facing || 0, Math.min(120, params.radius * 0.68), def.color, def.secondaryColor, def.pantheon, vfxProfile);
+    }
     this.audio?.playBurst(isFire ? "fire" : "lightning");
     this.addShake(run, isEcho ? 4.5 : 7);
     pushDecal(run, player.x, player.y, params.radius * 0.55, isFire ? "rgba(249, 115, 22, 0.25)" : "rgba(56, 189, 248, 0.22)", isFire ? "scorch" : "frost", data);
@@ -2027,6 +2091,7 @@ export class CombatEngine {
       run.tethers.push({
         id: generateUid("tth"),
         skillId: def.id,
+        pantheon: def.pantheon,
         symbiotic: false,
         enemyIds: ids,
         sharePct: 0.55,
@@ -2051,6 +2116,7 @@ export class CombatEngine {
       radius: params.radius,
       color: def.color,
       secondaryColor: def.secondaryColor,
+      pantheon: def.pantheon,
       petals: params.petals || 0,
       isEcho,
       life: 0.44,
@@ -2135,7 +2201,7 @@ export class CombatEngine {
           tx = picked.x;
           ty = picked.y;
         }
-        run.effects.push({ type: "bolt", x: tx, y: ty, radius: params.boltRadius, color: def.color, secondaryColor: def.secondaryColor, life: 0.34, maxLife: 0.34 });
+        run.effects.push({ type: "bolt", x: tx, y: ty, radius: params.boltRadius, color: def.color, secondaryColor: def.secondaryColor, pantheon: def.pantheon, life: 0.34, maxLife: 0.34 });
         pushDecal(run, tx, ty, params.boltRadius * 0.45, "rgba(125, 211, 252, 0.28)", "crack", data);
         for (let j = run.enemies.length - 1; j >= 0; j--) {
           const enemy = run.enemies[j];
@@ -2215,7 +2281,19 @@ export class CombatEngine {
     const dealt = Math.min(rem, Math.max(0, target.hp));
     target.hp -= rem;
     target.hitFlash = 0.11;
+    target.hitSquash = isCrit ? 1.0 : 0.65;
     run.damageDealt += dmg;
+    const hitAngle = Math.atan2(target.y - srcY, target.x - srcX);
+    pushHitSpark(
+      run,
+      target.x,
+      target.y,
+      hitAngle,
+      options.trueDamage ? "#fef08a" : color || "#f8fafc",
+      isCrit,
+      options.pantheon || run.pantheonId || null,
+      getVfxProfile(appState, run)
+    );
 
     // 狀態與減益施加
     if (target.hp > 0) {
@@ -2491,6 +2569,7 @@ export class CombatEngine {
 
     player.hp -= hpDmg;
     player.invulnTimer = data.vessels.protagonist.invulnSeconds;
+    if (player.anim) player.anim.hitSquash = hpDmg > 0 ? 0.9 : 0.55;
     this.audio?.playPlayerHurt();
     this.addShake(run, hpDmg > 0 ? 6.5 : 3.0);
     if (hpDmg > 0) {
@@ -2654,6 +2733,8 @@ export class CombatEngine {
         m.facing = Math.atan2(dy, dx);
         if (model?.attackType === "melee_cleave") {
           const aoeR = mStats.aoeRadius || 88;
+          triggerActorAnim(m.anim, "slash", m.facing, model.color || "#38bdf8", 0.22);
+          pushSlashArc(run, m.x, m.y, m.facing, Math.min(82, aoeR * 0.85), model.color || "#38bdf8", "#e0f2fe", run.pantheonId || "norse", getVfxProfile(appState, run));
           run.effects.push({
             type: "burst_ring",
             x: m.x,
@@ -2661,6 +2742,7 @@ export class CombatEngine {
             radius: aoeR,
             color: model.color || "#38bdf8",
             secondaryColor: "#e0f2fe",
+            pantheon: run.pantheonId || "norse",
             petals: 0,
             isEcho: true,
             life: 0.22,
@@ -2680,6 +2762,7 @@ export class CombatEngine {
             }
           }
         } else {
+          triggerActorAnim(m.anim, "shoot", m.facing, model?.color || "#f59e0b", 0.18);
           const spd = mStats.projectileSpeed || 420;
           const isOrb = model?.attackType === "arcane_orb";
           run.mercProjectiles.push({
@@ -2826,6 +2909,8 @@ export class CombatEngine {
       const e = run.enemies[i];
       if (!e || e.hp <= 0) continue;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.hitSquash > 0) e.hitSquash = Math.max(0, e.hitSquash - dt * 6.5);
+      e.windupGlow = Boolean(e.isBoss && e.chargeState === "windup");
       e.walkPhase += dt * (e.isBoss ? 5.5 : 8.5);
 
       if (e.burnTimer > 0) {
@@ -3347,26 +3432,32 @@ export class CombatEngine {
     this._renderArena(ctx, camX, camY, viewW, viewH, arenaW, arenaH, theme);
 
     if (run) {
+      const vfxProfile = getVfxProfile(appState, run);
       this._renderDecals(ctx, run);
-      this._renderDomains(ctx, run);
+      this._renderDomains(ctx, run, vfxProfile);
+      this._renderOrbitGuides(ctx, run, data);
+      this._renderEffectsUnder(ctx, run, vfxProfile);
+      this._renderInkMarks(ctx, run);
+      this._renderTethers(ctx, run, vfxProfile);
+      // 嚴格圖層紀律：敵方預警紅圈必繪於玩家地面技能／領域／墨痕之上
       this._renderTelegraphs(ctx, run);
       this._renderShrines(ctx, run, data);
       this._renderElixirs(ctx, run);
       this._renderDrops(ctx, run, data);
-      this._renderOrbitGuides(ctx, run, data);
-      this._renderEffectsUnder(ctx, run);
-      this._renderInkMarks(ctx, run);
-      this._renderTethers(ctx, run);
+      renderAfterimages(ctx, run, this.assets, vfxProfile);
       this._renderGoblins(ctx, run);
       this._renderEnemies(ctx, run);
-      this._renderAllies(ctx, run);
+      this._renderAllies(ctx, run, vfxProfile);
       this._renderMercenary(ctx, run);
-      this._renderActiveSkills(ctx, run, data, "channel", treeRanks);
+      this._renderActiveSkills(ctx, run, data, "channel", treeRanks, vfxProfile);
       this._renderCoreVisuals(ctx, run);
-      this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data, haloColor);
-      this._renderActiveSkills(ctx, run, data, "orbit", treeRanks);
-      this._renderPlayerProjectiles(ctx, run);
+      this._renderProtagonist(ctx, run.player.x, run.player.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data, haloColor, run.player.anim, vfxProfile);
+      renderSlashArcs(ctx, run, vfxProfile);
+      this._renderActiveSkills(ctx, run, data, "orbit", treeRanks, vfxProfile);
+      this._renderPlayerProjectiles(ctx, run, vfxProfile);
+      // 嚴格圖層紀律：敵方彈幕必繪於玩家投射物之上
       this._renderProjectiles(ctx, run);
+      renderHitSparks(ctx, run, vfxProfile);
       this._renderParticles(ctx, run);
       this._renderFloatingTexts(ctx, run);
     } else {
@@ -3551,8 +3642,9 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderProtagonist(ctx, x, y, facing, invuln, walkPhase, slowed, data, haloColor = "rgba(234, 179, 8, 0.65)") {
+  _renderProtagonist(ctx, x, y, facing, invuln, walkPhase, slowed, data, haloColor = "rgba(234, 179, 8, 0.65)", anim = null, vfxProfile = null) {
     const img = this.assets?.get(data.vessels.protagonist.sprite);
+    const tf = computeActorTransform(anim, facing, walkPhase);
     ctx.save();
     ctx.translate(x, y);
 
@@ -3568,15 +3660,28 @@ export class CombatEngine {
     ctx.ellipse(0, 18, 24, 11, 0, 0, Math.PI * 2);
     ctx.stroke();
 
+    if (tf.castGlow > 0 && (vfxProfile?.showCastRing ?? true)) {
+      ctx.save();
+      ctx.strokeStyle = anim?.color || haloColor;
+      ctx.globalAlpha = tf.castGlow * 0.72 * (vfxProfile?.alphaScale ?? 0.88);
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 26 + tf.castGlow * 14, 12 + tf.castGlow * 6, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (invuln && Math.floor(this.ambientTime * 20) % 2 === 0) ctx.globalAlpha = 0.55;
 
-    const bob = Math.sin(walkPhase || 0) * 2.6;
     const flipX = Math.cos(facing) < -0.15 ? -1 : 1;
+    ctx.translate(tf.offsetX, tf.offsetY);
+    ctx.rotate(tf.tiltRad);
 
     if (img) {
-      ctx.scale(flipX, 1);
-      ctx.drawImage(img, -34, -44 + bob, 68, 68);
+      ctx.scale(flipX * tf.scaleX, tf.scaleY);
+      ctx.drawImage(img, -34, -44, 68, 68);
     } else {
+      ctx.scale(tf.scaleX, tf.scaleY);
       ctx.rotate(facing);
       ctx.fillStyle = data.vessels.protagonist.visual.cloakColor;
       ctx.beginPath();
@@ -3670,8 +3775,9 @@ export class CombatEngine {
     }
   }
 
-  _renderActiveSkills(ctx, run, data, onlyPattern = null, treeRanks = null) {
+  _renderActiveSkills(ctx, run, data, onlyPattern = null, treeRanks = null, vfxProfile = null) {
     const player = run.player;
+    const aScale = vfxProfile?.alphaScale ?? 0.88;
     for (const s of run.skills) {
       const def = data.maps.skills.get(s.id);
       if (!def) continue;
@@ -3688,7 +3794,7 @@ export class CombatEngine {
             ctx.lineCap = "round";
             for (let k = 1; k < tr.length; k++) {
               const t = k / tr.length;
-              ctx.globalAlpha = t * 0.42;
+              ctx.globalAlpha = t * 0.42 * aScale;
               ctx.lineWidth = 2 + t * 5.5;
               ctx.beginPath();
               ctx.moveTo(tr[k - 1].x, tr[k - 1].y);
@@ -3702,59 +3808,27 @@ export class CombatEngine {
           const ang = s.angle + (Math.PI * 2 * i) / params.count;
           const ox = player.x + Math.cos(ang) * params.orbitRadius;
           const oy = player.y + Math.sin(ang) * params.orbitRadius;
-          this._drawOrbitGlyph(ctx, def, ox, oy, ang, params.hitRadius);
+          this._drawOrbitGlyph(ctx, def, ox, oy, ang, params.hitRadius, vfxProfile);
         }
       } else if (def.pattern === "channel" && s.channelActive) {
-        const endX = player.x + Math.cos(s.channelTargetAngle) * params.range;
-        const endY = player.y + Math.sin(s.channelTargetAngle) * params.range;
-        ctx.save();
-        ctx.lineCap = "round";
-        ctx.strokeStyle = def.color;
-        ctx.globalAlpha = 0.36;
-        ctx.lineWidth = params.width * 1.65;
-        ctx.beginPath();
-        ctx.moveTo(player.x, player.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        ctx.globalAlpha = 0.96;
-        ctx.strokeStyle = def.secondaryColor || "#ffffff";
-        ctx.lineWidth = Math.max(4, params.width * 0.44);
-        ctx.beginPath();
-        ctx.moveTo(player.x, player.y);
-        ctx.lineTo(endX, endY);
-        ctx.stroke();
-
-        // 側邊電弧
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        const segs = 7;
-        for (let k = 0; k <= segs; k++) {
-          const f = k / segs;
-          const jitter = k === 0 || k === segs ? 0 : randomFloat(-10, 10);
-          const px = player.x + (endX - player.x) * f - Math.sin(s.channelTargetAngle) * jitter;
-          const py = player.y + (endY - player.y) * f + Math.cos(s.channelTargetAngle) * jitter;
-          if (k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
+        const angles = params.twinBeams ? [s.channelTargetAngle - 0.14, s.channelTargetAngle + 0.14] : [s.channelTargetAngle];
+        for (const ang of angles) {
+          const endX = player.x + Math.cos(ang) * params.range;
+          const endY = player.y + Math.sin(ang) * params.range;
+          drawPantheonChannelBeam(ctx, player.x, player.y, endX, endY, params.width, ang, def, this.ambientTime, vfxProfile);
         }
-        ctx.stroke();
-
-        ctx.fillStyle = def.secondaryColor || "#ffffff";
-        ctx.beginPath();
-        ctx.arc(endX, endY, params.width * 0.58, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
       }
     }
   }
 
-  _drawOrbitGlyph(ctx, def, x, y, ang, radius) {
+  _drawOrbitGlyph(ctx, def, x, y, ang, radius, vfxProfile = null) {
     const img = this.assets?.get(def.sprite);
     ctx.save();
     ctx.translate(x, y);
-    ctx.shadowColor = def.color;
-    ctx.shadowBlur = 12;
+    if (!vfxProfile || vfxProfile.allowShadow) {
+      ctx.shadowColor = def.color;
+      ctx.shadowBlur = 12;
+    }
 
     const sz = radius * 2.15;
     if (img) {
@@ -3771,31 +3845,15 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderEffectsUnder(ctx, run) {
+  _renderEffectsUnder(ctx, run, vfxProfile = null) {
+    const aScale = vfxProfile?.alphaScale ?? 0.88;
     for (const ef of run.effects) {
       const t = 1 - ef.life / ef.maxLife;
       ctx.save();
       if (ef.type === "burst_ring") {
-        const curR = ef.radius * (0.28 + 0.72 * t);
-        ctx.globalAlpha = (1 - t) * (ef.isEcho ? 0.58 : 0.88);
-        ctx.strokeStyle = ef.color;
-        ctx.lineWidth = ef.isEcho ? 4.5 : 8;
-        ctx.beginPath();
-        ctx.arc(ef.x, ef.y, curR, 0, Math.PI * 2);
-        ctx.stroke();
-        if (ef.petals > 0) {
-          ctx.fillStyle = ef.secondaryColor || ef.color;
-          for (let i = 0; i < ef.petals; i++) {
-            const a = (Math.PI * 2 * i) / ef.petals + t * 1.25;
-            const px = ef.x + Math.cos(a) * curR * 0.85;
-            const py = ef.y + Math.sin(a) * curR * 0.85;
-            ctx.beginPath();
-            ctx.ellipse(px, py, 16, 7.5, a, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        }
+        drawPantheonBurst(ctx, ef, t, vfxProfile);
       } else if (ef.type === "bolt") {
-        ctx.globalAlpha = 1 - t;
+        ctx.globalAlpha = (1 - t) * aScale;
         ctx.strokeStyle = ef.secondaryColor || "#ffffff";
         ctx.lineWidth = 4.5;
         ctx.beginPath();
@@ -3810,60 +3868,34 @@ export class CombatEngine {
         ctx.arc(ef.x, ef.y, ef.radius * (0.4 + 0.6 * t), 0, Math.PI * 2);
         ctx.stroke();
       } else if (ef.type === "dash_lane") {
-        ctx.globalAlpha = (1 - t) * 0.88;
-        ctx.strokeStyle = ef.color || "#38bdf8";
-        ctx.lineWidth = Math.max(4, (ef.width || 42) * (1 - t * 0.55));
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(ef.x1, ef.y1);
-        ctx.lineTo(ef.x2, ef.y2);
-        ctx.stroke();
-        ctx.strokeStyle = ef.secondaryColor || "#ffffff";
-        ctx.lineWidth = Math.max(2, (ef.width || 42) * 0.35 * (1 - t * 0.5));
-        ctx.beginPath();
-        ctx.moveTo(ef.x1, ef.y1);
-        ctx.lineTo(ef.x2, ef.y2);
-        ctx.stroke();
+        drawPantheonDashLane(ctx, ef, t, vfxProfile);
       }
       ctx.restore();
     }
   }
 
-  _renderDomains(ctx, run) {
+  _renderDomains(ctx, run, vfxProfile = null) {
     if (!run.domains?.length) return;
+    const aScale = vfxProfile?.alphaScale ?? 0.88;
     const pylonGroups = new Map();
     for (const dm of run.domains) {
       const alpha = Math.min(1, dm.life / Math.max(0.4, Math.min(1.0, dm.maxLife * 0.3)));
       ctx.save();
-      ctx.globalAlpha = 0.22 * alpha;
+      ctx.globalAlpha = 0.2 * alpha * aScale;
       ctx.fillStyle = dm.blackHoleVisual ? "#0f0720" : dm.color || "#38bdf8";
       ctx.beginPath();
       ctx.arc(dm.x, dm.y, dm.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.globalAlpha = 0.72 * alpha;
+      ctx.globalAlpha = 0.68 * alpha * aScale;
       ctx.strokeStyle = dm.secondaryColor || dm.color || "#38bdf8";
-      ctx.lineWidth = dm.stargate || dm.blackHoleVisual ? 3.2 : 2.2;
+      ctx.lineWidth = dm.stargate || dm.blackHoleVisual ? 3.0 : 2.1;
       ctx.setLineDash(dm.edictType ? [10, 6] : dm.stargate ? [6, 4] : []);
       ctx.beginPath();
       ctx.arc(dm.x, dm.y, dm.radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      if (dm.stargate || dm.mandalaVisual || dm.blackHoleVisual || dm.pyramidTag) {
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 0.55 * alpha;
-        ctx.beginPath();
-        const spin = this.ambientTime * (dm.blackHoleVisual ? 2.4 : 1.1);
-        const sides = dm.pyramidTag ? 3 : dm.stargate ? 6 : 8;
-        for (let k = 0; k <= sides; k++) {
-          const a = spin + (Math.PI * 2 * k) / sides;
-          const px = dm.x + Math.cos(a) * dm.radius * 0.62;
-          const py = dm.y + Math.sin(a) * dm.radius * 0.62;
-          if (k === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.stroke();
-      }
+      drawPantheonDomainDetail(ctx, dm, alpha, this.ambientTime, vfxProfile);
       ctx.restore();
 
       if (dm.pylonArc) {
@@ -3877,7 +3909,7 @@ export class CombatEngine {
       ctx.save();
       ctx.strokeStyle = list[0].secondaryColor || list[0].color || "#a78bfa";
       ctx.lineWidth = 3;
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = 0.62 * aScale;
       for (let i = 0; i < list.length - 1; i++) {
         ctx.beginPath();
         ctx.moveTo(list[i].x, list[i].y);
@@ -3931,85 +3963,25 @@ export class CombatEngine {
     }
   }
 
-  _renderTethers(ctx, run) {
+  _renderTethers(ctx, run, vfxProfile = null) {
     if (!run.tethers?.length) return;
     for (const th of run.tethers) {
-      ctx.save();
-      ctx.strokeStyle = th.color || "#c084fc";
-      ctx.lineWidth = th.symbiotic ? 4.5 : 2.6;
-      ctx.globalAlpha = 0.78;
-      if (th.symbiotic) {
-        const comp = run.merc?.alive ? run.merc : run.core?.phantom?.active ? run.core.phantom : null;
-        if (comp) {
-          ctx.beginPath();
-          ctx.moveTo(run.player.x, run.player.y);
-          ctx.lineTo(comp.x, comp.y);
-          ctx.stroke();
-          ctx.strokeStyle = "#ffffff";
-          ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.moveTo(run.player.x, run.player.y);
-          ctx.lineTo(comp.x, comp.y);
-          ctx.stroke();
-        }
-      } else {
-        const alive = (th.enemyIds || []).map((id) => run.enemies.find((e) => e.id === id)).filter(Boolean);
-        for (let i = 0; i < alive.length - 1; i++) {
-          ctx.beginPath();
-          ctx.moveTo(alive[i].x, alive[i].y);
-          ctx.lineTo(alive[i + 1].x, alive[i + 1].y);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
+      drawPantheonTether(ctx, th, run, this.ambientTime, vfxProfile);
     }
   }
 
-  _renderAllies(ctx, run) {
+  _renderAllies(ctx, run, vfxProfile = null) {
     if (!run.allies?.length) return;
     for (const al of run.allies) {
       if (!al.alive) continue;
-      ctx.save();
-      const r = al.radius || 14;
-      ctx.fillStyle = al.hitFlash > 0 ? "#ffffff" : al.color || "#eab308";
-      ctx.strokeStyle = al.secondaryColor || "#fef08a";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(al.x, al.y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Tiny HP bar above ally
-      const hpPct = Math.max(0, Math.min(1, al.hp / Math.max(1, al.maxHp)));
-      ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
-      ctx.fillRect(al.x - r, al.y - r - 7, r * 2, 3.5);
-      ctx.fillStyle = "#4ade80";
-      ctx.fillRect(al.x - r, al.y - r - 7, r * 2 * hpPct, 3.5);
-      ctx.restore();
+      drawStylizedAlly(ctx, al, this.ambientTime, vfxProfile);
     }
   }
 
-  _renderPlayerProjectiles(ctx, run) {
+  _renderPlayerProjectiles(ctx, run, vfxProfile = null) {
     if (!run.playerProjectiles?.length) return;
     for (const pr of run.playerProjectiles) {
-      ctx.save();
-      const r = pr.radius || 10;
-      const sprite = pr.sprite ? this.assets?.getImage?.(pr.sprite) : null;
-      if (sprite) {
-        const ang = Math.atan2(pr.vy, pr.vx);
-        ctx.translate(pr.x, pr.y);
-        ctx.rotate(ang + (pr.boomerang ? this.ambientTime * 14 : 0));
-        ctx.drawImage(sprite, -r * 1.4, -r * 1.4, r * 2.8, r * 2.8);
-      } else {
-        ctx.fillStyle = pr.color || "#38bdf8";
-        ctx.strokeStyle = pr.stargateBuffed ? "#fde047" : pr.secondaryColor || "#ffffff";
-        ctx.lineWidth = pr.stargateBuffed ? 3 : 1.8;
-        ctx.beginPath();
-        ctx.arc(pr.x, pr.y, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.restore();
+      drawStylizedProjectile(ctx, pr, this.assets, this.ambientTime, vfxProfile);
     }
   }
 
@@ -4155,15 +4127,22 @@ export class CombatEngine {
       const flipX = e.vx < -4 ? -1 : 1;
       const bob = Math.sin(e.walkPhase || 0) * (e.isBoss ? 3 : 2);
       const drawSize = e.radius * (e.isBoss ? 3.05 : 3.25);
+      const sq = clamp(e.hitSquash || 0, 0, 1);
+      const sx = 1 + 0.18 * sq;
+      const sy = 1 - 0.15 * sq;
+      const jx = e.windupGlow ? Math.sin(this.ambientTime * 55) * 3.2 : 0;
+      const jy = e.windupGlow ? Math.cos(this.ambientTime * 48) * 1.6 : 0;
 
+      ctx.save();
+      ctx.translate(jx, jy);
       if (img) {
         if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
-        else if (e.ai === "exploder" && e.explodeState === "windup") ctx.filter = "brightness(1.8) saturate(1.8)";
-        ctx.scale(flipX, 1);
+        else if (e.windupGlow || (e.ai === "exploder" && e.explodeState === "windup")) ctx.filter = "brightness(1.8) saturate(1.8)";
+        ctx.scale(flipX * sx, sy);
         ctx.drawImage(img, -drawSize / 2, -drawSize * 0.58 + bob, drawSize, drawSize);
-        ctx.scale(flipX, 1);
         ctx.filter = "none";
       } else {
+        ctx.scale(sx, sy);
         ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
         ctx.strokeStyle = e.outlineColor;
         ctx.lineWidth = 2;
@@ -4172,6 +4151,7 @@ export class CombatEngine {
         ctx.fill();
         ctx.stroke();
       }
+      ctx.restore();
 
       // 首領階層王冠徽記與護盾弧
       if (e.isBoss) {
@@ -4421,20 +4401,24 @@ export class CombatEngine {
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
 
-    const bob = Math.sin(m.walkPhase || 0) * 2.2;
+    const tf = computeActorTransform(m.anim, m.facing, m.walkPhase);
     const flipX = Math.cos(m.facing) < -0.15 ? -1 : 1;
+    ctx.save();
+    ctx.translate(tf.offsetX, tf.offsetY);
+    ctx.rotate(tf.tiltRad);
     if (m.hitFlash > 0) ctx.filter = "brightness(2.2)";
     if (img) {
-      ctx.scale(flipX, 1);
-      ctx.drawImage(img, -28, -38 + bob, 56, 56);
-      ctx.scale(flipX, 1);
+      ctx.scale(flipX * tf.scaleX, tf.scaleY);
+      ctx.drawImage(img, -28, -38, 56, 56);
     } else {
+      ctx.scale(tf.scaleX, tf.scaleY);
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.arc(0, 0, 15, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.filter = "none";
+    ctx.restore();
 
     // 傭兵血條
     const bw = 38;

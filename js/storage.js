@@ -74,6 +74,15 @@ function sanitizeAudio(rawAudio, data) {
   };
 }
 
+function sanitizeVfx(rawVfx, data) {
+  const fallback = data.vessels.vfxDefaults?.quality || "standard";
+  const allowed = new Set(["high", "standard", "low"]);
+  const v = rawVfx && typeof rawVfx === "object" ? rawVfx : {};
+  return {
+    quality: allowed.has(v.quality) ? v.quality : fallback,
+  };
+}
+
 function sanitizeShared(rawShared, data, usedIds) {
   const base = createInitialSharedState(data);
   if (!rawShared || typeof rawShared !== "object") return base;
@@ -165,6 +174,7 @@ function sanitizeShared(rawShared, data, usedIds) {
     filter: sanitizeColorFilter(rawShared.filter, data),
     bot: sanitizeBot(rawShared.bot, data),
     audio: sanitizeAudio(rawShared.audio, data),
+    vfx: sanitizeVfx(rawShared.vfx, data),
     stats,
   };
 }
