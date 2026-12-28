@@ -44,7 +44,8 @@
         "maxCount": 5,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a2",
@@ -81,7 +82,8 @@
         "cooldown": -0.07,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a3",
@@ -111,7 +113,8 @@
       },
       "passiveTriggers": {
         "thunderChargeMult": 0.05
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a4",
@@ -160,7 +163,8 @@
         "maxCount": 6,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a5",
@@ -202,7 +206,8 @@
         "cooldown": -0.146,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a6",
@@ -242,7 +247,8 @@
         "cooldown": -0.115,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a7",
@@ -271,7 +277,8 @@
       },
       "passiveTriggers": {
         "extraHammerBounceEvery": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a8",
@@ -308,7 +315,8 @@
         "cooldown": -0.122,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a9",
@@ -345,7 +353,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_a10",
@@ -388,7 +397,8 @@
         "cooldown": -0.18,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "norse_b1",
@@ -432,7 +442,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "cold"
     },
     {
       "id": "norse_b2",
@@ -458,7 +469,8 @@
       "passiveBonuses": {
         "maxHp": 18,
         "hpRegen": 1.2
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b3",
@@ -488,7 +500,8 @@
         "frostRetaliateRadius": 135,
         "frostRetaliateDmg": 26,
         "frostRetaliateCd": 1.8
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b4",
@@ -529,7 +542,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b5",
@@ -566,7 +580,8 @@
         "duration": 0.25,
         "damage": 12.9,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b6",
@@ -606,7 +621,8 @@
         "cooldown": -0.134,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b7",
@@ -632,7 +648,8 @@
       "passiveBonuses": {
         "armor": 6,
         "statusResist": 0.02
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b8",
@@ -671,7 +688,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b9",
@@ -713,7 +731,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_b10",
@@ -752,7 +771,8 @@
         "duration": 0.25,
         "damage": 33,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "norse_c1",
@@ -793,7 +813,8 @@
         "width": 0.9,
         "duration": 0.08,
         "cooldown": -0.08
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c2",
@@ -822,7 +843,8 @@
       "passiveTriggers": {
         "thoughtRavenDmgPct": 0.02,
         "thoughtRavenCrit": 0.01
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c3",
@@ -851,7 +873,8 @@
       },
       "passiveTriggers": {
         "memoryRavenTreasureChance": 0.015
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c4",
@@ -893,7 +916,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "physical"
     },
     {
       "id": "norse_c5",
@@ -933,7 +957,8 @@
         "cooldown": -0.146,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c6",
@@ -959,7 +984,8 @@
       "passiveBonuses": {
         "cooldownReduction": 0.015,
         "burstEchoChance": 0.02
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c7",
@@ -1004,7 +1030,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c8",
@@ -1044,7 +1071,8 @@
         "cooldown": -0.18,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c9",
@@ -1093,7 +1121,8 @@
         "maxCount": 9,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "norse_c10",
@@ -1139,7 +1168,8 @@
         "maxCount": 12,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a1",
@@ -1184,7 +1214,8 @@
         "maxCount": 5,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a2",
@@ -1229,7 +1260,8 @@
         "maxCount": 5,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a3",
@@ -1272,7 +1304,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "physical"
     },
     {
       "id": "eastern_a4",
@@ -1299,7 +1332,8 @@
         "attackSpeedPct": 0.022,
         "critChance": 0.011,
         "orbitSpeedBonus": 0.025
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a5",
@@ -1339,7 +1373,8 @@
         "cooldown": -0.106,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a6",
@@ -1381,7 +1416,8 @@
         "width": 0.9,
         "duration": 0.08,
         "cooldown": -0.08
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a7",
@@ -1412,7 +1448,8 @@
       },
       "passiveTriggers": {
         "critShaveCd": 0.15
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a8",
@@ -1451,7 +1488,8 @@
         "cooldown": -0.125,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a9",
@@ -1501,7 +1539,8 @@
         "maxCount": 7,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_a10",
@@ -1547,7 +1586,8 @@
         "maxCount": 12,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_b1",
@@ -1593,7 +1633,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "eastern_b2",
@@ -1638,7 +1679,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "eastern_b3",
@@ -1681,7 +1723,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "dynamic_wuxing"
     },
     {
       "id": "eastern_b4",
@@ -1727,7 +1770,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "eastern_b5",
@@ -1757,7 +1801,8 @@
         "wuxingComboDmg": 42,
         "wuxingComboPct": 0.06,
         "wuxingRadiusPct": 0.03
-      }
+      },
+      "element": "dynamic_wuxing"
     },
     {
       "id": "eastern_b6",
@@ -1803,7 +1848,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "eastern_b7",
@@ -1834,7 +1880,8 @@
       },
       "passiveTriggers": {
         "spiritGainMult": 0.045
-      }
+      },
+      "element": "dynamic_wuxing"
     },
     {
       "id": "eastern_b8",
@@ -1875,7 +1922,8 @@
         "cooldown": -0.11,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_b9",
@@ -1912,7 +1960,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "eastern_b10",
@@ -1950,7 +1999,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "dynamic_wuxing"
     },
     {
       "id": "eastern_c1",
@@ -1994,7 +2044,8 @@
         "maxCount": 5,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_c2",
@@ -2032,7 +2083,8 @@
         "cooldown": -0.083,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "eastern_c3",
@@ -2076,7 +2128,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "holy"
     },
     {
       "id": "eastern_c4",
@@ -2107,7 +2160,8 @@
       },
       "passiveTriggers": {
         "ascendDurationBonus": 0.35
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_c5",
@@ -2153,7 +2207,8 @@
         "maxCount": 5,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_c6",
@@ -2193,7 +2248,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "eastern_c7",
@@ -2235,7 +2291,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_c8",
@@ -2275,7 +2332,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_c9",
@@ -2315,7 +2373,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "eastern_c10",
@@ -2354,7 +2413,8 @@
         "duration": 0.25,
         "damage": 33.6,
         "shieldGainPct": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "greek_a1",
@@ -2397,7 +2457,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a2",
@@ -2441,7 +2502,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a3",
@@ -2490,7 +2552,8 @@
         "maxCount": 5,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a4",
@@ -2519,7 +2582,8 @@
       "passiveTriggers": {
         "laurelGainMult": 0.05,
         "trailBurnDmg": 10
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a5",
@@ -2556,7 +2620,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a6",
@@ -2586,7 +2651,8 @@
       },
       "passiveTriggers": {
         "laurelAspdPerTier": 0.012
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a7",
@@ -2627,7 +2693,8 @@
         "cooldown": -0.162,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a8",
@@ -2667,7 +2734,8 @@
         "width": 0.9,
         "duration": 0.08,
         "cooldown": -0.08
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a9",
@@ -2712,7 +2780,8 @@
         "maxCount": 9,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_a10",
@@ -2757,7 +2826,8 @@
         "maxCount": 12,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "greek_b1",
@@ -2797,7 +2867,8 @@
         "cooldown": -0.086,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b2",
@@ -2834,7 +2905,8 @@
         "cooldown": -0.09,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b3",
@@ -2878,7 +2950,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "lightning"
     },
     {
       "id": "greek_b4",
@@ -2908,7 +2981,8 @@
         "frostRetaliateRadius": 120,
         "frostRetaliateDmg": 22,
         "frostRetaliateCd": 2.2
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b5",
@@ -2936,7 +3010,8 @@
       },
       "passiveTriggers": {
         "clearSmallBulletsTrail": true
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b6",
@@ -2975,7 +3050,8 @@
         "cooldown": -0.134,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b7",
@@ -3019,7 +3095,8 @@
         "maxCount": 5,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b8",
@@ -3059,7 +3136,8 @@
         "cooldown": -0.151,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b9",
@@ -3088,7 +3166,8 @@
       "passiveTriggers": {
         "shieldAbsorbBurstEvery": 10,
         "shieldAbsorbLaurel": 1
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_b10",
@@ -3128,7 +3207,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "greek_c1",
@@ -3167,7 +3247,8 @@
         "maxLinksEvery": 4,
         "sharePct": 0.015,
         "range": 6
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "greek_c2",
@@ -3205,7 +3286,8 @@
         "cooldown": -0.096,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "greek_c3",
@@ -3234,7 +3316,8 @@
       "passiveTriggers": {
         "fatePopOnHpStep": 0.2,
         "fatePopDmg": 35
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "greek_c4",
@@ -3262,7 +3345,8 @@
       },
       "passiveTriggers": {
         "extraTetherEvery": 4
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "greek_c5",
@@ -3306,7 +3390,8 @@
         "hp": 65,
         "countEvery": 5,
         "maxCount": 2
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "greek_c6",
@@ -3346,7 +3431,8 @@
         "cooldown": -0.18,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "greek_c7",
@@ -3374,7 +3460,8 @@
       },
       "passiveTriggers": {
         "fateShareBonus": 0.015
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "greek_c8",
@@ -3411,7 +3498,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "greek_c9",
@@ -3452,7 +3540,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "greek_c10",
@@ -3490,7 +3579,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a1",
@@ -3536,7 +3626,8 @@
         "hp": 18,
         "countEvery": 5,
         "maxCount": 6
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a2",
@@ -3582,7 +3673,8 @@
         "hp": 41,
         "countEvery": 5,
         "maxCount": 5
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a3",
@@ -3608,7 +3700,8 @@
       "passiveBonuses": {
         "minionHpPct": 0.1,
         "minionDmgPct": 0.08
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a4",
@@ -3653,7 +3746,8 @@
         "hp": 28,
         "countEvery": 6,
         "maxCount": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a5",
@@ -3699,7 +3793,8 @@
         "hp": 53,
         "countEvery": 7,
         "maxCount": 3
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a6",
@@ -3736,7 +3831,8 @@
         "duration": 0.25,
         "damage": 0,
         "shieldGainPct": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a7",
@@ -3781,7 +3877,8 @@
         "hp": 80,
         "countEvery": 5,
         "maxCount": 2
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a8",
@@ -3810,7 +3907,8 @@
       "passiveTriggers": {
         "ankhRespawnBoost": 0.12,
         "ankhHealPct": 0.025
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a9",
@@ -3855,7 +3953,8 @@
         "hp": 130,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_a10",
@@ -3893,7 +3992,8 @@
         "duration": 0.25,
         "damage": 25.2,
         "shieldGainPct": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "egyptian_b1",
@@ -3933,7 +4033,8 @@
         "cooldown": -0.091,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b2",
@@ -3971,7 +4072,8 @@
         "duration": 0.25,
         "damage": 0,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b3",
@@ -4015,7 +4117,8 @@
         "maxCount": 5,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b4",
@@ -4056,7 +4159,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b5",
@@ -4095,7 +4199,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b6",
@@ -4123,7 +4228,8 @@
       },
       "passiveTriggers": {
         "domainDurationBonus": 0.4
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b7",
@@ -4165,7 +4271,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b8",
@@ -4205,7 +4312,8 @@
         "cooldown": -0.174,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b9",
@@ -4246,7 +4354,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_b10",
@@ -4287,7 +4396,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "egyptian_c1",
@@ -4331,7 +4441,8 @@
         "maxCount": 7,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c2",
@@ -4369,7 +4480,8 @@
         "cooldown": -0.096,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c3",
@@ -4409,7 +4521,8 @@
         "cooldown": -0.101,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c4",
@@ -4437,7 +4550,8 @@
       },
       "passiveTriggers": {
         "minionAddsSin": 4
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c5",
@@ -4480,7 +4594,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c6",
@@ -4517,7 +4632,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c7",
@@ -4548,7 +4664,8 @@
       "passiveTriggers": {
         "scaleTrueDmgPct": 0.04,
         "scaleShieldRatio": 0.02
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c8",
@@ -4587,7 +4704,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c9",
@@ -4625,7 +4743,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "egyptian_c10",
@@ -4665,7 +4784,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_a1",
@@ -4704,7 +4824,8 @@
         "cooldown": -0.072,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a2",
@@ -4743,7 +4864,8 @@
         "cooldown": -0.091,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a3",
@@ -4773,7 +4895,8 @@
       },
       "passiveTriggers": {
         "verdictGainMult": 0.05
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a4",
@@ -4813,7 +4936,8 @@
         "cooldown": -0.115,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a5",
@@ -4854,7 +4978,8 @@
         "maxLinksEvery": 4,
         "sharePct": 0.015,
         "range": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a6",
@@ -4891,7 +5016,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a7",
@@ -4919,7 +5045,8 @@
       },
       "passiveTriggers": {
         "dualEdictUnlock": true
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a8",
@@ -4963,7 +5090,8 @@
         "cooldown": -0.11,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a9",
@@ -5001,7 +5129,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_a10",
@@ -5042,7 +5171,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "angelic_b1",
@@ -5080,7 +5210,8 @@
         "cooldown": -0.074,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b2",
@@ -5126,7 +5257,8 @@
         "maxCount": 7,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b3",
@@ -5166,7 +5298,8 @@
         "maxLinksEvery": 4,
         "sharePct": 0.015,
         "range": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b4",
@@ -5196,7 +5329,8 @@
       },
       "passiveTriggers": {
         "mercAuraBoostPct": 0.05
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b5",
@@ -5239,7 +5373,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b6",
@@ -5278,7 +5413,8 @@
         "duration": 0.25,
         "damage": 0,
         "shieldGainPct": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b7",
@@ -5306,7 +5442,8 @@
       },
       "passiveTriggers": {
         "beamCleanseInterval": 3
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b8",
@@ -5346,7 +5483,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b9",
@@ -5383,7 +5521,8 @@
         "duration": 0.25,
         "damage": 20.2,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_b10",
@@ -5424,7 +5563,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "angelic_c1",
@@ -5467,7 +5607,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "fire"
     },
     {
       "id": "angelic_c2",
@@ -5493,7 +5634,8 @@
       "passiveBonuses": {
         "armor": 6,
         "damageReductionPct": 0.006
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c3",
@@ -5533,7 +5675,8 @@
         "cooldown": -0.12,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c4",
@@ -5561,7 +5704,8 @@
       },
       "passiveTriggers": {
         "mercShieldReflect": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c5",
@@ -5607,7 +5751,8 @@
         "width": 0.9,
         "duration": 0.08,
         "cooldown": -0.08
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c6",
@@ -5644,7 +5789,8 @@
         "cooldown": -0.128,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c7",
@@ -5673,7 +5819,8 @@
       "passiveTriggers": {
         "immortalCovenantCdBase": 55,
         "immortalCovenantCdPerRank": 2
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c8",
@@ -5711,7 +5858,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c9",
@@ -5750,7 +5898,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "angelic_c10",
@@ -5791,7 +5940,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "japanese_a1",
@@ -5836,7 +5986,8 @@
         "hp": 38,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "japanese_a2",
@@ -5882,7 +6033,8 @@
         "hp": 55,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "japanese_a3",
@@ -5911,7 +6063,8 @@
       },
       "passiveTriggers": {
         "spiritGainMult": 0.04
-      }
+      },
+      "element": "dynamic_shikigami"
     },
     {
       "id": "japanese_a4",
@@ -5940,7 +6093,8 @@
       "passiveTriggers": {
         "shikiDamageSharePerUnit": 0.025,
         "shikiDamageShareMax": 0.18
-      }
+      },
+      "element": "dynamic_shikigami"
     },
     {
       "id": "japanese_a5",
@@ -5990,7 +6144,8 @@
         "hp": 70,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_a6",
@@ -6035,7 +6190,8 @@
         "hp": 53,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "japanese_a7",
@@ -6080,7 +6236,8 @@
         "hp": 45,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "japanese_a8",
@@ -6111,7 +6268,8 @@
       "passiveTriggers": {
         "shikiComboEnable": true,
         "shikiComboDmgPct": 0.06
-      }
+      },
+      "element": "dynamic_shikigami"
     },
     {
       "id": "japanese_a9",
@@ -6148,7 +6306,8 @@
         "duration": 0.25,
         "damage": 8.4,
         "shieldGainPct": 0
-      }
+      },
+      "element": "dynamic_shikigami"
     },
     {
       "id": "japanese_a10",
@@ -6185,7 +6344,8 @@
         "duration": 0.25,
         "damage": 33,
         "shieldGainPct": 0
-      }
+      },
+      "element": "dynamic_shikigami"
     },
     {
       "id": "japanese_b1",
@@ -6225,7 +6385,8 @@
         "cooldown": -0.055,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_b2",
@@ -6269,7 +6430,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "physical"
     },
     {
       "id": "japanese_b3",
@@ -6313,7 +6475,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_b4",
@@ -6340,7 +6503,8 @@
         "critChance": 0.011,
         "critDamage": 0.05,
         "cooldownReduction": 0.01
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_b5",
@@ -6377,7 +6541,8 @@
         "cooldown": -0.134,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_b6",
@@ -6417,7 +6582,8 @@
         "cooldown": -0.123,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "japanese_b7",
@@ -6459,7 +6625,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "japanese_b8",
@@ -6487,7 +6654,8 @@
       },
       "passiveTriggers": {
         "sakuraDeathBurst": 32
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "japanese_b9",
@@ -6525,7 +6693,8 @@
         "duration": 0.25,
         "damage": 0,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_b10",
@@ -6566,7 +6735,8 @@
         "cooldown": -0.18,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "japanese_c1",
@@ -6608,7 +6778,8 @@
         "cooldown": -0.072,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c2",
@@ -6648,7 +6819,8 @@
         "cooldown": -0.115,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c3",
@@ -6693,7 +6865,8 @@
         "hp": 120,
         "countEvery": 5,
         "maxCount": 1
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c4",
@@ -6722,7 +6895,8 @@
       },
       "passiveTriggers": {
         "burnDmgPct": 0.05
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c5",
@@ -6762,7 +6936,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c6",
@@ -6809,7 +6984,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "shadow"
     },
     {
       "id": "japanese_c7",
@@ -6854,7 +7030,8 @@
         "maxCount": 7,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c8",
@@ -6884,7 +7061,8 @@
       },
       "passiveTriggers": {
         "blightSpreadChance": 0.35
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c9",
@@ -6923,7 +7101,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "japanese_c10",
@@ -6964,7 +7143,8 @@
         "cooldown": -0.18,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "indian_a1",
@@ -7001,7 +7181,8 @@
         "duration": 0.25,
         "damage": 9.5,
         "shieldGainPct": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a2",
@@ -7039,7 +7220,8 @@
         "duration": 0.25,
         "damage": 10.1,
         "shieldGainPct": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a3",
@@ -7070,7 +7252,8 @@
       "passiveTriggers": {
         "stancePulseDmgPct": 0.08,
         "chakraGainMult": 0.04
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a4",
@@ -7114,7 +7297,8 @@
         "maxCount": 7,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a5",
@@ -7151,7 +7335,8 @@
         "duration": 0.25,
         "damage": 13.4,
         "shieldGainPct": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a6",
@@ -7189,7 +7374,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a7",
@@ -7229,7 +7415,8 @@
         "cooldown": -0.151,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a8",
@@ -7258,7 +7445,8 @@
       "passiveTriggers": {
         "retainStanceRatioBase": 0.25,
         "retainStanceRatioPerRank": 0.01
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a9",
@@ -7299,7 +7487,8 @@
         "cooldown": -0.134,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_a10",
@@ -7336,7 +7525,8 @@
         "duration": 0.25,
         "damage": 34.7,
         "shieldGainPct": 0
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "indian_b1",
@@ -7380,7 +7570,8 @@
         "maxCount": 5,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "indian_b2",
@@ -7419,7 +7610,8 @@
         "cooldown": -0.08,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "indian_b3",
@@ -7458,7 +7650,8 @@
         "cooldown": -0.102,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "indian_b4",
@@ -7487,7 +7680,8 @@
         },
         "attackSpeedPct": 0.022,
         "critDamage": 0.04
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "indian_b5",
@@ -7527,7 +7721,8 @@
         "cooldown": -0.139,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "indian_b6",
@@ -7570,7 +7765,8 @@
         "maxCount": 7,
         "bouncesEvery": 0,
         "pierceEvery": 4
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "indian_b7",
@@ -7607,7 +7803,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "indian_b8",
@@ -7649,7 +7846,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "fire"
     },
     {
       "id": "indian_b9",
@@ -7697,7 +7895,8 @@
         "maxCount": 10,
         "bouncesEvery": 4,
         "pierceEvery": 4
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_b10",
@@ -7738,7 +7937,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "indian_c1",
@@ -7774,7 +7974,8 @@
         "cooldown": -0.083,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c2",
@@ -7813,7 +8014,8 @@
         "duration": 0.25,
         "damage": 0,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c3",
@@ -7850,7 +8052,8 @@
         "cooldown": -0.122,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c4",
@@ -7888,7 +8091,8 @@
         "duration": 0.25,
         "damage": 0,
         "shieldGainPct": 0
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c5",
@@ -7925,7 +8129,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c6",
@@ -7956,7 +8161,8 @@
       "passiveTriggers": {
         "chakraDmgPerTier": 0.008,
         "chakraArmorPerTier": 1.2
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c7",
@@ -7997,7 +8203,8 @@
         "width": 0.9,
         "duration": 0.08,
         "cooldown": -0.08
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c8",
@@ -8025,7 +8232,8 @@
       },
       "passiveTriggers": {
         "karmaStoreRatio": 0.5
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c9",
@@ -8063,7 +8271,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "indian_c10",
@@ -8101,7 +8310,8 @@
         "duration": 0.25,
         "damage": 37,
         "shieldGainPct": 0.012
-      }
+      },
+      "element": "holy"
     },
     {
       "id": "goetia_a1",
@@ -8142,7 +8352,8 @@
         "cooldown": -0.125,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a2",
@@ -8187,7 +8398,8 @@
         "hitRadius": 0.9,
         "knockback": 6
       },
-      "trailLength": 6
+      "trailLength": 6,
+      "element": "shadow"
     },
     {
       "id": "goetia_a3",
@@ -8217,7 +8429,8 @@
       },
       "passiveTriggers": {
         "stargateAmpPct": 0.05
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a4",
@@ -8256,7 +8469,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a5",
@@ -8293,7 +8507,8 @@
         "cooldown": -0.134,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a6",
@@ -8331,7 +8546,8 @@
         "cooldown": -0.134,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a7",
@@ -8371,7 +8587,8 @@
         "cooldown": -0.123,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a8",
@@ -8399,7 +8616,8 @@
       },
       "passiveTriggers": {
         "conjunctionDmgPct": 0.05
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a9",
@@ -8438,7 +8656,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_a10",
@@ -8478,7 +8697,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "shadow"
     },
     {
       "id": "goetia_b1",
@@ -8517,7 +8737,8 @@
         "cooldown": -0.062,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_b2",
@@ -8558,7 +8779,8 @@
         "cooldown": -0.09,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "goetia_b3",
@@ -8597,7 +8819,8 @@
         "cooldown": -0.125,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_b4",
@@ -8634,7 +8857,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "goetia_b5",
@@ -8676,7 +8900,8 @@
         "cooldown": -0.14,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_b6",
@@ -8705,7 +8930,8 @@
         },
         "critDamage": 0.05,
         "cooldownReduction": 0.01
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_b7",
@@ -8745,7 +8971,8 @@
         "maxLinksEvery": 4,
         "sharePct": 0.015,
         "range": 6
-      }
+      },
+      "element": "lightning"
     },
     {
       "id": "goetia_b8",
@@ -8783,7 +9010,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_b9",
@@ -8824,7 +9052,8 @@
         "cooldown": -0.18,
         "width": 2.5,
         "length": 10
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_b10",
@@ -8862,7 +9091,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_c1",
@@ -8909,7 +9139,8 @@
         "maxCount": 6,
         "bouncesEvery": 0,
         "pierceEvery": 0
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_c2",
@@ -8955,7 +9186,8 @@
         "maxCount": 5,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "goetia_c3",
@@ -8995,7 +9227,8 @@
         "cooldown": -0.106,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "physical"
     },
     {
       "id": "goetia_c4",
@@ -9024,7 +9257,8 @@
       "passiveTriggers": {
         "alchemyDmgPct": 0.06,
         "alchemyRadiusPct": 0.03
-      }
+      },
+      "element": "dynamic_alchemy"
     },
     {
       "id": "goetia_c5",
@@ -9061,7 +9295,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "knockback": 6
-      }
+      },
+      "element": "dynamic_alchemy"
     },
     {
       "id": "goetia_c6",
@@ -9089,7 +9324,8 @@
       },
       "passiveTriggers": {
         "goldShieldAmount": 14
-      }
+      },
+      "element": "dynamic_alchemy"
     },
     {
       "id": "goetia_c7",
@@ -9117,7 +9353,8 @@
           "goetia": 0.04
         },
         "goldGainPct": 0.03
-      }
+      },
+      "element": "dynamic_alchemy"
     },
     {
       "id": "goetia_c8",
@@ -9162,7 +9399,8 @@
         "maxCount": 9,
         "bouncesEvery": 4,
         "pierceEvery": 0
-      }
+      },
+      "element": "cold"
     },
     {
       "id": "goetia_c9",
@@ -9201,7 +9439,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "fire"
     },
     {
       "id": "goetia_c10",
@@ -9241,7 +9480,8 @@
         "cooldown": -0.14,
         "radius": 4,
         "duration": 0.25
-      }
+      },
+      "element": "dynamic_alchemy"
     }
   ]
 }

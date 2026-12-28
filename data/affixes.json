@@ -173,6 +173,21 @@
       "label": "傭兵承受減傷",
       "format": "pct",
       "powerWeight": 90
+    },
+    "xpGainPct": {
+      "label": "經驗取得",
+      "format": "pct",
+      "powerWeight": 80
+    },
+    "sunderBonusDmgPct": {
+      "label": "破免追傷",
+      "format": "pct",
+      "powerWeight": 90
+    },
+    "elementPenetration": {
+      "label": "屬性穿透",
+      "format": "pct",
+      "powerWeight": 120
     }
   },
   "rareTitlePrefixes": [

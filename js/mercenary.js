@@ -125,6 +125,7 @@ export function computeMercStats(char, data) {
   const stats = {
     level,
     model,
+    element: model?.element || "physical",
     maxHp: (model?.baseHp ?? 240) + lvlDelta * (model?.hpPerLevel ?? 30),
     hpRegen: 2.0 + lvlDelta * 0.25,
     armor: (model?.baseArmor ?? 20) + lvlDelta * (model?.armorPerLevel ?? 2.2),
@@ -134,6 +135,8 @@ export function computeMercStats(char, data) {
     critChance: 0.08,
     critDamage: 1.6,
     lifeLeechPct: 0.02,
+    damageReductionPct: 0,
+    bossDamagePct: 0,
     moveSpeed: model?.moveSpeed ?? 220,
     attackRange: model?.attackRange ?? 120,
     attackCooldownBase: model?.attackCooldown ?? 1.0,
@@ -141,6 +144,7 @@ export function computeMercStats(char, data) {
     aoeRadius: model?.aoeRadius ?? 0,
     runewordCount: 0,
     etherealCount: 0,
+    specialEffects: {},
   };
 
   const add = (statKey, val) => {
@@ -153,6 +157,8 @@ export function computeMercStats(char, data) {
     else if (statKey === "critChance") stats.critChance += v;
     else if (statKey === "critDamage") stats.critDamage += v;
     else if (statKey === "lifeLeechPct") stats.lifeLeechPct += v;
+    else if (statKey === "damageReductionPct") stats.damageReductionPct += v;
+    else if (statKey === "bossDamagePct") stats.bossDamagePct += v;
     else if (statKey === "moveSpeed") stats.moveSpeed += v * 0.5;
   };
 
@@ -165,6 +171,19 @@ export function computeMercStats(char, data) {
     for (const af of item.affixes || []) add(af.stat, af.value);
     for (const rb of getSocketedRuneBonuses(item, data)) add(rb.stat, rb.value);
     if (item.corruption) add(item.corruption.stat, item.corruption.value);
+    if (item.uniqueEffect?.specialEffects) {
+      for (const [k, raw] of Object.entries(item.uniqueEffect.specialEffects)) {
+        const val = Number(raw);
+        if (!Number.isFinite(val)) continue;
+        if (k === "mercDamageReductionSelf") {
+          stats.damageReductionPct += val;
+        } else if (k === "mercRunewordSharePct" || k === "wardenBossDr" || k === "skybreakerShieldBreak" || k === "verdictShieldBreak" || k === "verdictExecutePct" || k === "reaperVulnerablePct" || k === "reaperArmorShred" || k === "soulVisageDmgWeaken") {
+          stats.specialEffects[k] = Math.max(stats.specialEffects[k] || 0, val);
+        } else {
+          stats.specialEffects[k] = (stats.specialEffects[k] || 0) + val;
+        }
+      }
+    }
   }
 
   stats.maxHp = Math.max(50, Math.round(stats.maxHp));
@@ -173,12 +192,21 @@ export function computeMercStats(char, data) {
   stats.attackCooldown = Math.max(0.28, stats.attackCooldownBase / (1 + Math.max(0, stats.attackSpeedPct)));
   stats.critChance = Math.min(0.75, Math.max(0, stats.critChance));
   stats.lifeLeechPct = Math.min(0.25, Math.max(0, stats.lifeLeechPct));
+  stats.damageReductionPct = Math.min(0.75, Math.max(0, stats.damageReductionPct));
   return stats;
 }
 
 export function collectMercAuraBonuses(char, run, data) {
   const model = getMercModel(char, data);
   const alive = run ? Boolean(run.merc && run.merc.alive) : Boolean(char?.merc && !char.merc.dead);
+  const defaultRatio = data.mercenaries?.runewordAuraShareRatio ?? 0.5;
+  let ratio = defaultRatio;
+  for (const slot of MERC_SLOTS) {
+    const it = char?.merc?.equipped?.[slot];
+    const override = it?.identified !== false ? Number(it?.uniqueEffect?.specialEffects?.mercRunewordSharePct) : 0;
+    if (override > ratio) ratio = override;
+  }
+
   const result = {
     active: alive && Boolean(model),
     dead: Boolean(char?.merc?.dead),
@@ -186,6 +214,7 @@ export function collectMercAuraBonuses(char, run, data) {
     modelName: model?.name || "",
     modelAuraName: model?.aura?.name || "",
     modelAuraDesc: model?.aura?.description || "",
+    runewordShareRatio: ratio,
     runewordAuraCount: 0,
     runewordNames: [],
     bonuses: {},
@@ -213,8 +242,7 @@ export function collectMercAuraBonuses(char, run, data) {
     for (const [k, v] of Object.entries(model.aura.perLevel || {})) addBonus(k, v * lvlDelta);
   }
 
-  // 2. 傭兵穿戴符文之語靈氣共享（預設共享 50% 數值與特化效果）
-  const ratio = data.mercenaries?.runewordAuraShareRatio ?? 0.5;
+  // 2. 傭兵穿戴符文之語靈氣共享（預設 50%，裝備神機共振核刃提升至 75%）
   for (const slot of MERC_SLOTS) {
     const item = char?.merc?.equipped?.[slot];
     if (!item || item.identified === false || item.rarity !== "runeword") continue;

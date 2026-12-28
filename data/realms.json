@@ -18,7 +18,11 @@
       "mfBonus": 0,
       "xpMult": 1,
       "goldMult": 1,
-      "unlockRequires": null
+      "unlockRequires": null,
+      "maxActiveEnemies": 80,
+      "eliteChanceBase": 0.05,
+      "eliteSquadChance": 0.06,
+      "immuneChance": 0
     },
     {
       "id": "eclipse",
@@ -40,7 +44,11 @@
       "unlockRequires": {
         "difficultyId": "mortal",
         "stageId": "abyss_2"
-      }
+      },
+      "maxActiveEnemies": 95,
+      "eliteChanceBase": 0.12,
+      "eliteSquadChance": 0.18,
+      "immuneChance": 0.45
     },
     {
       "id": "judgment",
@@ -62,7 +70,11 @@
       "unlockRequires": {
         "difficultyId": "eclipse",
         "stageId": "abyss_2"
-      }
+      },
+      "maxActiveEnemies": 110,
+      "eliteChanceBase": 0.18,
+      "eliteSquadChance": 0.32,
+      "immuneChance": 0.8
     }
   ],
   "fearRealm": {
@@ -78,8 +90,8 @@
     "speedBonusPerTier": 0.012,
     "maxSpeedBonus": 0.35,
     "durationSeconds": 90,
-    "maxActiveEnemiesBase": 92,
-    "eliteChanceBase": 0.28,
+    "maxActiveEnemiesBase": 110,
+    "eliteChanceBase": 0.22,
     "eliteAffixCount": 3,
     "mfBonusBase": 1,
     "mfBonusPerTier": 0.08,
@@ -137,18 +149,20 @@
       }
     ],
     "waveCounts": [
-      24,
-      26,
-      28,
-      30,
-      32,
-      34,
-      36,
-      38
+      280,
+      290,
+      300,
+      300,
+      310,
+      310,
+      320,
+      330
     ],
     "escortInterval": 10,
     "escortCount": 3,
-    "maxActiveEscorts": 8
+    "maxActiveEscorts": 8,
+    "eliteSquadChance": 0.4,
+    "immuneChance": 0.9
   },
   "eliteConfig": {
     "hpMultiplier": 3.8,
@@ -3135,19 +3149,19 @@
           "bossId": "subboss_fenrir",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_hrungnir"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_hati"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_skoll"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_garm"
             }
           ],
@@ -3187,19 +3201,19 @@
           "bossId": "boss_ymir_echo",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_loki_clone"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_skrymir"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_jormungandr_whelp"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_nidhogg"
             }
           ],
@@ -3257,19 +3271,19 @@
           "bossId": "subboss_taotie",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_qiongqi"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_taowu"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_hundun"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_xiangliu"
             }
           ],
@@ -3309,19 +3323,19 @@
           "bossId": "boss_xingtian_avatar",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_jiuying"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_bifang"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_yinglong"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_chiyou"
             }
           ],
@@ -3379,19 +3393,19 @@
           "bossId": "subboss_hydra",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_medusa"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_minotaur_king"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_cerberus"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_sphinx"
             }
           ],
@@ -3431,19 +3445,19 @@
           "bossId": "boss_typhon_storm",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_chimera"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_nemean_lion"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_charybdis"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_echidna"
             }
           ],
@@ -3501,19 +3515,19 @@
           "bossId": "subboss_ammit",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_apep_scorpion"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_golden_pharaoh"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_blood_jackal"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_abyss_scarab"
             }
           ],
@@ -3553,19 +3567,19 @@
           "bossId": "boss_apep_serpent",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_set_avatar"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_blacksand_sphinx"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_duat_judge"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_styx_ferryman"
             }
           ],
@@ -3623,19 +3637,19 @@
           "bossId": "subboss_abaddon",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_pestilence_rider"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_war_rider"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_famine_rider"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_death_rider"
             }
           ],
@@ -3675,19 +3689,19 @@
           "bossId": "boss_cinder_seraph",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_ophanim_wheel"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_antichoir_cantor"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_fallen_morningstar"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_sixwing_ember"
             }
           ],
@@ -3745,19 +3759,19 @@
           "bossId": "subboss_shuten",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_ibaraki"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_kurama_tengu"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_gashadokuro"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_tsuchigumo"
             }
           ],
@@ -3797,19 +3811,19 @@
           "bossId": "boss_orochi_hydra",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_tamamo"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_wanyudo"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_nurarihyon"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_izanami_echo"
             }
           ],
@@ -3867,19 +3881,19 @@
           "bossId": "subboss_rahu",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_raktabija"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_mahishasura"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_ketu"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_hiranya"
             }
           ],
@@ -3919,19 +3933,19 @@
           "bossId": "boss_asura_ravana",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_yaksha_shadow"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_tripura"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_vasuki_shadow"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_indrajit"
             }
           ],
@@ -3989,19 +4003,19 @@
           "bossId": "subboss_bael",
           "waves": [
             {
-              "mobCount": 22,
+              "mobCount": 280,
               "miniBossId": "mb_agares"
             },
             {
-              "mobCount": 26,
+              "mobCount": 300,
               "miniBossId": "mb_marbas"
             },
             {
-              "mobCount": 30,
+              "mobCount": 310,
               "miniBossId": "mb_amon"
             },
             {
-              "mobCount": 34,
+              "mobCount": 330,
               "miniBossId": "mb_leraje"
             }
           ],
@@ -4041,19 +4055,19 @@
           "bossId": "boss_goetia_paimon",
           "waves": [
             {
-              "mobCount": 24,
+              "mobCount": 280,
               "miniBossId": "mb_astaroth"
             },
             {
-              "mobCount": 28,
+              "mobCount": 300,
               "miniBossId": "mb_marchosias"
             },
             {
-              "mobCount": 32,
+              "mobCount": 310,
               "miniBossId": "mb_haagenti"
             },
             {
-              "mobCount": 36,
+              "mobCount": 330,
               "miniBossId": "mb_andromalius"
             }
           ],
@@ -4071,6 +4085,54 @@
     "finalBossEscortCount": 3,
     "finalBossMaxEscorts": 6,
     "miniBossLootRolls": 2,
-    "stragglerArrowThreshold": 6
+    "stragglerArrowThreshold": 6,
+    "hordeMobHpMult": 0.65,
+    "hordeMobXpMult": 0.15,
+    "hordeMobDropMult": 0.22,
+    "xpGemMergeThreshold": 60,
+    "spawnBatchMin": 3,
+    "spawnBatchMax": 5,
+    "spawnIntervalStart": 0.12,
+    "spawnIntervalEnd": 0.08,
+    "immunityStallSeconds": 15,
+    "eliteSquadSize": 3
+  },
+  "damageElements": {
+    "physical": {
+      "id": "physical",
+      "label": "物理",
+      "immuneLabel": "物免",
+      "color": "#e2e8f0"
+    },
+    "lightning": {
+      "id": "lightning",
+      "label": "雷電",
+      "immuneLabel": "雷免",
+      "color": "#38bdf8"
+    },
+    "cold": {
+      "id": "cold",
+      "label": "寒冰",
+      "immuneLabel": "冰免",
+      "color": "#67e8f9"
+    },
+    "fire": {
+      "id": "fire",
+      "label": "火焰",
+      "immuneLabel": "火免",
+      "color": "#fb923c"
+    },
+    "holy": {
+      "id": "holy",
+      "label": "聖光",
+      "immuneLabel": "聖免",
+      "color": "#facc15"
+    },
+    "shadow": {
+      "id": "shadow",
+      "label": "冥影",
+      "immuneLabel": "影免",
+      "color": "#c084fc"
+    }
   }
 }

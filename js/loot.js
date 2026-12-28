@@ -381,6 +381,24 @@ export function createSetItem(pieceId, ilvl, data, options = {}) {
   return item;
 }
 
+export function computeMythicPerfection(affixes) {
+  let sumRatio = 0;
+  let varCount = 0;
+  let allMax = true;
+  for (const af of affixes || []) {
+    if (Number.isFinite(af.rollMin) && Number.isFinite(af.rollMax) && af.rollMax > af.rollMin) {
+      const ratio = Math.max(0, Math.min(1, (af.value - af.rollMin) / (af.rollMax - af.rollMin)));
+      sumRatio += ratio;
+      varCount += 1;
+      if (af.value < af.rollMax - 1e-6) allMax = false;
+    }
+  }
+  return {
+    perfectionPct: varCount > 0 ? Math.round((sumRatio / varCount) * 100) : null,
+    isPerfectRoll: varCount > 0 && allMax,
+  };
+}
+
 export function createMythicItem(mythicId, ilvl, data, options = {}) {
   const rng = options.rng || Math.random;
   const mythic = data.maps.mythics.get(mythicId);
@@ -392,11 +410,40 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
   const rarityDef = data.treasure.rarities.mythic;
   const ilvlScale = rarityDef?.ilvlScale ?? 1.22;
   const ethCfg = data.treasure.etherealConfig || { dropChance: 0.055, implicitMultiplier: 1.5, reqLevelReduction: 3 };
+  const ethChance = mythic.etherealChance ?? ethCfg.dropChance;
   const ethereal =
     options.ethereal !== undefined
       ? Boolean(options.ethereal)
-      : options.allowEthereal !== false && rng() < ethCfg.dropChance;
+      : options.allowEthereal !== false && rng() < ethChance;
   const etherealMult = ethereal ? ethCfg.implicitMultiplier : 1.0;
+
+  const innateSockets = Math.min(base.maxSockets || 0, Math.max(0, Math.round(mythic.innateSockets || 0)));
+  const sockets =
+    options.sockets !== undefined
+      ? Math.max(0, Math.min(base.maxSockets || 0, Math.round(options.sockets)))
+      : innateSockets;
+
+  const rolledAffixes = (mythic.fixedAffixes || []).map((af) => {
+    const hasRange = Number.isFinite(af.min) && Number.isFinite(af.max);
+    let val = af.value;
+    if (hasRange) {
+      const rawVal = options.rollMid ? (af.min + af.max) / 2 : randomFloat(af.min, af.max, rng);
+      val = roundStatValue(af.stat, rawVal, data);
+      val = Math.max(af.min, Math.min(af.max, val));
+    }
+    const inst = {
+      ...af,
+      value: val,
+      kind: "mythic",
+      group: af.stat,
+    };
+    if (hasRange) {
+      inst.rollMin = af.min;
+      inst.rollMax = af.max;
+    }
+    return inst;
+  });
+  const { perfectionPct, isPerfectRoll } = computeMythicPerfection(rolledAffixes);
 
   const item = {
     id: options.preserveId || generateUid("myt"),
@@ -404,6 +451,8 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
     baseName: base.name,
     baseTier: base.baseTier || "normal",
     tierLabel: base.tierLabel || "凡品",
+    mythicTier: mythic.mythicTier || "exceptional",
+    mythicTierLabel: mythic.mythicTierLabel || "靈品暗金",
     name: mythic.name,
     slot: mythic.slot,
     icon: base.icon,
@@ -412,16 +461,14 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
     ilvl: safeIlvl,
     reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
     ethereal,
-    sockets: 0,
+    sockets,
     maxSockets: base.maxSockets || 0,
     canSocketCube: false,
     identified: options.identified !== undefined ? Boolean(options.identified) : !rarityDef?.needsIdentify,
     implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng),
-    affixes: mythic.fixedAffixes.map((af) => ({
-      ...af,
-      kind: "mythic",
-      group: af.stat,
-    })),
+    affixes: rolledAffixes,
+    perfectionPct,
+    isPerfectRoll,
     corrupted: false,
     corruption: null,
     mythicId: mythic.id,
@@ -467,15 +514,34 @@ function rollRarity(rarityWeights, magicFind, data, rng) {
 export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = Math.random, context = {}) {
   const rarity = rollRarity(rarityWeights, magicFind, data, rng);
   const targetPantheon = context?.pantheonId || null;
+  const diffId = context?.difficultyId || "mortal";
+  const mode = context?.mode || "campaign";
+  const fearTier = Number(context?.fearTier) || 0;
   if (rarity === "mythic") {
-    const pool = data.maps.activeMythics.filter((m) => m.minIlvl <= ilvl);
-    const candidates = pool.length > 0 ? pool : data.maps.activeMythics;
+    const pool = data.maps.activeMythics.filter((m) => {
+      if ((m.minIlvl || 1) > ilvl) return false;
+      if (m.mythicTier === "tc87") {
+        return mode === "fear" && fearTier >= (m.minFearTier || 2);
+      }
+      return true;
+    });
+    const fallbackPool = data.maps.activeMythics.filter((m) => m.mythicTier !== "tc87");
+    const candidates = pool.length > 0 ? pool : fallbackPool;
     const chosen = weightedPick(
       candidates,
       (m) => {
-        const baseW = m.weight || 40;
-        if (!targetPantheon) return baseW;
-        return m.pantheon === targetPantheon ? baseW * 2.2 : baseW;
+        let w = m.weight || 40;
+        const mTier = m.mythicTier || "exceptional";
+        if (mTier === "exceptional" && (diffId === "eclipse" || diffId === "judgment" || mode === "fear")) {
+          w *= 1.5;
+        } else if (mTier === "elite") {
+          if (mode === "fear") w *= 2.6;
+          else if (diffId === "judgment") w *= 2.4;
+        } else if (mTier === "tc87") {
+          w *= 1.0 + Math.min(1.5, Math.max(0, fearTier - 2) * 0.12);
+        }
+        if (targetPantheon && m.pantheon === targetPantheon) w *= 2.2;
+        return w;
       },
       rng
     );
@@ -674,6 +740,8 @@ export function sanitizeItem(rawItem, data) {
           value: Number(af.value),
           ...(af.pantheonTag ? { pantheonTag: String(af.pantheonTag) } : {}),
           ...(af.magicOnly ? { magicOnly: true } : {}),
+          ...(Number.isFinite(Number(af.rollMin)) ? { rollMin: Number(af.rollMin) } : {}),
+          ...(Number.isFinite(Number(af.rollMax)) ? { rollMax: Number(af.rollMax) } : {}),
         }))
     : [];
 
@@ -695,6 +763,10 @@ export function sanitizeItem(rawItem, data) {
       : null;
 
   let mythicId = null;
+  let mythicTier = null;
+  let mythicTierLabel = null;
+  let perfectionPct = null;
+  let isPerfectRoll = false;
   let pantheon = typeof rawItem.pantheon === "string" ? rawItem.pantheon : null;
   let uniqueEffect = null;
   let setId = null;
@@ -705,16 +777,31 @@ export function sanitizeItem(rawItem, data) {
   let craftedStyle = typeof rawItem.craftedStyle === "string" ? rawItem.craftedStyle : null;
   let flavor = rawItem.flavor ? String(rawItem.flavor) : null;
   let sprite = base.sprite || null;
+  let innateSockets = 0;
 
   let name = typeof rawItem.name === "string" && rawItem.name ? rawItem.name : base.name;
   if (rawItem.mythicId && data.maps.mythics.has(rawItem.mythicId)) {
     const mDef = data.maps.mythics.get(rawItem.mythicId);
     mythicId = mDef.id;
+    mythicTier = mDef.mythicTier || "exceptional";
+    mythicTierLabel = mDef.mythicTierLabel || "靈品暗金";
+    innateSockets = Math.min(base.maxSockets || 0, Math.max(0, Math.round(mDef.innateSockets || 0)));
     name = mDef.name;
     pantheon = mDef.pantheon;
     uniqueEffect = JSON.parse(JSON.stringify(mDef.uniqueEffect));
     flavor = mDef.flavor || flavor;
     sprite = mDef.sprite || sprite;
+    // 回填舊存檔暗金浮動區間
+    for (const af of cleanAffixes) {
+      const mAf = (mDef.fixedAffixes || []).find((x) => x.id === af.id) || (mDef.fixedAffixes || []).find((x) => x.stat === af.stat);
+      if (mAf && Number.isFinite(mAf.min) && Number.isFinite(mAf.max)) {
+        if (!Number.isFinite(af.rollMin)) af.rollMin = mAf.min;
+        if (!Number.isFinite(af.rollMax)) af.rollMax = mAf.max;
+      }
+    }
+    const perf = computeMythicPerfection(cleanAffixes);
+    perfectionPct = perf.perfectionPct;
+    isPerfectRoll = perf.isPerfectRoll;
   }
 
   if (rawItem.setPieceId && data.maps.setPiecesById.has(rawItem.setPieceId)) {
@@ -738,7 +825,7 @@ export function sanitizeItem(rawItem, data) {
   }
 
   const maxSockets = Math.max(0, Math.round(base.maxSockets || 0));
-  const sockets = Math.max(0, Math.min(maxSockets, Math.round(Number(rawItem.sockets) || 0)));
+  const sockets = Math.max(innateSockets, Math.min(maxSockets, Math.round(Number(rawItem.sockets) || 0)));
   const socketedRunes = Array.isArray(rawItem.socketedRunes)
     ? rawItem.socketedRunes.filter((rid) => typeof rid === "string" && data.maps.runes?.has(rid)).slice(0, sockets)
     : [];
@@ -760,6 +847,7 @@ export function sanitizeItem(rawItem, data) {
     baseName: base.name,
     baseTier: base.baseTier || "normal",
     tierLabel: base.tierLabel || "凡品",
+    ...(mythicTier ? { mythicTier, mythicTierLabel, perfectionPct, isPerfectRoll } : {}),
     name,
     slot: base.slot,
     icon: base.icon,

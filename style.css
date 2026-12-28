@@ -2121,13 +2121,15 @@ html, body {
 
 /* Phase 4C：神諭手冊篩選列與 80 尊首領名冊 */
 .codex-subtabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   margin-bottom: 10px;
 }
 .codex-subtabs .btn {
-  padding: 6px 4px;
+  flex: 1 1 88px;
+  min-width: 0;
+  padding: 6px 6px;
   font-size: 0.72rem;
   white-space: nowrap;
   overflow: hidden;
@@ -2222,8 +2224,8 @@ html, body {
 }
 
 @media (max-width: 480px) {
-  .codex-subtabs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .codex-subtabs .btn {
+    flex: 1 1 30%;
   }
   .codex-filter-chip {
     padding: 4px 7px;
@@ -2246,4 +2248,244 @@ html, body {
   padding: 7px 6px;
   font-size: 0.78rem;
   white-space: nowrap;
+}
+
+/* ============================================================
+   Phase 4E: TC87 / 破免橫幅、階級與浮動詞條、任務系統、停滯提示
+   ============================================================ */
+.mythic-banner.tc87-banner {
+  background: linear-gradient(90deg, rgba(46, 16, 68, 0.97), rgba(161, 98, 7, 0.97), rgba(88, 28, 135, 0.97));
+  border-color: #fde047;
+  box-shadow: 0 0 42px rgba(250, 204, 21, 0.8), 0 0 24px rgba(192, 132, 252, 0.65);
+}
+.mythic-banner.tc87-banner .mb-kicker { color: #fef08a; }
+
+.mythic-banner.sunder-banner {
+  background: linear-gradient(90deg, rgba(35, 10, 62, 0.97), rgba(126, 34, 206, 0.95), rgba(146, 64, 14, 0.95));
+  border-color: #e9d5ff;
+  box-shadow: 0 0 38px rgba(192, 132, 252, 0.78), 0 0 20px rgba(245, 158, 11, 0.55);
+}
+.mythic-banner.sunder-banner .mb-kicker { color: #f3e8ff; }
+
+.mythic-tier-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+.mythic-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 900;
+  border: 1px solid currentColor;
+  letter-spacing: 0.02em;
+}
+.mythic-tier-badge.tier-normal {
+  color: #cbd5e1;
+  background: rgba(51, 65, 85, 0.55);
+}
+.mythic-tier-badge.tier-exceptional {
+  color: #fde68a;
+  background: rgba(146, 64, 14, 0.45);
+}
+.mythic-tier-badge.tier-elite {
+  color: #fed7aa;
+  background: rgba(194, 65, 12, 0.52);
+}
+.mythic-tier-badge.tier-tc87 {
+  color: #fef08a;
+  background: linear-gradient(90deg, rgba(126, 34, 206, 0.72), rgba(180, 83, 9, 0.72));
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
+}
+.perfect-roll-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 900;
+  color: #fef08a;
+  background: linear-gradient(90deg, rgba(161, 98, 7, 0.75), rgba(202, 138, 4, 0.75));
+  border: 1px solid #fde047;
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.45);
+}
+.roll-perf-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: #bae6fd;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.roll-range-hint {
+  margin-left: 4px;
+  font-size: 0.66rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+/* 任務系統卡片 */
+.quest-summary-card {
+  border-color: rgba(212, 168, 72, 0.55);
+  background: linear-gradient(135deg, rgba(22, 28, 44, 0.94), rgba(15, 19, 32, 0.96));
+  margin-bottom: 8px;
+}
+.quest-bonus-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.quest-card {
+  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(10, 15, 26, 0.88);
+}
+.quest-card.claimable {
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, rgba(58, 40, 10, 0.55), rgba(15, 23, 42, 0.94));
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.22);
+}
+.quest-card.claimed {
+  opacity: 0.72;
+  border-color: rgba(74, 222, 128, 0.38);
+}
+.quest-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.quest-status-pill.claimable {
+  color: #fef08a;
+  background: rgba(180, 83, 9, 0.7);
+  border: 1px solid #fbbf24;
+}
+.quest-status-pill.claimed {
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.65);
+  border: 1px solid rgba(74, 222, 128, 0.55);
+}
+.quest-status-pill.pending {
+  color: #94a3b8;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+}
+.quest-foot-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+}
+.quest-claim-btn {
+  margin-left: auto;
+}
+
+/* 通關經驗細項與任務提示 */
+.clear-xp-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px 8px;
+  margin: 6px 0 8px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(14, 28, 48, 0.78);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  font-size: 0.72rem;
+  color: #bae6fd;
+}
+.clear-xp-breakdown strong { color: #fde68a; }
+.clear-quest-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(66, 40, 8, 0.68);
+  border: 1px solid #fbbf24;
+  color: #fef08a;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+/* 單屬性免疫停滯非阻斷警示條 */
+.immunity-stall-slot {
+  position: absolute;
+  left: 50%;
+  top: calc(74px + var(--safe-top));
+  transform: translateX(-50%);
+  width: min(94vw, 560px);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 8;
+}
+.immunity-stall-banner {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(46, 16, 68, 0.92), rgba(88, 28, 135, 0.92));
+  border: 1px solid #e9d5ff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(192, 132, 252, 0.38);
+  color: #f3e8ff;
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* 破免咒符視覺樣式 */
+.sunder-charm-card {
+  border-color: #c084fc !important;
+  background: linear-gradient(135deg, rgba(46, 16, 68, 0.92), rgba(146, 64, 14, 0.38), rgba(15, 23, 42, 0.96)) !important;
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.38), 0 0 10px rgba(192, 132, 252, 0.25);
+}
+.sunder-charm-card.sel {
+  box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(192, 132, 252, 0.85) !important;
+}
+.sunder-tier-tag {
+  display: inline-block;
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(126, 34, 206, 0.72);
+  border: 1px solid #fde047;
+  color: #fef08a;
+}
+
+@media (max-width: 480px) {
+  .immunity-stall-slot {
+    top: calc(118px + var(--safe-top));
+    width: calc(100vw - 18px);
+  }
+  .immunity-stall-banner {
+    font-size: 0.68rem;
+    padding: 5px 8px;
+  }
+  .quest-foot-row {
+    align-items: flex-start;
+  }
+  .quest-claim-btn {
+    margin-left: 0;
+  }
 }

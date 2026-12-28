@@ -130,8 +130,76 @@ export function createCharmDrop(ilvl, data, options = {}) {
   return charm;
 }
 
+export function createSunderCharm(element, tier = 1, data, options = {}) {
+  const cfg = data.charms?.sunderCharms;
+  const def = data.maps?.sunderCharmsByElement?.get(element) || cfg?.definitions?.find((d) => d.element === element);
+  if (!cfg || !def) return null;
+  const safeTier = Math.max(1, Math.min(3, Math.round(Number(tier) || 1)));
+  const tierDef = cfg.tiers?.[String(safeTier)] || cfg.tiers?.["1"];
+  if (!tierDef) return null;
+  const isPhys = element === "physical";
+  const selfPenaltyText =
+    safeTier === 3
+      ? "無懲罰（零代價）"
+      : isPhys
+      ? `自身承傷 +${Math.round((tierDef.physicalTakenPenalty || 0) * 100)}%`
+      : `狀態抗性 ${Math.round((tierDef.elementStatusResistPenalty || 0) * 100)}%、護甲 ${tierDef.elementArmorPenalty || 0}`;
+  const defaultIlvl = safeTier === 3 ? 85 : safeTier === 2 ? 70 : 55;
+  const charm = {
+    id: options.preserveId || generateCharmUid(),
+    name: `${tierDef.prefix}・${def.name}`,
+    baseName: def.name,
+    shapeId: cfg.shapeId || "tall_1x3",
+    w: 1,
+    h: 3,
+    ilvl: Math.max(1, Math.round(Number(options.ilvl) || defaultIlvl)),
+    rarity: "sunder",
+    isSunder: true,
+    sunderElement: element,
+    sunderTier: safeTier,
+    sunderTierPrefix: tierDef.prefix,
+    tagTransition: def.tagTransition || "免疫 → 破免",
+    icon: def.icon || "❖",
+    color: tierDef.color || def.color || "#c084fc",
+    identified: options.identified !== undefined ? Boolean(options.identified) : false,
+    affixes: [],
+    sunderMeta: {
+      enemyResistAfter: tierDef.enemyResistAfter ?? 0.85,
+      sunderBonusDmgPct: tierDef.sunderBonusDmgPct ?? 0,
+      elementPenetration: tierDef.elementPenetration ?? 0,
+      physicalTakenPenalty: isPhys ? (tierDef.physicalTakenPenalty || 0) : 0,
+      elementStatusResistPenalty: isPhys ? 0 : (tierDef.elementStatusResistPenalty || 0),
+      elementArmorPenalty: isPhys ? 0 : (tierDef.elementArmorPenalty || 0),
+      selfPenaltyText,
+    },
+  };
+  charm.powerScore = 100 * safeTier + Math.round((tierDef.sunderBonusDmgPct || 0) * 200);
+  return charm;
+}
+
+export function upgradeSunderCharm(charm, data) {
+  if (!charm || !charm.isSunder) return null;
+  const curTier = Math.max(1, Math.round(Number(charm.sunderTier) || 1));
+  if (curTier >= 3) return null;
+  const next = createSunderCharm(charm.sunderElement, curTier + 1, data, {
+    preserveId: charm.id,
+    identified: true,
+    ilvl: Math.max(charm.ilvl || 55, curTier + 1 === 3 ? 85 : 70),
+  });
+  if (!next) return null;
+  Object.assign(charm, next);
+  return charm;
+}
+
 export function sanitizeCharm(raw, data) {
   if (!raw || typeof raw !== "object") return null;
+  if (raw.isSunder && raw.sunderElement && data.maps?.sunderCharmsByElement?.has(raw.sunderElement)) {
+    return createSunderCharm(raw.sunderElement, Math.max(1, Math.min(3, Math.round(Number(raw.sunderTier) || 1))), data, {
+      preserveId: typeof raw.id === "string" && raw.id ? raw.id : undefined,
+      identified: typeof raw.identified === "boolean" ? raw.identified : true,
+      ilvl: Math.max(1, Math.min(999, Math.round(Number(raw.ilvl) || 55))),
+    });
+  }
   const shape = data.maps?.charmShapes?.get(raw.shapeId) || data.charms?.shapes?.[0];
   if (!shape) return null;
   const affixes = Array.isArray(raw.affixes)
@@ -249,7 +317,7 @@ export function identifyAllCharms(persistent) {
 }
 
 export function rerollCharm(charm, data, rng = Math.random) {
-  if (!charm) return null;
+  if (!charm || charm.isSunder) return null;
   const shape = data.maps?.charmShapes?.get(charm.shapeId);
   if (!shape) return null;
   const rolled = rollCharmAffixes(shape, charm.ilvl, data, rng);
@@ -267,6 +335,9 @@ export function salvageCharmFromBag(persistent, charmId, data, grantCurrencyFn) 
   if (!Array.isArray(shared?.charmBag)) return { ok: false, message: "共享咒符袋不存在。" };
   const idx = shared.charmBag.findIndex((c) => c && c.id === charmId);
   if (idx === -1) return { ok: false, message: "找不到指定的咒符。" };
+  if (shared.charmBag[idx].isSunder) {
+    return { ok: false, message: "破免咒符受高階保障保護，不可拆解。" };
+  }
   const [charm] = shared.charmBag.splice(idx, 1);
   const formula = data.forgeRules?.salvageYields?.charm || {};
   const yields = {};
@@ -285,10 +356,54 @@ export function collectActiveCharmStats(char) {
   const map = {};
   for (const entry of char?.charmBox || []) {
     const c = entry?.charm;
-    if (!c || c.identified === false) continue;
+    if (!c || c.identified === false || c.isSunder) continue;
     for (const af of c.affixes || []) {
       map[af.stat] = (map[af.stat] || 0) + (Number(af.value) || 0);
     }
   }
   return map;
+}
+
+export function collectActiveSunderMap(char, data) {
+  const byElement = {};
+  const highestCharms = new Map();
+  for (const entry of char?.charmBox || []) {
+    const c = entry?.charm;
+    if (!c || c.identified === false || !c.isSunder || !c.sunderElement) continue;
+    const cur = highestCharms.get(c.sunderElement);
+    if (!cur || (c.sunderTier || 1) > (cur.sunderTier || 1)) {
+      highestCharms.set(c.sunderElement, c);
+    }
+  }
+  let playerDamageTakenPct = 0;
+  let statusResistDelta = 0;
+  let armorDelta = 0;
+  const active = [];
+  for (const [el, c] of highestCharms.entries()) {
+    const tier = Math.max(1, Math.min(3, Math.round(Number(c.sunderTier) || 1)));
+    const tierDef = data?.charms?.sunderCharms?.tiers?.[String(tier)] || c.sunderMeta || {};
+    const isPhys = el === "physical";
+    const meta = {
+      element: el,
+      tier,
+      enemyResistAfter: tierDef.enemyResistAfter ?? c.sunderMeta?.enemyResistAfter ?? 0.85,
+      sunderBonusDmgPct: tierDef.sunderBonusDmgPct ?? c.sunderMeta?.sunderBonusDmgPct ?? 0,
+      elementPenetration: tierDef.elementPenetration ?? c.sunderMeta?.elementPenetration ?? 0,
+      charmId: c.id,
+      charmName: c.name,
+    };
+    byElement[el] = meta;
+    active.push(meta);
+    if (isPhys) {
+      playerDamageTakenPct += tierDef.physicalTakenPenalty ?? c.sunderMeta?.physicalTakenPenalty ?? 0;
+    } else {
+      statusResistDelta += tierDef.elementStatusResistPenalty ?? c.sunderMeta?.elementStatusResistPenalty ?? 0;
+      armorDelta += tierDef.elementArmorPenalty ?? c.sunderMeta?.elementArmorPenalty ?? 0;
+    }
+  }
+  return {
+    byElement,
+    active,
+    penalties: { playerDamageTakenPct, statusResistDelta, armorDelta },
+  };
 }

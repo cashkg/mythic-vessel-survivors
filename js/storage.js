@@ -10,6 +10,7 @@ import { canPlaceCharmInBox, sanitizeCharm } from "./charms.js";
 import { backfillCodexFromState, ensureCodex } from "./codex.js";
 import { isSlotCompatible, sanitizeItem } from "./loot.js";
 import { sanitizeMercState } from "./mercenary.js";
+import { getCharacterBonusSkillPoints } from "./quests.js";
 import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState } from "./state.js";
 
 export const SAVE_KEY = "mvs_save_v2";
@@ -227,6 +228,15 @@ function sanitizeCharacter(rawChar, data, usedIds) {
   const level = Math.max(1, Math.min(maxLvl, Math.round(Number(rawChar.level) || 1)));
   const xp = Math.max(0, Math.round(Number(rawChar.xp) || 0));
 
+  const validQuestIds = data.maps?.questsById || new Map();
+  const claimedQuestIds = Array.isArray(rawChar.claimedQuestIds)
+    ? [...new Set(rawChar.claimedQuestIds.filter((qid) => validQuestIds.has(qid)))]
+    : [];
+  const freeRespecs = Math.max(0, Math.round(Number(rawChar.freeRespecs) || 0));
+  const socketPunches = Math.max(0, Math.round(Number(rawChar.socketPunches) || 0));
+  const bonusSkillPoints = getCharacterBonusSkillPoints({ claimedQuestIds }, data);
+  const totalSkillPoints = level + bonusSkillPoints;
+
   // 消毒神格樹並處理舊版技能樹（Phase 4B）免費自動洗點遷移
   const allowedNodeIds = new Set(
     (data.maps.treeNodesByPantheon.get(pantheon.id) || []).filter((n) => n.enabled).map((n) => n.id)
@@ -246,7 +256,7 @@ function sanitizeCharacter(rawChar, data, usedIds) {
       const maxBase = nodeDef?.maxBaseRank ?? data.vessels.characterProgression?.maxNodeBaseRank ?? 20;
       const rank = Math.max(0, Math.min(maxBase, rawRank));
       if (rank > 0) {
-        const room = Math.max(0, level - invested);
+        const room = Math.max(0, totalSkillPoints - invested);
         const clamped = Math.min(rank, room);
         if (clamped > 0) {
           treeRanks[nodeId] = clamped;
@@ -268,7 +278,7 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     }
     migratedTree = true;
   }
-  const unspentPoints = Math.max(0, level - invested);
+  const unspentPoints = Math.max(0, totalSkillPoints - invested);
 
   const maxSlots = data?.vessels?.protagonist?.activeSkillSlotTiers?.judgmentOrFearUnlocked ?? 10;
   const activeSkillIds = [];
@@ -387,6 +397,9 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     clearedStageIds: [...activeProg.clearedStageIds],
     fearRealm,
     merc,
+    claimedQuestIds,
+    freeRespecs,
+    socketPunches,
     equipped,
     bag,
     charmBox,

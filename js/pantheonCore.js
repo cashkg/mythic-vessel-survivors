@@ -286,11 +286,12 @@ export function getCoreStatModifiers(run, char, data, heroStats = null) {
 
 export function grantHeroShield(run, amount, callbacks = null, maxRatio = 0.85) {
   if (!run?.player || !run?.heroStats) return 0;
-  const cap = Math.max(40, Math.round(run.heroStats.maxHp * maxRatio));
+  const bonusCap = 1 + (run.heroStats.specialEffects?.maxShieldBonusPct || 0);
+  const cap = Math.max(40, Math.round(run.heroStats.maxHp * maxRatio * bonusCap));
   const add = Math.max(1, Math.round(amount));
   const prev = run.player.shield || 0;
   run.player.shield = Math.min(cap, prev + add);
-  run.player.maxShield = Math.max(run.player.maxShield || 0, run.player.shield, Math.round(run.heroStats.maxHp * 0.45));
+  run.player.maxShield = Math.max(run.player.maxShield || 0, run.player.shield, Math.round(run.heroStats.maxHp * 0.45 * bonusCap));
   return run.player.shield - prev;
 }
 
@@ -301,7 +302,7 @@ export function addCoreGauge(engine, appState, amount, callbacks = {}) {
   const char = getActiveCharacter(appState.persistent);
   const data = appState.data;
   const se = run.heroStats?.specialEffects || {};
-  let mult = 1 + (se[`${core.pantheonId}CoreChargePct`] || 0);
+  let mult = 1 + (se[`${core.pantheonId}CoreChargePct`] || 0) + (se.coreChargeBonusPct || 0);
 
   if (core.id === "thunder_charge") mult += getTreePassiveSum(char, data, "thunderChargeMult", run.heroStats);
   if (core.id === "tribulation") mult += getTreePassiveSum(char, data, "spiritGainMult", run.heroStats);
@@ -579,6 +580,9 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
     engine?.addShake?.(run, 9);
     engine._pushText?.(run, px, py - 48, "✡ 天體大合相・微黑洞！", "#e9d5ff", true);
     callbacks.onEventNotice?.("星盤合相完成！召喚微黑洞牽引並引爆超新星！", "info");
+  }
+  if ((se.awakeningShieldRestorePct || 0) > 0) {
+    grantHeroShield(run, maxHp * se.awakeningShieldRestorePct, callbacks, 0.9);
   }
 }
 

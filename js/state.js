@@ -6,7 +6,7 @@
  * - 10 格紙娃娃、裝備套裝（綠裝）2 件加成、全神系技能加成（可突破基礎上限 8）
  */
 
-import { collectActiveCharmStats, sanitizeCharm } from "./charms.js";
+import { collectActiveCharmStats, collectActiveSunderMap, sanitizeCharm } from "./charms.js";
 import {
   createItemFromBase,
   createMythicItem,
@@ -18,6 +18,7 @@ import {
 } from "./loot.js";
 import { collectMercAuraBonuses, computeMercStats, createDefaultMercState } from "./mercenary.js";
 import { getCoreStatModifiers, initPantheonCore } from "./pantheonCore.js";
+import { getCharacterBonusSkillPoints, getCharacterQuestBonuses } from "./quests.js";
 
 export const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
@@ -128,6 +129,9 @@ export function createCharacter(bloodlineId, customName, data) {
       autoPushNext: true,
     },
     merc: createDefaultMercState(data),
+    claimedQuestIds: [],
+    freeRespecs: 0,
+    socketPunches: 0,
     equipped,
     bag,
     charmBox: [],
@@ -278,8 +282,63 @@ export function getXpToNextLevel(level, data) {
 }
 
 export function getCharXpToNext(level, data) {
-  const cp = data.vessels.characterProgression || { charBaseXp: 80, charXpGrowth: 1.18, charXpFlat: 45 };
-  return Math.round(cp.charBaseXp * Math.pow(cp.charXpGrowth, Math.max(0, level - 1)) + cp.charXpFlat * (level - 1));
+  const lv = Math.max(1, Math.min(99, Math.round(Number(level) || 1)));
+  const stages = data?.vessels?.characterProgression?.xpCurve?.stages;
+  if (Array.isArray(stages) && stages.length === 4) {
+    if (lv <= stages[0].maxLevel) {
+      const d = lv - 1;
+      return Math.round(stages[0].base + stages[0].linear * d + stages[0].quad * d * d);
+    }
+    if (lv <= stages[1].maxLevel) {
+      const d = lv - stages[0].maxLevel;
+      return Math.round(stages[1].base + stages[1].linear * d + stages[1].quad * d * d);
+    }
+    if (lv <= stages[2].maxLevel) {
+      const d = lv - stages[1].maxLevel;
+      return Math.round(stages[2].base + stages[2].linear * d + stages[2].quad * d * d);
+    }
+    const d = lv - stages[2].maxLevel;
+    return Math.round(stages[3].expBase * Math.pow(stages[3].expGrowth, d));
+  }
+  if (lv <= 30) {
+    const d = lv - 1;
+    return Math.round(70 + 36 * d + 5.0 * d * d);
+  }
+  if (lv <= 60) {
+    const d = lv - 30;
+    return Math.round(5350 + 320 * d + 12.0 * d * d);
+  }
+  if (lv <= 85) {
+    const d = lv - 60;
+    return Math.round(25750 + 1700 * d + 115.0 * d * d);
+  }
+  return Math.round(140000 * Math.pow(1.22, lv - 85));
+}
+
+export function applyRunClearXpBonus(char, run, progressRes, data) {
+  const baseRunXp = Math.max(0, Math.round(Number(run?.charXpEarned) || 0));
+  const cfg = data?.vessels?.characterProgression?.clearXpBonuses || {};
+  const clearBonusXp = Math.round(baseRunXp * (cfg.stageClearPct ?? 0.25));
+  const firstClearBonusXp = progressRes?.isFirstClear ? Math.round(baseRunXp * (cfg.firstClearPct ?? 0.6)) : 0;
+  const fearBreakthroughBonusXp =
+    run?.mode === "fear" && progressRes?.isFearTierBreakthrough
+      ? Math.round(baseRunXp * (cfg.fearBreakthroughPct ?? 0.4))
+      : 0;
+  const totalBonusXp = clearBonusXp + firstClearBonusXp + fearBreakthroughBonusXp;
+  const grantRes = totalBonusXp > 0 && char ? grantCharacterXp(char, totalBonusXp, data) : { leveledUp: false, levelsGained: 0, newLevel: char?.level || 1 };
+  if (run && totalBonusXp > 0) {
+    run.charXpEarned = baseRunXp + totalBonusXp;
+    run.charLevelsGained = (run.charLevelsGained || 0) + (grantRes.levelsGained || 0);
+  }
+  return {
+    baseRunXp,
+    clearBonusXp,
+    firstClearBonusXp,
+    fearBreakthroughBonusXp,
+    totalBonusXp,
+    levelsGained: grantRes.levelsGained || 0,
+    newLevel: grantRes.newLevel || char?.level || 1,
+  };
 }
 
 export function grantCharacterXp(char, amount, data) {
@@ -378,20 +437,30 @@ export function respecDivinityTree(persistent, data) {
   if (!char) return { ok: false, message: "找不到目前角色。" };
   const invested = getInvestedPointsTotal(char);
   if (invested <= 0) return { ok: false, message: "目前尚未投入任何神格點數。" };
-  const cost = getDivinityRespecCost(char, data);
+  const bonusPts = getCharacterBonusSkillPoints(char, data);
+  const totalPoints = Math.max(1, (char.level || 1) + bonusPts);
+  const hasFree = (char.freeRespecs || 0) > 0;
+  const cost = hasFree ? 0 : getDivinityRespecCost(char, data);
   const gold = persistent.shared.currencies.gold || 0;
-  if (gold < cost) {
+  if (!hasFree && gold < cost) {
     return { ok: false, message: `洗點金幣不足（需要 ${cost}，目前 ${gold}）。` };
   }
-  persistent.shared.currencies.gold = gold - cost;
+  if (hasFree) {
+    char.freeRespecs = Math.max(0, (char.freeRespecs || 0) - 1);
+  } else {
+    persistent.shared.currencies.gold = gold - cost;
+  }
   char.treeRanks = {};
   char.activeSkillIds = [];
-  char.unspentPoints = Math.max(1, char.level || 1);
+  char.unspentPoints = totalPoints;
   return {
     ok: true,
     cost,
+    usedFreeRespec: hasFree,
     refundedPoints: char.unspentPoints,
-    message: `已花費金幣 ${cost} 重置神格樹，返還 ${char.unspentPoints} 點！`,
+    message: hasFree
+      ? `已使用 1 張免費洗點券重置神格樹，返還 ${char.unspentPoints} 點（剩餘 ${char.freeRespecs} 張）！`
+      : `已花費金幣 ${cost} 重置神格樹，返還 ${char.unspentPoints} 點！`,
   };
 }
 
@@ -532,8 +601,13 @@ export function computeHeroStats(persistent, run, data) {
     bossDamagePct: 0,
     armorPenaltyResist: 0,
     mercDamageReductionPct: 0,
+    xpGainPct: 0,
+    playerDamageTakenPct: 0,
     statusImmune: false,
     specialEffects: {},
+    sunderByElement: {},
+    activeSunderCharms: [],
+    questBonuses: {},
     pantheonDamageBonus: {},
     branchDamageBonus: {},
     skillLevelsByPantheon: {},
@@ -564,6 +638,11 @@ export function computeHeroStats(persistent, run, data) {
     for (const [k, v] of Object.entries(bloodline.baseStatBonus)) addStat(k, v);
   }
 
+  // 主線與難度永久獎勵任務屬性加成
+  const qBonuses = getCharacterQuestBonuses(char, data);
+  stats.questBonuses = qBonuses;
+  for (const [k, v] of Object.entries(qBonuses)) addStat(k, v);
+
   // 帳號共享神格祭壇永久強化
   for (const up of data.vessels.altarUpgrades || []) {
     const rank = Math.min(up.maxRank, Math.max(0, Math.round(Number(shared?.altarRanks?.[up.id]) || 0)));
@@ -573,6 +652,14 @@ export function computeHeroStats(persistent, run, data) {
   // 4×4 獨立咒符匣屬性彙算
   const charmStats = collectActiveCharmStats(char);
   for (const [k, v] of Object.entries(charmStats)) addStat(k, v);
+
+  // 破免咒符（同屬性僅取最高階 1 塊生效）
+  const sunderInfo = collectActiveSunderMap(char, data);
+  stats.sunderByElement = sunderInfo.byElement;
+  stats.activeSunderCharms = sunderInfo.active;
+  stats.playerDamageTakenPct += sunderInfo.penalties.playerDamageTakenPct;
+  stats.statusResist += sunderInfo.penalties.statusResistDelta;
+  stats.armor += sunderInfo.penalties.armorDelta;
 
   // 10 格紙娃娃裝備彙算（跳過未鑑定，含孔內符文加成）
   const setCounts = new Map();
@@ -600,6 +687,17 @@ export function computeHeroStats(persistent, run, data) {
         mergeSpecialEffects(stats.specialEffects, item.uniqueEffect.specialEffects);
       }
     }
+  }
+
+  // 暗金特殊被動轉換
+  if (stats.specialEffects.playerXpGainPct) {
+    stats.xpGainPct += stats.specialEffects.playerXpGainPct;
+  }
+  if (stats.specialEffects.extraLifeOnKill) {
+    stats.lifeOnKill += stats.specialEffects.extraLifeOnKill;
+  }
+  if (stats.specialEffects.immuneSlowAndCurse) {
+    stats.statusImmune = true;
   }
 
   // 綠裝套裝件數加成
@@ -662,6 +760,12 @@ export function computeHeroStats(persistent, run, data) {
     ? run.skills
     : getEquippedActiveSkillIds(char, data).map((id) => ({ id, level: char?.treeRanks?.[id] || 1 }));
   const stacks = computePantheonStacks(equipped, skillList, data);
+  const nexusBonus = Math.round(stats.specialEffects.resonanceStackBonus || 0);
+  if (nexusBonus > 0) {
+    for (const pId of Object.keys(stacks)) {
+      if (stacks[pId] > 0) stacks[pId] += nexusBonus;
+    }
+  }
   stats.pantheonStacks = stacks;
 
   for (const res of data.maps.activeResonances) {
@@ -761,15 +865,19 @@ export function computeHeroStats(persistent, run, data) {
     }
   }
 
-  // 寒冰減速與詛咒破甲異常狀態（三摩地免疫）
+  // 寒冰減速與詛咒破甲異常狀態（三摩地與蒼穹永恆神甲免疫）
   if (!stats.statusImmune) {
-    const resistMult = Math.max(0.15, 1 - Math.min(0.85, Math.max(0, stats.statusResist || 0)));
+    const resistMult = Math.max(0.15, 1 - Math.min(0.85, Math.max(-0.36, stats.statusResist || 0)));
+    const slowDecay = 1 - Math.min(0.8, stats.specialEffects.slowResistancePct || 0);
     if (run?.player?.slowTimer > 0 && run.player.slowPct > 0) {
-      stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct * resistMult);
+      stats.moveSpeed *= Math.max(0.35, 1 - run.player.slowPct * resistMult * slowDecay);
     }
     if (run?.player?.curseTimer > 0) {
       stats.armor *= 1 - 0.25 * resistMult;
     }
+  }
+  if (run?.player?.celestialHasteTimer > 0) {
+    stats.moveSpeed *= 1.32;
   }
 
   stats.maxHp = Math.max(1, Math.round(stats.maxHp));
@@ -779,7 +887,7 @@ export function computeHeroStats(persistent, run, data) {
   stats.critChance = Math.min(rules.maxCritChance, Math.max(0, stats.critChance));
   stats.burstEchoChance = Math.min(1, Math.max(0, stats.burstEchoChance));
   stats.lifeLeechPct = Math.min(0.25, Math.max(0, stats.lifeLeechPct));
-  stats.statusResist = Math.min(0.85, Math.max(0, stats.statusResist));
+  stats.statusResist = Math.min(0.85, Math.max(-0.36, stats.statusResist));
   stats.damageReductionPct = Math.min(0.75, Math.max(0, stats.damageReductionPct));
   stats.bossDamagePct = Math.max(0, stats.bossDamagePct);
   stats.armorPenaltyResist = Math.min(0.5, Math.max(0, stats.armorPenaltyResist));
@@ -1085,7 +1193,10 @@ export function buildEffectiveStageForDifficulty(stageId, diffId, data) {
     enemyScale: Number(((baseStage.enemyScale || 1) * (diff.hpMult || 1)).toFixed(3)),
     dmgScale: Number(((baseStage.enemyScale || 1) * (diff.dmgMult || 1)).toFixed(3)),
     speedScale: diff.speedMult || 1.0,
-    eliteChance: Math.min(0.65, (baseStage.eliteChance || 0.1) * (diff.eliteChanceMult || 1)),
+    maxActiveEnemies: diff.maxActiveEnemies || baseStage.maxActiveEnemies || 80,
+    eliteChance: Math.min(0.45, diff.eliteChanceBase ?? ((baseStage.eliteChance || 0.05) * (diff.eliteChanceMult || 1))),
+    eliteSquadChance: diff.eliteSquadChance ?? 0.06,
+    immuneChance: diff.immuneChance ?? 0,
     eliteAffixCount: diff.eliteAffixCount || 1,
     armorReductionPenalty: diff.armorReductionPenalty || 0,
     leechEfficiency: diff.leechEfficiency ?? 1.0,
@@ -1131,7 +1242,7 @@ export function createFearRunStage(tier, data, rng = Math.random) {
   }
   const waveCounts = Array.isArray(fr.waveCounts) && fr.waveCounts.length > 0
     ? fr.waveCounts
-    : [24, 26, 28, 30, 32, 34, 36, 38];
+    : [280, 290, 300, 300, 310, 310, 320, 330];
   const waves = waveCounts.map((mobCount, idx) => ({
     mobCount,
     miniBossId: mbPool.length > 0 ? mbPool[idx % mbPool.length] : null,
@@ -1189,10 +1300,12 @@ export function createFearRunStage(tier, data, rng = Math.random) {
     enemyScale,
     dmgScale,
     speedScale,
-    spawnIntervalStart: Math.max(0.38, 0.50 - tExp * 0.008),
-    spawnIntervalEnd: Math.max(0.24, 0.34 - tExp * 0.004),
-    maxActiveEnemies: Math.min(125, (fr.maxActiveEnemiesBase || 92) + Math.floor(safeTier / 2) * 2),
-    eliteChance: Math.min(0.65, (fr.eliteChanceBase || 0.28) + tExp * 0.01),
+    spawnIntervalStart: 0.12,
+    spawnIntervalEnd: 0.08,
+    maxActiveEnemies: Math.min(110, fr.maxActiveEnemiesBase || 110),
+    eliteChance: Math.min(0.45, (fr.eliteChanceBase || 0.22) + tExp * 0.008),
+    eliteSquadChance: fr.eliteSquadChance ?? 0.4,
+    immuneChance: fr.immuneChance ?? 0.9,
     eliteAffixCount: fr.eliteAffixCount || 3,
     eliteTcId: "tc_elite_t3",
     clearTcId: fr.clearTcId || "tc_fear_clear",
@@ -1214,6 +1327,8 @@ export function recordStageClearProgress(char, run, data) {
     unlockedFearRealm: false,
     unlockedActiveSlots: null,
     nextFearTier: null,
+    isFirstClear: false,
+    isFearTierBreakthrough: false,
   };
   if (!char || !run) return result;
   const prevSlots = getMaxActiveSkillSlots(char, data);
@@ -1223,6 +1338,7 @@ export function recordStageClearProgress(char, run, data) {
     const clearedTier = Math.max(1, Math.round(run.fearTier || 1));
     if (clearedTier > (char.fearRealm.highestClearedTier || 0)) {
       char.fearRealm.highestClearedTier = clearedTier;
+      result.isFearTierBreakthrough = true;
     }
     const maxSel = (char.fearRealm.highestClearedTier || 0) + 1;
     if (char.fearRealm.autoPushNext) {
@@ -1239,6 +1355,7 @@ export function recordStageClearProgress(char, run, data) {
   const prog = getCharDifficultyProgress(char, diffId, data);
   if (!prog.clearedStageIds.includes(run.stageId)) {
     prog.clearedStageIds.push(run.stageId);
+    result.isFirstClear = true;
   }
   const nextId = getNextStageId(run.stageId, data);
   if (nextId && !prog.unlockedStageIds.includes(nextId)) {
@@ -1334,7 +1451,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
   const waveCfg = data.realms.waveConfig || {};
   const stageWaves = Array.isArray(stage.waves) && stage.waves.length > 0
     ? stage.waves
-    : [{ mobCount: 24, miniBossId: null }];
+    : [{ mobCount: 280, miniBossId: null }];
 
   const run = {
     characterId: char.id,
@@ -1361,6 +1478,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
     xpToNext: getXpToNextLevel(1, data),
     charXpEarned: 0,
     charLevelsGained: 0,
+    clearXpSummary: null,
     unidentifiedFound: 0,
     tempBonuses: {},
     merc: mercEntity
@@ -1384,6 +1502,12 @@ export function createRunState(persistent, stageId, data, options = {}) {
       slowTimer: 0,
       slowPct: 0,
       curseTimer: 0,
+      valkyrieFatalCd: 0,
+      sparkPendantTimer: 3.0,
+      frostLoopTimer: 4.0,
+      voyagerShieldHold: 0,
+      radiantAuraTimer: 0.6,
+      celestialHasteTimer: 0,
       walkPhase: 0,
       anim: { type: null, timer: 0, duration: 0.24, angle: 0, color: "#fde68a", hitSquash: 0 },
     },
@@ -1422,12 +1546,12 @@ export function createRunState(persistent, stageId, data, options = {}) {
     shrineTimer: eventsCfg.shrines?.initialDelay ?? 10,
     goblinTimer: eventsCfg.treasureGoblin?.initialDelay ?? 16,
     shakeMag: 0,
-    spawnTimer: 0.25,
+    spawnTimer: 0.15,
     wave: {
       phase: "WAVE_COMBAT",
       currentWave: 1,
       totalWaves: stageWaves.length,
-      waveMobQuota: stageWaves[0].mobCount || 24,
+      waveMobQuota: stageWaves[0].mobCount || 280,
       waveSpawned: 0,
       waveDefeated: 0,
       breatherTimer: 0,
@@ -1437,6 +1561,9 @@ export function createRunState(persistent, stageId, data, options = {}) {
       miniBossesDefeated: 0,
       totalMiniBosses: stageWaves.length,
       bossNamesDefeated: [],
+      lastEffectiveDamageTs: 0,
+      immunityStallActive: false,
+      immunityStallElements: [],
     },
     bossSpawned: false,
     bossDefeated: false,

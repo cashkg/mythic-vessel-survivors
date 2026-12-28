@@ -377,5 +377,122 @@
         }
       ]
     }
-  ]
+  ],
+  "sunderCharms": {
+    "shapeId": "tall_1x3",
+    "tiers": {
+      "1": {
+        "tier": 1,
+        "prefix": "裂界",
+        "color": "#c084fc",
+        "enemyResistAfter": 0.85,
+        "sunderBonusDmgPct": 0,
+        "elementPenetration": 0,
+        "physicalTakenPenalty": 0.12,
+        "elementStatusResistPenalty": -0.18,
+        "elementArmorPenalty": -12
+      },
+      "2": {
+        "tier": 2,
+        "prefix": "銘神",
+        "color": "#f59e0b",
+        "enemyResistAfter": 0.7,
+        "sunderBonusDmgPct": 0.15,
+        "elementPenetration": 0,
+        "physicalTakenPenalty": 0.06,
+        "elementStatusResistPenalty": -0.09,
+        "elementArmorPenalty": -6,
+        "upgradeCost": {
+          "runeTier": 3,
+          "runeCount": 1,
+          "currencies": {
+            "hellfireShard": 3,
+            "gold": 600
+          }
+        }
+      },
+      "3": {
+        "tier": 3,
+        "prefix": "太古",
+        "color": "#fb7185",
+        "enemyResistAfter": 0.5,
+        "sunderBonusDmgPct": 0.25,
+        "elementPenetration": 0.1,
+        "physicalTakenPenalty": 0,
+        "elementStatusResistPenalty": 0,
+        "elementArmorPenalty": 0,
+        "upgradeCost": {
+          "runeTier": 4,
+          "runeCount": 1,
+          "currencies": {
+            "hellfireShard": 6,
+            "chaosOrb": 5,
+            "gold": 1500
+          }
+        }
+      }
+    },
+    "definitions": [
+      {
+        "id": "sunder_physical",
+        "element": "physical",
+        "name": "裂鋼破免板",
+        "icon": "⛨",
+        "color": "#e2e8f0",
+        "tagTransition": "物免 → 破免"
+      },
+      {
+        "id": "sunder_lightning",
+        "element": "lightning",
+        "name": "裂穹破免板",
+        "icon": "⚡",
+        "color": "#38bdf8",
+        "tagTransition": "雷免 → 破免"
+      },
+      {
+        "id": "sunder_cold",
+        "element": "cold",
+        "name": "裂霜破免板",
+        "icon": "❄",
+        "color": "#67e8f9",
+        "tagTransition": "冰免 → 破免"
+      },
+      {
+        "id": "sunder_fire",
+        "element": "fire",
+        "name": "裂炎破免板",
+        "icon": "🔥",
+        "color": "#fb923c",
+        "tagTransition": "火免 → 破免"
+      },
+      {
+        "id": "sunder_holy",
+        "element": "holy",
+        "name": "裂曜破免板",
+        "icon": "☀",
+        "color": "#facc15",
+        "tagTransition": "聖免 → 破免"
+      },
+      {
+        "id": "sunder_shadow",
+        "element": "shadow",
+        "name": "裂淵破免板",
+        "icon": "☾",
+        "color": "#c084fc",
+        "tagTransition": "影免 → 破免"
+      }
+    ],
+    "dropRates": {
+      "eclipseMinAct": 6,
+      "eclipseElite": 0.015,
+      "eclipseMiniBoss": 0.06,
+      "eclipseBoss": 0.12,
+      "judgmentElite": 0.035,
+      "judgmentMiniBoss": 0.12,
+      "judgmentBoss": 0.24,
+      "fearElite": 0.06,
+      "fearMiniBoss": 0.18,
+      "fearBoss": 0.35
+    }
+  }
 }

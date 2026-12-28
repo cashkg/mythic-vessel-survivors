@@ -420,7 +420,40 @@
     "maxInRunBonusLevel": 6,
     "maxCharacterSlots": 8,
     "sharedStashCapacity": 60,
-    "characterBagCapacity": 40
+    "characterBagCapacity": 40,
+    "xpCurve": {
+      "mode": "piecewise_4stage",
+      "stages": [
+        {
+          "maxLevel": 30,
+          "base": 70,
+          "linear": 36,
+          "quad": 5
+        },
+        {
+          "maxLevel": 60,
+          "base": 5350,
+          "linear": 320,
+          "quad": 12
+        },
+        {
+          "maxLevel": 85,
+          "base": 25750,
+          "linear": 1700,
+          "quad": 115
+        },
+        {
+          "maxLevel": 99,
+          "expBase": 140000,
+          "expGrowth": 1.22
+        }
+      ]
+    },
+    "clearXpBonuses": {
+      "stageClearPct": 0.25,
+      "firstClearPct": 0.6,
+      "fearBreakthroughPct": 0.4
+    }
   },
   "starterItems": [
     {

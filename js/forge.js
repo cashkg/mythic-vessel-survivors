@@ -11,7 +11,7 @@
  * 所有不可逆/高風險配方維持 5 秒二次確認窗與 try / finally 解鎖。
  */
 
-import { rerollCharm } from "./charms.js";
+import { rerollCharm, upgradeSunderCharm } from "./charms.js";
 import {
   cloneItem,
   computeItemPower,
@@ -109,6 +109,9 @@ export function createForgeController() {
     if (mode === "reroll_charm") {
       const locatedCharm = findCharm(persistent, targetId);
       if (!locatedCharm) return { ok: false, reason: "請先選擇共享咒符袋中的咒符（匣內咒符請先移出）。" };
+      if (locatedCharm.charm.isSunder) {
+        return { ok: false, reason: "破免咒符不參與一般咒符重洗，請使用「破免板升階」配方。" };
+      }
       if (locatedCharm.charm.identified === false) {
         return { ok: false, reason: "請先鑑定此咒符再重洗。" };
       }
@@ -120,9 +123,40 @@ export function createForgeController() {
       return { ok: true, recipe, locatedCharm };
     }
 
+    if (mode === "upgrade_sunder") {
+      const locatedCharm = findCharm(persistent, targetId);
+      if (!locatedCharm || !locatedCharm.charm.isSunder) {
+        return { ok: false, reason: "請先選擇共享咒符袋中的破免咒符（匣內請先移出）。" };
+      }
+      if (locatedCharm.charm.identified === false) {
+        return { ok: false, reason: "請先鑑定此破免咒符再升階。" };
+      }
+      const curTier = Math.max(1, Math.round(Number(locatedCharm.charm.sunderTier) || 1));
+      if (curTier >= 3) {
+        return { ok: false, reason: "此破免咒符已達最高階（T3 太古）。" };
+      }
+      const nextTierDef = data.charms?.sunderCharms?.tiers?.[String(curTier + 1)];
+      const upgCost = nextTierDef?.upgradeCost;
+      if (!upgCost) return { ok: false, reason: "找不到對應的升階成本設定。" };
+      const runeId = extra?.runeId;
+      const runeDef = runeId ? data.maps.runes?.get(runeId) : null;
+      if (!runeDef || (runeDef.tier || 1) !== upgCost.runeTier) {
+        return { ok: false, reason: `請先選擇 1 枚 T${upgCost.runeTier} 符文作為升階素材。` };
+      }
+      if (getRuneCount(persistent, runeId) < (upgCost.runeCount || 1)) {
+        return { ok: false, reason: `符文「${runeDef.name}」庫存不足。` };
+      }
+      const afford = canAfford(persistent, upgCost.currencies);
+      if (!afford.ok) {
+        const cName = data.maps.currencies.get(afford.missingCurrency)?.name || afford.missingCurrency;
+        return { ok: false, reason: `材料不足：尚缺 ${cName} ×${afford.missingAmount}` };
+      }
+      return { ok: true, recipe, locatedCharm, nextTierDef, upgCost };
+    }
+
     const located = findItem(persistent, targetId);
     if (!located) return { ok: false, reason: "找不到目標裝備。" };
-    const { item } = located;
+    const { item, owner } = located;
     if (item.identified === false) {
       return { ok: false, reason: "請先於背包執行「神諭鑑定」後再重鑄。" };
     }
@@ -140,10 +174,21 @@ export function createForgeController() {
     if (mode === "socket_base") {
       const base = data.maps.bases.get(item.baseId);
       if (item.ethereal) {
-        return { ok: false, reason: "虛質裝備無法常規打孔。" };
+        return { ok: false, reason: "虛質裝備無法常規打孔（可使用任務「神鑄滿孔鑿」）。" };
       }
       if ((item.sockets || 0) > 0) {
         return { ok: false, reason: "此裝備已經有鑲孔了。" };
+      }
+      if (!base || (base.maxSockets || 0) <= 0) {
+        return { ok: false, reason: "此裝備部位不支援鑲孔。" };
+      }
+    } else if (mode === "socket_punch") {
+      const base = data.maps.bases.get(item.baseId);
+      if ((owner?.socketPunches || 0) < 1) {
+        return { ok: false, reason: "尚未擁有「神鑄滿孔鑿」（通關各難度第 3 章或恐懼 T1 任務取得）。" };
+      }
+      if ((item.sockets || 0) > 0) {
+        return { ok: false, reason: "此裝備已有鑲孔。" };
       }
       if (!base || (base.maxSockets || 0) <= 0) {
         return { ok: false, reason: "此裝備部位不支援鑲孔。" };
@@ -240,7 +285,7 @@ export function createForgeController() {
     }
 
     if (outcome.ascendToMythic) {
-      const activeMythics = data.maps.activeMythics;
+      const activeMythics = data.maps.activeMythics.filter((m) => m.mythicTier !== "tc87");
       const exactMatch = activeMythics.filter((m) => m.baseId === prev.baseId);
       const slotMatch = activeMythics.filter((m) => m.slot === prev.slot);
       const pool = exactMatch.length > 0 ? exactMatch : slotMatch.length > 0 ? slotMatch : activeMythics;
@@ -340,27 +385,57 @@ export function createForgeController() {
     };
   }
 
+  function executeSocketPunch(located, data) {
+    const prev = located.item;
+    const owner = located.owner;
+    const base = data.maps.bases.get(prev.baseId);
+    const punchedSockets = prev.rarity === "normal" ? Math.max(1, base.maxSockets || 1) : 1;
+    owner.socketPunches = Math.max(0, (owner.socketPunches || 0) - 1);
+    const next = cloneItem(prev);
+    next.sockets = punchedSockets;
+    next.maxSockets = base.maxSockets || punchedSockets;
+    next.socketedRunes = [];
+    next.canSocketCube = false;
+    next.powerScore = computeItemPower(next, data);
+    return {
+      outcomeId: "socket_punch",
+      outcomeLabel: "神鑄開孔完成",
+      item: next,
+      message: `已消耗 1 次神鑄滿孔鑿！為「${next.name}」鑿開 ${punchedSockets} 個鑲孔（保留全部詞條與虛質）。`,
+    };
+  }
+
   function executeClearSockets(located, data) {
     const prev = located.item;
     const base = data.maps.bases.get(prev.baseId);
     const next = cloneItem(prev);
-    next.rarity = "normal";
-    next.name = base ? base.name : prev.baseName;
+    if (prev.rarity === "runeword" || prev.rarity === "normal") {
+      next.rarity = "normal";
+      next.name = base ? base.name : prev.baseName;
+      next.socketedRunes = [];
+      next.runewordId = null;
+      next.runewordMode = null;
+      next.affixes = [];
+      next.uniqueEffect = null;
+      next.flavor = null;
+      next.pantheon = null;
+      next.identified = true;
+      next.canSocketCube = false;
+      next.powerScore = computeItemPower(next, data);
+      return {
+        outcomeId: "clear_sockets",
+        outcomeLabel: "已清空鑲孔",
+        item: next,
+        message: `已清除所有符文／符文之語，還原為 ${next.sockets} 孔灰底「${next.name}」。`,
+      };
+    }
     next.socketedRunes = [];
-    next.runewordId = null;
-    next.runewordMode = null;
-    next.affixes = [];
-    next.uniqueEffect = null;
-    next.flavor = null;
-    next.pantheon = null;
-    next.identified = true;
-    next.canSocketCube = false;
     next.powerScore = computeItemPower(next, data);
     return {
       outcomeId: "clear_sockets",
       outcomeLabel: "已清空鑲孔",
       item: next,
-      message: `已清除所有符文／符文之語，還原為 ${next.sockets} 孔灰底「${next.name}」。`,
+      message: `已清除「${next.name}」孔內符文，完整保留原有品質、詞條與 ${next.sockets} 個空孔。`,
     };
   }
 
@@ -410,6 +485,19 @@ export function createForgeController() {
     };
   }
 
+  function executeUpgradeSunder(persistent, locatedCharm, extra, upgCost, data) {
+    const shared = getShared(persistent);
+    const runeDef = data.maps.runes.get(extra.runeId);
+    shared.runes[extra.runeId] = Math.max(0, (shared.runes[extra.runeId] || 0) - (upgCost.runeCount || 1));
+    deductCosts(persistent, upgCost.currencies);
+    upgradeSunderCharm(locatedCharm.charm, data);
+    return {
+      outcomeId: "upgrade_sunder",
+      outcomeLabel: "破免板升階完成",
+      message: `獻祭「${runeDef.glyph} ${runeDef.name}」，將破免板升階為「${locatedCharm.charm.name}」！`,
+    };
+  }
+
   function requestOrConfirm(persistent, targetId, mode, data, now = performance.now(), hooks = {}) {
     if (busy) {
       return { status: "BUSY", message: "鍛造爐正忙碌中，請稍候。" };
@@ -443,7 +531,7 @@ export function createForgeController() {
         mode,
         remainingMs: recipe.confirmWindowMs || 5000,
         expiresAt: pending.expiresAt,
-        cost: recipe.costs,
+        cost: mode === "upgrade_sunder" ? check.upgCost?.currencies || {} : recipe.costs,
         message:
           isSamePending && isExpired
             ? "確認時間已逾時，請再次點擊確認執行。"
@@ -478,12 +566,30 @@ export function createForgeController() {
         };
       }
 
+      if (mode === "upgrade_sunder") {
+        const { locatedCharm, upgCost } = check;
+        const beforeCharm = JSON.parse(JSON.stringify(locatedCharm.charm));
+        const res = executeUpgradeSunder(persistent, locatedCharm, effectiveExtra, upgCost, data);
+        shared.stats.forgeCount = (shared.stats.forgeCount || 0) + 1;
+        return {
+          status: "SUCCESS",
+          mode,
+          outcomeId: res.outcomeId,
+          outcomeLabel: res.outcomeLabel,
+          beforeItem: beforeCharm,
+          afterItem: JSON.parse(JSON.stringify(locatedCharm.charm)),
+          relocatedToBag: false,
+          message: res.message,
+        };
+      }
+
       const { located } = check;
       const beforeItem = cloneItem(located.item);
       deductCosts(persistent, recipe.costs);
       let res;
       if (mode === "hellforge") res = executeHellforge(located, recipe, data, rng);
       else if (mode === "socket_base") res = executeSocketBase(located, data, rng);
+      else if (mode === "socket_punch") res = executeSocketPunch(located, data);
       else if (mode === "clear_sockets") res = executeClearSockets(located, data);
       else if (mode === "upgrade_base") res = executeUpgradeBase(located, data, rng);
       else if (mode === "craft_orange") res = executeCraftOrange(persistent, located, effectiveExtra, data, rng);

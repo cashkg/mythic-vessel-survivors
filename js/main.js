@@ -15,11 +15,14 @@ import { applyLootToInventory, grantCurrency, identifyAllInList } from "./filter
 import { createForgeController } from "./forge.js";
 import { computeItemPower, identifyItem, rollTreasureClass } from "./loot.js";
 import { equipItemToMerc, repairMercenary, switchMercModel, unequipItemFromMerc } from "./mercenary.js";
+import { grantHeroShield } from "./pantheonCore.js";
+import { claimQuestReward, getClaimableQuests } from "./quests.js";
 import { convertRuneCrossPantheon, getTotalRuneCount, grantRune, socketRuneIntoItem, upgradeRune } from "./runes.js";
 import {
   GAME_STATES,
   addCharacter,
   applyLevelUpChoice,
+  applyRunClearXpBonus,
   computeHeroStats,
   createAppState,
   createInitialPersistentState,
@@ -27,6 +30,7 @@ import {
   deleteCharacter,
   getActiveCharacter,
   getCharDifficultyProgress,
+  getCharXpToNext,
   getEquippedActiveSkillIds,
   getInvestedActiveSkillIds,
   getMaxActiveSkillSlots,
@@ -116,6 +120,10 @@ async function bootstrap() {
       grantCurrency(appState.persistent, "gold", amt);
       run.goldEarned += amt;
       run.currenciesEarned.gold = (run.currenciesEarned.gold || 0) + amt;
+      const gShieldPct = run.heroStats?.specialEffects?.goldPickupShieldPct || 0;
+      if (gShieldPct > 0) {
+        grantHeroShield(run, Math.max(6, run.heroStats.maxHp * 0.04), null, gShieldPct);
+      }
     } else if (drop.type === "currency") {
       grantCurrency(appState.persistent, drop.currencyId, drop.amount);
       run.currenciesEarned[drop.currencyId] = (run.currenciesEarned[drop.currencyId] || 0) + drop.amount;
@@ -142,7 +150,7 @@ async function bootstrap() {
     } else if (drop.type === "charm" && drop.charm) {
       const shared = appState.persistent.shared;
       const cap = data.charms?.charmBagCapacity ?? 40;
-      if (shared.charmBag.length >= cap) {
+      if (!drop.charm.isSunder && shared.charmBag.length >= cap) {
         const formula = data.forgeRules?.salvageYields?.charm || {};
         for (const [cid, spec] of Object.entries(formula)) {
           const amt = Math.max(0, Math.round((spec.base || 0) + (spec.perIlvl || 0) * Math.max(0, (drop.charm.ilvl || 1) - 1)));
@@ -155,8 +163,14 @@ async function bootstrap() {
         shared.stats.charmsFound = (shared.stats.charmsFound || 0) + 1;
         run.charmsFound = (run.charmsFound || 0) + 1;
         if (drop.charm.identified === false) run.unidentifiedFound = (run.unidentifiedFound || 0) + 1;
-        audio.playLootDrop("magic");
-        recordLootEvent(`咒符：${drop.charm.identified === false ? `未鑑定 ${drop.charm.w}×${drop.charm.h}` : drop.charm.name}`, drop.charm.rarity);
+        if (drop.charm.isSunder) {
+          audio.playLootDrop("mythic");
+          ui.showMythicBanner(drop.charm, "sunder");
+          recordLootEvent(`破免板：${drop.charm.identified === false ? `未鑑定 ${drop.charm.w}×${drop.charm.h} 破免` : drop.charm.name}`, "sunder");
+        } else {
+          audio.playLootDrop("magic");
+          recordLootEvent(`咒符：${drop.charm.identified === false ? `未鑑定 ${drop.charm.w}×${drop.charm.h}` : drop.charm.name}`, drop.charm.rarity);
+        }
       }
       persist();
     } else if (drop.type === "equipment" && drop.item) {
@@ -168,7 +182,7 @@ async function bootstrap() {
         if (drop.item.rarity === "mythic") {
           run.mythicsFound += 1;
           if (drop.item.identified !== false && drop.item.mythicId) recordCodexDiscovery(appState.persistent, "mythics", drop.item.mythicId);
-          ui.showMythicBanner(drop.item, "mythic");
+          ui.showMythicBanner(drop.item, drop.item.mythicTier === "tc87" ? "tc87" : "mythic");
         } else if (drop.item.rarity === "set") {
           run.setsFound += 1;
           if (drop.item.identified !== false && drop.item.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", drop.item.setPieceId);
@@ -241,10 +255,14 @@ async function bootstrap() {
     if (!run || !char) return;
     const progressRes = recordStageClearProgress(char, run, data);
     run.clearUnlocks = progressRes;
+    run.clearXpSummary = applyRunClearXpBonus(char, run, progressRes, data);
     appState.persistent.shared.stats.runsCleared = (appState.persistent.shared.stats.runsCleared || 0) + 1;
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
-    const clearDrops = rollTreasureClass(run.stage.clearTcId, { ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId }, data);
+    const clearDrops = rollTreasureClass(run.stage.clearTcId, {
+      ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId,
+      difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+    }, data);
     for (const drop of clearDrops) {
       handleLootPickup(drop);
     }
@@ -258,6 +276,10 @@ async function bootstrap() {
     }
     if (progressRes.unlockedActiveSlots) {
       ui.showToast(`⚡ 主動技能欄擴充至 ${progressRes.unlockedActiveSlots} 格！`, "mythic");
+    }
+    const claimable = getClaimableQuests(char, data);
+    if (claimable.length > 0) {
+      ui.showToast(`📜 有 ${claimable.length} 項任務獎勵可回城領取！`, "mythic");
     }
 
     transitionState(appState, GAME_STATES.STAGE_CLEAR);
@@ -624,6 +646,32 @@ async function bootstrap() {
       }
       return res;
     },
+    onClaimQuest: (questId) => {
+      const char = getActiveCharacter(appState.persistent);
+      const res = claimQuestReward(appState.persistent, char, questId, data);
+      if (res.ok) {
+        audio.playRuneword();
+        if (res.granted?.mythicItem) ui.showMythicBanner(res.granted.mythicItem, "mythic");
+        else if (res.granted?.sunderCharm) ui.showMythicBanner(res.granted.sunderCharm, "sunder");
+        recalculateStats();
+      }
+      return res;
+    },
+    onClaimAllQuests: () => {
+      const char = getActiveCharacter(appState.persistent);
+      const claimable = getClaimableQuests(char, data);
+      if (claimable.length === 0) return { ok: false, count: 0, message: "目前沒有可領取的任務獎勵。" };
+      let count = 0;
+      for (const q of claimable) {
+        const res = claimQuestReward(appState.persistent, char, q.id, data);
+        if (res.ok) count += 1;
+      }
+      if (count > 0) {
+        audio.playRuneword();
+        recalculateStats();
+      }
+      return { ok: count > 0, count, message: `已一鍵領取 ${count} 項主線任務獎勵！` };
+    },
     onSave: () => persist(),
     onStatsChanged: () => recalculateStats(),
     onImportSave: (rawText) => {
@@ -795,6 +843,35 @@ async function bootstrap() {
       activeSlashArcs: appState.run?.slashArcs?.length || 0,
       playerAnim: appState.run?.player?.anim ? { ...appState.run.player.anim } : null,
     }),
+    getPhase4ESummary: () => {
+      const c = getActiveCharacter(appState.persistent);
+      const stats = computeHeroStats(appState.persistent, appState.run, data);
+      const byTier = { normal: 0, exceptional: 0, elite: 0, tc87: 0 };
+      for (const m of data.maps.activeMythics || []) {
+        const t = m.mythicTier || "exceptional";
+        byTier[t] = (byTier[t] || 0) + 1;
+      }
+      const sunderBag = (appState.persistent.shared.charmBag || []).filter((ch) => ch?.isSunder).length;
+      const sunderBox = (c?.charmBox || []).filter((e) => e?.charm?.isSunder).length;
+      return {
+        questTotal: (data.maps.quests || []).length,
+        questsClaimed: (c?.claimedQuestIds || []).length,
+        questsClaimable: c ? getClaimableQuests(c, data).length : 0,
+        freeRespecs: c?.freeRespecs || 0,
+        socketPunches: c?.socketPunches || 0,
+        mythicCount: (data.maps.activeMythics || []).length,
+        mythicByTier: byTier,
+        forgeRecipeCount: Object.keys(data.forgeRules?.recipes || {}).length,
+        sunderCharmsOwned: sunderBag + sunderBox,
+        activeSunderByElement: { ...(stats.sunderByElement || {}) },
+        waveMobQuotas: (data.maps.stageOrder[0]?.waves || []).map((w) => w.mobCount),
+        fearWaveQuotas: [...(data.realms.fearRealm?.waveCounts || [])],
+        xpToNextLv98: getCharXpToNext(98, data),
+        xpToNextLv1: getCharXpToNext(1, data),
+        clearXpSummary: appState.run?.clearXpSummary || null,
+        immunityStallActive: Boolean(appState.run?.wave?.immunityStallActive),
+      };
+    },
     getRunSummary: () =>
       appState.run
         ? {

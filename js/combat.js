@@ -6,9 +6,11 @@
  * - 響應式鏡頭縮放（手機拉遠視野）與畫面外方向指示標（首領 / 哥布林 / 神龕 / 神話掉落）。
  */
 
+import { createSunderCharm } from "./charms.js";
 import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
 import { addCoreGauge, getTreePassiveValue, grantHeroShield, onCoreEvent, setIndianStance, updatePantheonCore } from "./pantheonCore.js";
 import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getActiveCharacter, getEffectiveSkillParams, grantCharacterXp } from "./state.js";
+
 import {
   computeActorTransform,
   drawPantheonBurst,
@@ -32,6 +34,31 @@ import {
   updateHitSparks,
   updateSlashArcs,
 } from "./vfx.js";
+
+const WUXING_TO_ELEMENT = { gold: "physical", wood: "lightning", water: "cold", fire: "fire", earth: "holy" };
+const ALCHEMY_TO_ELEMENT = { sulfur: "fire", mercury: "cold", salt: "physical" };
+const SHIKI_TO_ELEMENT = { yuki: "cold", kitsune: "fire", fox: "fire", oni: "physical", tengu: "lightning", komainu: "holy" };
+const DAMAGE_ELEMENT_KEYS = ["physical", "lightning", "cold", "fire", "holy", "shadow"];
+
+function resolveDamageElement(skillDef, options = {}, fallback = "physical") {
+  if (options?.element) return options.element;
+  if (options?.alchemyElement && ALCHEMY_TO_ELEMENT[options.alchemyElement]) return ALCHEMY_TO_ELEMENT[options.alchemyElement];
+  if (options?.wuxingElement && WUXING_TO_ELEMENT[options.wuxingElement]) return WUXING_TO_ELEMENT[options.wuxingElement];
+  if (skillDef?.element) {
+    const el = skillDef.element;
+    if (el === "dynamic_wuxing") return WUXING_TO_ELEMENT[skillDef.base?.wuxingElement || options?.wuxingElement] || "fire";
+    if (el === "dynamic_alchemy") return ALCHEMY_TO_ELEMENT[skillDef.base?.alchemyElement || options?.alchemyElement] || "fire";
+    if (el === "dynamic_shikigami") {
+      const ut = String(skillDef.base?.unitType || "");
+      for (const [k, v] of Object.entries(SHIKI_TO_ELEMENT)) {
+        if (ut.includes(k)) return v;
+      }
+      return "physical";
+    }
+    return el;
+  }
+  return fallback;
+}
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -57,18 +84,25 @@ export function tryDrinkPotion(appState, audio = null) {
   if (!run) return false;
   const pCfg = appState.data.vessels.potion;
   if (run.potion.charges <= 0 || run.potion.cooldownTimer > 0) return false;
-  if (run.player.hp >= run.heroStats.maxHp) return false;
+  const se = run.heroStats?.specialEffects || {};
+  const needsShield = (se.potionShieldRestorePct || 0) > 0 && (run.player.shield || 0) < run.heroStats.maxHp * 0.45 * (1 + (se.maxShieldBonusPct || 0));
+  if (run.player.hp >= run.heroStats.maxHp && !needsShield) return false;
 
-  const heal = Math.round(run.heroStats.maxHp * pCfg.healPct + pCfg.flatHeal);
+  const healBonusMult = 1 + (se.potionHealBonusPct || 0);
+  const heal = Math.round((run.heroStats.maxHp * pCfg.healPct + pCfg.flatHeal) * healBonusMult);
   run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + heal);
+  if ((se.potionShieldRestorePct || 0) > 0) {
+    grantHeroShield(run, run.heroStats.maxHp * se.potionShieldRestorePct, null, 0.9);
+  }
   if (run.merc?.alive && run.merc.hp < run.merc.maxHp) {
     const splashPct = appState.data.mercenaries?.potionSplashHealPct ?? 0.45;
-    const mHeal = Math.round(run.merc.maxHp * splashPct);
+    const mHeal = Math.round(run.merc.maxHp * splashPct * healBonusMult);
     run.merc.hp = Math.min(run.merc.maxHp, run.merc.hp + mHeal);
     pushFloatingText(run, run.merc.x, run.merc.y - 26, `+${mHeal}`, "#7dd3fc", false, appState.data);
   }
   run.potion.charges -= 1;
-  run.potion.cooldownTimer = pCfg.cooldownSeconds;
+  const cdMult = Math.max(0.35, 1 - (se.potionCdReduction || 0));
+  run.potion.cooldownTimer = pCfg.cooldownSeconds * cdMult;
   pushFloatingText(run, run.player.x, run.player.y - 28, `+${heal}`, "#4ade80", false, appState.data);
   spawnRingParticles(run, run.player.x, run.player.y, 14, "#4ade80", 98, appState.data);
   audio?.playPotion();
@@ -382,13 +416,26 @@ export class CombatEngine {
     }
 
     const heroStats = run.heroStats;
+    const se = heroStats.specialEffects || {};
 
-    // 生命回復與冷卻
-    if (heroStats.hpRegen > 0 && player.hp < heroStats.maxHp) {
-      player.hp = Math.min(heroStats.maxHp, player.hp + heroStats.hpRegen * dt);
+    // 生命回復與冷卻（含晨曦提燈 & 蒼穹永恆神甲）
+    let passiveRegen = heroStats.hpRegen || 0;
+    if ((se.lowHpRegenPct || 0) > 0 && player.hp < heroStats.maxHp * 0.5) {
+      passiveRegen += heroStats.maxHp * se.lowHpRegenPct;
+    }
+    if ((se.eternalHpRegenPct || 0) > 0) {
+      passiveRegen += heroStats.maxHp * se.eternalHpRegenPct;
+    }
+    if (passiveRegen > 0 && player.hp < heroStats.maxHp) {
+      player.hp = Math.min(heroStats.maxHp, player.hp + passiveRegen * dt);
     }
     if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
     if (player.contactCooldown > 0) player.contactCooldown = Math.max(0, player.contactCooldown - dt);
+    if (player.valkyrieFatalCd > 0) player.valkyrieFatalCd = Math.max(0, player.valkyrieFatalCd - dt);
+    if (player.celestialHasteTimer > 0) {
+      player.celestialHasteTimer = Math.max(0, player.celestialHasteTimer - dt);
+      if (player.celestialHasteTimer === 0) run.heroStats = computeHeroStats(appState.persistent, run, appState.data);
+    }
     if (run.potion.cooldownTimer > 0) run.potion.cooldownTimer = Math.max(0, run.potion.cooldownTimer - dt);
 
     // 移動（手動優先於掛機）
@@ -402,6 +449,60 @@ export class CombatEngine {
     if (spd > 0.1) {
       player.facing = Math.atan2(move.y, move.x);
       player.walkPhase += dt * 11;
+      if (se.voyagerMovingShield) {
+        player.voyagerShieldHold = 2.0;
+        grantHeroShield(run, heroStats.maxHp * 0.025 * dt, null, 0.25);
+      }
+    } else if (player.voyagerShieldHold > 0) {
+      player.voyagerShieldHold = Math.max(0, player.voyagerShieldHold - dt);
+    }
+
+    // 暗金週期特效：星火吊墜、冰環護戒、穹光聖環
+    if ((se.sparkPendantInterval || 0) > 0) {
+      player.sparkPendantTimer = (player.sparkPendantTimer ?? se.sparkPendantInterval) - dt;
+      if (player.sparkPendantTimer <= 0) {
+        player.sparkPendantTimer = se.sparkPendantInterval;
+        const nearby = run.enemies.filter((e) => e && e.hp > 0 && Math.hypot(e.x - player.x, e.y - player.y) <= 260).slice(0, 3);
+        const sparkDmg = Math.max(18, 28 * (1 + (heroStats.damagePct || 0)));
+        for (const e of nearby) {
+          run.effects.push({ type: "bolt", x: e.x, y: e.y, radius: 36, color: "#38bdf8", secondaryColor: "#fef08a", life: 0.24, maxLife: 0.24 });
+          this._dealDamage(appState, e, sparkDmg, heroStats.critChance, player.x, player.y, 40, "#38bdf8", callbacks, {
+            element: "lightning", skipCoreEvent: true, skipProc: true,
+          });
+        }
+      }
+    }
+    if ((se.frostLoopInterval || 0) > 0) {
+      player.frostLoopTimer = (player.frostLoopTimer ?? se.frostLoopInterval) - dt;
+      if (player.frostLoopTimer <= 0) {
+        player.frostLoopTimer = se.frostLoopInterval;
+        const ringR = 145;
+        run.effects.push({ type: "burst_ring", x: player.x, y: player.y, radius: ringR, color: "#67e8f9", secondaryColor: "#e0f2fe", life: 0.36, maxLife: 0.36 });
+        const frostDmg = Math.max(10, 16 * (1 + (heroStats.damagePct || 0)));
+        for (let i = run.enemies.length - 1; i >= 0; i--) {
+          const e = run.enemies[i];
+          if (!e || e.hp <= 0) continue;
+          if (Math.hypot(e.x - player.x, e.y - player.y) <= ringR + e.radius) {
+            this._dealDamage(appState, e, frostDmg, heroStats.critChance, player.x, player.y, 50, "#67e8f9", callbacks, {
+              element: "cold", slowPct: 0.35, slowDuration: 2.8, skipCoreEvent: true, skipProc: true,
+            });
+          }
+        }
+      }
+    }
+    if ((se.radiantArmorShredAura || 0) > 0) {
+      player.radiantAuraTimer = (player.radiantAuraTimer ?? 0.8) - dt;
+      if (player.radiantAuraTimer <= 0) {
+        player.radiantAuraTimer = 1.0;
+        const auraR = 230;
+        for (const e of run.enemies) {
+          if (!e || e.hp <= 0) continue;
+          if (Math.hypot(e.x - player.x, e.y - player.y) <= auraR + e.radius) {
+            e.armorShredPct = Math.max(e.armorShredPct || 0, se.radiantArmorShredAura);
+            e.armorShredTimer = Math.max(e.armorShredTimer || 0, run.elapsed + 2.5);
+          }
+        }
+      }
     }
 
     // 生怪、首領與世界事件（神龕 / 寶藏哥布林）
@@ -536,7 +637,8 @@ export class CombatEngine {
     if (gbCfg) {
       run.goblinTimer -= dt;
       if (run.goblinTimer <= 0 && run.goblins.length < (gbCfg.maxActive || 1)) {
-        run.goblinTimer = gbCfg.spawnInterval || 34;
+        const gbMult = Math.max(0.4, 1 - (run.heroStats?.specialEffects?.goblinIntervalReduction || 0));
+        run.goblinTimer = (gbCfg.spawnInterval || 34) * gbMult;
         const ang = randomFloat(0, Math.PI * 2);
         const dist = 330;
         const x = clamp(player.x + Math.cos(ang) * dist, 100, rules.arenaWidth - 100);
@@ -594,25 +696,69 @@ export class CombatEngine {
     if (wave.phase === "WAVE_COMBAT") {
       const waveDef = stageWaves[wave.currentWave - 1] || stageWaves[0];
       if (wave.waveSpawned < wave.waveMobQuota) {
+        wave.immunityStallActive = false;
+        wave.immunityStallElements = [];
         if (run.enemies.length >= stage.maxActiveEnemies) return;
         run.spawnTimer -= dt;
         if (run.spawnTimer <= 0) {
-          const baseStart = stage.spawnIntervalStart || 0.58;
-          const baseEnd = stage.spawnIntervalEnd || 0.4;
+          const baseStart = waveCfg.spawnIntervalStart ?? stage.spawnIntervalStart ?? 0.12;
+          const baseEnd = waveCfg.spawnIntervalEnd ?? stage.spawnIntervalEnd ?? 0.08;
           const waveFrac = wave.totalWaves > 1 ? (wave.currentWave - 1) / (wave.totalWaves - 1) : 0;
           const interval = baseStart + (baseEnd - baseStart) * waveFrac;
-          run.spawnTimer = Math.max(0.28, interval);
-          const batchSize = run.mode === "fear" || wave.currentWave >= 3 ? 3 : 2;
-          const room = Math.min(batchSize, wave.waveMobQuota - wave.waveSpawned, stage.maxActiveEnemies - run.enemies.length);
-          for (let i = 0; i < room; i++) {
+          run.spawnTimer = Math.max(0.06, interval);
+          const batchMin = waveCfg.spawnBatchMin ?? 3;
+          const batchMax = waveCfg.spawnBatchMax ?? 5;
+          const batchSize = randomInt(batchMin, batchMax);
+          let room = Math.min(batchSize, wave.waveMobQuota - wave.waveSpawned, stage.maxActiveEnemies - run.enemies.length);
+          while (room > 0) {
             const picked = weightedPick(stage.enemyPool, (e) => e.weight);
-            if (!picked) continue;
+            if (!picked) break;
             const isElite = Math.random() < stage.eliteChance;
-            const spawned = this._spawnEnemy(picked.id, run, data, isElite, false, null, { isWaveMob: true, isEscort: false });
-            if (spawned) wave.waveSpawned += 1;
+            if (isElite && room >= 2 && Math.random() < (stage.eliteSquadChance || 0)) {
+              const squadSize = Math.min(room, waveCfg.eliteSquadSize || 3);
+              const rules = data.vessels.combatRules;
+              const ang = randomFloat(0, Math.PI * 2);
+              const dist = randomFloat(320, 440);
+              const cx = clamp(run.player.x + Math.cos(ang) * dist, 72, rules.arenaWidth - 72);
+              const cy = clamp(run.player.y + Math.sin(ang) * dist, 72, rules.arenaHeight - 72);
+              const sharedImm = (stage.immuneChance || 0) > 0 && Math.random() < stage.immuneChance
+                ? DAMAGE_ELEMENT_KEYS[randomInt(0, DAMAGE_ELEMENT_KEYS.length - 1)]
+                : null;
+              for (let s = 0; s < squadSize; s++) {
+                const sa = (Math.PI * 2 * s) / squadSize + randomFloat(-0.2, 0.2);
+                const sx = clamp(cx + Math.cos(sa) * 36, 48, rules.arenaWidth - 48);
+                const sy = clamp(cy + Math.sin(sa) * 36, 48, rules.arenaHeight - 48);
+                const spawned = this._spawnEnemy(picked.id, run, data, true, false, { x: sx, y: sy }, {
+                  isWaveMob: true, isEscort: false, immuneElementOverride: sharedImm, forceNoImmune: sharedImm === null,
+                });
+                if (spawned) {
+                  wave.waveSpawned += 1;
+                  room -= 1;
+                } else {
+                  room -= 1;
+                }
+              }
+            } else {
+              const spawned = this._spawnEnemy(picked.id, run, data, isElite, false, null, { isWaveMob: true, isEscort: false });
+              if (spawned) wave.waveSpawned += 1;
+              room -= 1;
+            }
           }
         }
+      } else if (run.enemies.length > 0) {
+        // 防卡波提醒：若只剩免疫精英且 15s 無有效傷害，顯示非阻塞提醒
+        const allImmune = run.enemies.every((e) => Boolean(e.immuneElement));
+        const stallThreshold = waveCfg.immunityStallSeconds ?? 15;
+        if (allImmune && (run.elapsed - (wave.lastEffectiveDamageTs || 0)) >= stallThreshold) {
+          wave.immunityStallActive = true;
+          wave.immunityStallElements = [...new Set(run.enemies.map((e) => e.immuneElement))];
+        } else {
+          wave.immunityStallActive = false;
+          wave.immunityStallElements = [];
+        }
       } else if (run.enemies.length === 0) {
+        wave.immunityStallActive = false;
+        wave.immunityStallElements = [];
         // 該波全部小怪消滅，刷新波次小首領
         if (waveDef?.miniBossId && data.maps.enemies.has(waveDef.miniBossId)) {
           const mb = this._spawnEnemy(waveDef.miniBossId, run, data, false, true, null, { bossTier: "miniboss" });
@@ -761,11 +907,26 @@ export class CombatEngine {
       y = clamp(run.player.y + Math.sin(ang) * spawnDist, 48, rules.arenaHeight - 48);
     }
 
-    const hpMult = stageScale * waveScale * (isElite ? eliteCfg.hpMultiplier : 1);
+    const waveCfg = data.realms.waveConfig || {};
+    const isNormalMob = !isElite && !isBoss;
+    const hordeHpMult = isNormalMob ? (waveCfg.hordeMobHpMult ?? 0.65) : 1.0;
+    const xpMultLocal = isNormalMob ? (waveCfg.hordeMobXpMult ?? 0.15) : 1.0;
+    const dropMultLocal = isNormalMob ? (waveCfg.hordeMobDropMult ?? 0.22) : 1.0;
+
+    const hpMult = stageScale * waveScale * (isElite ? eliteCfg.hpMultiplier : 1) * hordeHpMult;
     const dmgMult = dmgScale * (isElite ? eliteCfg.damageMultiplier : 1);
     let spdMult = spdScale * (isElite ? eliteCfg.speedMultiplier : 1);
     const radMult = isElite ? eliteCfg.radiusMultiplier : 1;
     const xpMult = xpScale * (isElite ? eliteCfg.xpMultiplier : 1);
+
+    let immuneElement = null;
+    if (isElite && !isBoss) {
+      if (opts.immuneElementOverride) {
+        immuneElement = opts.immuneElementOverride;
+      } else if (!opts.forceNoImmune && (run.stage.immuneChance || 0) > 0 && Math.random() < run.stage.immuneChance) {
+        immuneElement = DAMAGE_ELEMENT_KEYS[randomInt(0, DAMAGE_ELEMENT_KEYS.length - 1)];
+      }
+    }
 
     const affixes = [];
     let affix = null;
@@ -784,7 +945,8 @@ export class CombatEngine {
     }
     const maxShield = shieldPctTotal > 0 ? Math.round(tpl.hp * hpMult * shieldPctTotal) : 0;
     const shield = maxShield;
-    const affixLabel = affixes.length > 0 ? `[${affixes.map((a) => a.label).join("・")}] ` : "精英・";
+    const immMeta = immuneElement ? data.maps?.damageElements?.get(immuneElement) : null;
+    const affixLabel = affixes.length > 0 ? `[${affixes.map((a) => a.label).join("・")}${immMeta ? `・${immMeta.immuneLabel}` : ""}] ` : "精英・";
 
     const resolvedTcId = isMiniBoss
       ? (run.stage.eliteTcId || tpl.tcId)
@@ -807,8 +969,8 @@ export class CombatEngine {
       vy: 0,
       kx: 0,
       ky: 0,
-      hp: Math.round(tpl.hp * hpMult),
-      maxHp: Math.round(tpl.hp * hpMult),
+      hp: Math.max(1, Math.round(tpl.hp * hpMult)),
+      maxHp: Math.max(1, Math.round(tpl.hp * hpMult)),
       shield,
       maxShield,
       affix,
@@ -818,7 +980,13 @@ export class CombatEngine {
       damage: Math.round(tpl.damage * dmgMult),
       speed: tpl.speed * spdMult,
       radius: tpl.radius * radMult,
-      xp: Math.round(tpl.xp * xpMult),
+      xp: Math.max(1, Math.round(tpl.xp * xpMult)),
+      xpMultLocal,
+      dropMultLocal,
+      immuneElement,
+      lastImmuneTextTs: -99,
+      weakenedPct: 0,
+      weakenedTimer: 0,
       color: tpl.color,
       outlineColor: isElite ? (affix?.color || eliteCfg.auraColor) : (tpl.outlineColor || tpl.tintColor),
       isElite,
@@ -937,6 +1105,7 @@ export class CombatEngine {
                 skillState.hitTimestamps.set(enemy.id, run.elapsed);
                 const critAdd = params.critVsBlight && enemy.blightTimer > run.elapsed ? params.critVsBlight : 0;
                 this._dealDamage(appState, enemy, params.damage, params.critChance + critAdd, ox, oy, params.knockback, def.color, callbacks, {
+                  element: resolveDamageElement(def, params),
                   shieldBreakMult: params.shieldBreakMult,
                   slowPct: params.slowPct,
                   slowDuration: params.slowDuration,
@@ -954,7 +1123,9 @@ export class CombatEngine {
               const lastHit = skillState.hitTimestamps.get(gb.id) ?? -99;
               if (run.elapsed - lastHit >= params.hitCooldown) {
                 skillState.hitTimestamps.set(gb.id, run.elapsed);
-                this._dealDamage(appState, gb, params.damage, params.critChance, ox, oy, 60, "#facc15", callbacks);
+                this._dealDamage(appState, gb, params.damage, params.critChance, ox, oy, 60, "#facc15", callbacks, {
+                  element: resolveDamageElement(def, params),
+                });
               }
             }
           }
@@ -969,6 +1140,7 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
+          this._applyChronoCdr(run, def.id);
           const amp = this._consumeNextCastAmp(run);
           const pMod = amp > 1 ? { ...params, damage: params.damage * amp } : params;
           onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
@@ -1002,6 +1174,7 @@ export class CombatEngine {
                 const hitR = params.width * 0.5 + enemy.radius;
                 if (distToSegmentSq(enemy.x, enemy.y, player.x, player.y, endX, endY) <= hitR * hitR) {
                   this._dealDamage(appState, enemy, tickDmg, params.critChance, player.x, player.y, params.knockback, def.color, callbacks, {
+                    element: resolveDamageElement(def, params),
                     shieldBreakMult: params.shieldBreakMult,
                     vulnerablePct: params.vulnerablePct,
                   });
@@ -1011,7 +1184,9 @@ export class CombatEngine {
                 const gb = run.goblins[g];
                 const hitR = params.width * 0.5 + gb.radius;
                 if (distToSegmentSq(gb.x, gb.y, player.x, player.y, endX, endY) <= hitR * hitR) {
-                  this._dealDamage(appState, gb, tickDmg, params.critChance, player.x, player.y, 15, "#facc15", callbacks);
+                  this._dealDamage(appState, gb, tickDmg, params.critChance, player.x, player.y, 15, "#facc15", callbacks, {
+                    element: resolveDamageElement(def, params),
+                  });
                 }
               }
             }
@@ -1037,6 +1212,7 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
+          this._applyChronoCdr(run, def.id);
           const amp = this._consumeNextCastAmp(run);
           onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
           this._triggerProjectile(appState, def, amp > 1 ? { ...params, damage: params.damage * amp } : params, callbacks);
@@ -1045,6 +1221,7 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
+          this._applyChronoCdr(run, def.id);
           const amp = this._consumeNextCastAmp(run);
           onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
           this._triggerDomain(appState, def, amp > 1 ? { ...params, damage: params.damage * amp } : params, callbacks);
@@ -1055,6 +1232,7 @@ export class CombatEngine {
         if (skillState.cooldownTimer <= 0 || aliveCount === 0) {
           if (aliveCount < (params.count || 1)) {
             skillState.cooldownTimer = params.cooldown;
+            this._applyChronoCdr(run, def.id);
             onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0 }, callbacks);
             this._triggerMinion(appState, def, params, callbacks);
           } else {
@@ -1065,6 +1243,7 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
+          this._applyChronoCdr(run, def.id);
           const amp = this._consumeNextCastAmp(run);
           onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
           this._triggerDashStrike(appState, def, amp > 1 ? { ...params, damage: params.damage * amp } : params, callbacks);
@@ -1073,6 +1252,7 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
+          this._applyChronoCdr(run, def.id);
           onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0 }, callbacks);
           this._triggerTether(appState, def, params, callbacks);
         }
@@ -1080,6 +1260,7 @@ export class CombatEngine {
         skillState.cooldownTimer -= dt;
         if (skillState.cooldownTimer <= 0) {
           skillState.cooldownTimer = params.cooldown;
+          this._applyChronoCdr(run, def.id);
           onCoreEvent(this, appState, "skill_cast", { coreCharge: params.coreCharge || 0, wuxingElement: params.wuxingElement }, callbacks);
           this._triggerBuff(appState, def, params, callbacks);
         }
@@ -1356,6 +1537,7 @@ export class CombatEngine {
         const hitR = width * 0.5 + enemy.radius;
         if (distToSegmentSq(enemy.x, enemy.y, sx, sy, ex, ey) <= hitR * hitR) {
           this._dealDamage(appState, enemy, params.damage, params.critChance, player.x, player.y, params.knockback, def.color, callbacks, {
+            skillId: def.id,
             shieldBreakMult: params.shieldBreakMult,
             armorShred: params.armorShred,
             vulnerablePct: params.vulnerablePct,
@@ -1624,6 +1806,8 @@ export class CombatEngine {
         if (distSq(pr.x, pr.y, e.x, e.y) <= hitR * hitR) {
           pr.hitSet.add(e.id);
           this._dealDamage(appState, e, pr.damage, pr.critChance, pr.x, pr.y, pr.knockback || 35, pr.color, callbacks, {
+            skillId: pr.skillId,
+            element: pr.element || null,
             shieldBreakMult: pr.shieldBreakMult,
             armorShred: pr.armorShred,
             burnDamagePerTick: pr.burnDamagePerTick,
@@ -1798,6 +1982,8 @@ export class CombatEngine {
             if (dm.edictType) e.edictTimer = run.elapsed + 0.9;
             if (dm.edictType) e.edictType = dm.edictType;
             this._dealDamage(appState, e, dm.damage, dm.critChance, dm.x, dm.y, 12, dm.color, callbacks, {
+              skillId: dm.skillId,
+              element: dm.element || null,
               slowPct: dm.slowPct, slowDuration: 1.0,
               armorShred: dm.armorShred, vulnerablePct: dm.vulnerablePct,
               antiHeal: dm.antiHeal, sealAffixDuration: dm.sealAffixDuration,
@@ -1933,13 +2119,14 @@ export class CombatEngine {
           al.lungeY = (dy / d) * lungeAmt;
           if (al.attackType === "ranged") {
             run.playerProjectiles.push({
-              id: generateUid("ap"), x: al.x, y: al.y,
+              id: generateUid("ap"), skillId: al.skillId, x: al.x, y: al.y,
               vx: (dx / d) * 440, vy: (dy / d) * 440, speed: 440, radius: 9, life: 1.2,
               damage: al.damage, critChance: al.critChance, pierce: al.pierce || 0, bounces: 0,
               hitSet: new Set(), color: al.color, secondaryColor: al.secondaryColor,
             });
           } else {
             this._dealDamage(appState, tgt, al.damage, al.critChance, al.x, al.y, 40, al.color, callbacks, {
+              skillId: al.skillId,
               fromMinion: true, sinAdd: al.sinAdd || 0, shieldBreakMult: al.shieldBreakMult || 1,
             });
           }
@@ -1947,7 +2134,9 @@ export class CombatEngine {
           if (shikiList.length >= 2 && run.core?.id === "hyakki_spirit" && run.core.shikiComboCd <= 0) {
             run.core.shikiComboCd = 3.2;
             run.effects.push({ type: "burst_ring", x: tgt.x, y: tgt.y, radius: 105, color: "#f43f5e", secondaryColor: "#fecdd3", pantheon: "japanese", life: 0.35, maxLife: 0.35 });
-            this._dealDamage(appState, tgt, al.damage * 1.4, al.critChance + 0.1, tgt.x, tgt.y, 50, "#fecdd3", callbacks, { skipCoreEvent: true });
+            this._dealDamage(appState, tgt, al.damage * 1.4, al.critChance + 0.1, tgt.x, tgt.y, 50, "#fecdd3", callbacks, {
+              skillId: al.skillId, skipCoreEvent: true,
+            });
           }
         }
       } else if (dHero > 78) {
@@ -1966,8 +2155,7 @@ export class CombatEngine {
       if (th.life <= 0) { run.tethers.splice(i, 1); continue; }
       th.tickTimer -= dt;
       if (th.tickTimer > 0) continue;
-      th.tickTimer = th.tickInterval || 0.35;
-
+      th.tickTimer = th.tickInterval || 0.32;
       if (th.symbiotic) {
         const companion = run.merc?.alive ? run.merc : run.core?.phantom?.active ? run.core.phantom : null;
         if (!companion) continue;
@@ -1976,7 +2164,9 @@ export class CombatEngine {
           const e = run.enemies[j];
           if (!e || e.hp <= 0) continue;
           if (distToSegmentSq(e.x, e.y, player.x, player.y, companion.x, companion.y) <= (beamW + e.radius) * (beamW + e.radius)) {
-            this._dealDamage(appState, e, th.damage, th.critChance, player.x, player.y, 0, th.color, callbacks);
+            this._dealDamage(appState, e, th.damage, th.critChance, player.x, player.y, 0, th.color, callbacks, {
+              skillId: th.skillId,
+            });
           }
         }
       } else {
@@ -1985,7 +2175,7 @@ export class CombatEngine {
         for (const e of alive) {
           e.tetheredUntil = Math.max(e.tetheredUntil || 0, run.elapsed + 0.8);
           this._dealDamage(appState, e, th.damage, th.critChance, player.x, player.y, 0, th.color, callbacks, {
-            fromTether: true, slowPct: th.slowPct, freezeDuration: th.freezeDuration,
+            skillId: th.skillId, fromTether: true, slowPct: th.slowPct, freezeDuration: th.freezeDuration,
           });
         }
       }
@@ -2006,7 +2196,9 @@ export class CombatEngine {
           if (!e || e.hp <= 0) continue;
           const hr = mk.width * 0.5 + e.radius;
           if (distToSegmentSq(e.x, e.y, mk.x1, mk.y1, mk.x2, mk.y2) <= hr * hr) {
-            this._dealDamage(appState, e, mk.damage * inkMult, mk.critChance, e.x, e.y, 65, "#fb7185", callbacks);
+            this._dealDamage(appState, e, mk.damage * inkMult, mk.critChance, e.x, e.y, 65, "#fb7185", callbacks, {
+              element: "physical",
+            });
           }
         }
       }
@@ -2138,6 +2330,7 @@ export class CombatEngine {
       burnDuration: params.burnDuration || 0,
       sinAdd: params.sinAdd || 0,
       alchemyElement: params.alchemyElement || null,
+      skillId: def.id,
     };
 
     let totalBurstDmg = 0;
@@ -2238,17 +2431,108 @@ export class CombatEngine {
     return best;
   }
 
+  _applyChronoCdr(run, currentSkillId) {
+    const cdr = Number(run?.heroStats?.specialEffects?.chronoTriggerCdr) || 0;
+    if (cdr <= 0 || Math.random() >= 0.25) return;
+    for (const sk of run.skills || []) {
+      if (sk.id !== currentSkillId && sk.cooldownTimer > 0) {
+        sk.cooldownTimer = Math.max(0, sk.cooldownTimer - cdr);
+      }
+    }
+  }
+
+  _trySpawnSunderDrop(run, enemy, data) {
+    const cfg = data.charms?.sunderCharms?.dropRates;
+    if (!cfg || (!enemy.isElite && !enemy.isBoss)) return;
+    let chance = 0;
+    if (run.mode === "fear") {
+      chance = enemy.isMiniBoss ? cfg.fearMiniBoss : enemy.isBoss ? cfg.fearBoss : cfg.fearElite;
+    } else if (run.difficultyId === "judgment") {
+      chance = enemy.isMiniBoss ? cfg.judgmentMiniBoss : enemy.isBoss ? cfg.judgmentBoss : cfg.judgmentElite;
+    } else if (run.difficultyId === "eclipse") {
+      const actNum = parseInt(String(run.stage?.chapter || run.stage?.act || 0), 10) ||
+        (() => {
+          const order = ["midgard", "kunlun", "olympus", "duat", "empyrean", "yomi", "naraka", "abyss"];
+          const rId = String(run.stage?.realmId || "");
+          return order.indexOf(rId) + 1;
+        })();
+      if (actNum >= (cfg.eclipseMinAct || 6)) {
+        chance = enemy.isMiniBoss ? cfg.eclipseMiniBoss : enemy.isBoss ? cfg.eclipseBoss : cfg.eclipseElite;
+      }
+    }
+    if (chance > 0 && Math.random() < chance) {
+      const el = DAMAGE_ELEMENT_KEYS[randomInt(0, DAMAGE_ELEMENT_KEYS.length - 1)];
+      const charm = createSunderCharm(el, 1, data, { identified: false, ilvl: run.stage.ilvl });
+      if (charm) {
+        this.audio?.playLootDrop("mythic");
+        run.worldDrops.push({
+          id: generateUid("drp"),
+          x: enemy.x + randomFloat(-18, 18),
+          y: enemy.y + randomFloat(-18, 18),
+          life: 90,
+          bob: randomFloat(0, Math.PI * 2),
+          type: "charm",
+          charm,
+        });
+      }
+    }
+  }
+
+  _mergeXpGemsIfNeeded(run, data) {
+    const threshold = data.realms?.waveConfig?.xpGemMergeThreshold ?? 60;
+    if (run.xpGems.length <= threshold) return;
+    const targetLen = Math.max(20, Math.floor(threshold * 0.65));
+    const px = run.player.x;
+    const py = run.player.y;
+    // Sort so farthest gems are at the end and merged into clusters without losing any XP
+    run.xpGems.sort((a, b) => distSq(a.x, a.y, px, py) - distSq(b.x, b.y, px, py));
+    while (run.xpGems.length > targetLen) {
+      const tail = run.xpGems.pop();
+      const target = run.xpGems[run.xpGems.length - 1];
+      target.value += tail.value;
+      target.merged = true;
+      target.radius = Math.min(12, Math.max(target.radius || 5, 7) + 0.5);
+      target.color = "#fde047";
+    }
+  }
+
   _dealDamage(appState, target, rawDmg, critChance, srcX, srcY, knockback, color, callbacks, options = {}) {
     if (!target || target.hp <= 0) return 0;
     const run = appState.run;
     const data = appState.data;
     const fromMerc = Boolean(options.fromMerc);
+    const heroSe = run.heroStats?.specialEffects || {};
+    const mercSe = run.merc?.stats?.specialEffects || {};
+    const skillDef = options.skillId ? data.maps?.skills?.get(options.skillId) : null;
+    const dmgElement = options.trueDamage
+      ? null
+      : options.element || (fromMerc ? (run.merc?.stats?.element || "physical") : resolveDamageElement(skillDef, options, "physical"));
+
+    // 單屬性 100% 免疫判定（真實傷害永遠無視；破免咒符將抗性壓至 85%/70%/50%）
+    let sunderMeta = null;
+    if (!options.trueDamage && target.immuneElement && dmgElement === target.immuneElement) {
+      sunderMeta = run.heroStats?.sunderByElement?.[dmgElement] || null;
+      if (!sunderMeta) {
+        if ((run.elapsed - (target.lastImmuneTextTs ?? -99)) >= 0.45) {
+          target.lastImmuneTextTs = run.elapsed;
+          const elMeta = data.maps?.damageElements?.get(dmgElement);
+          pushFloatingText(run, target.x, target.y - target.radius - 6, "免疫", elMeta?.color || "#cbd5e1", false, data);
+        }
+        return 0;
+      }
+    }
+
     const critMult = fromMerc ? (run.merc?.stats?.critDamage || 1.6) : run.heroStats.critDamage;
     const isCrit = Math.random() < critChance;
 
     let dmgMult = 1;
     if (!fromMerc && (target.isElite || target.isBoss) && (run.heroStats.bossDamagePct || 0) > 0) {
       dmgMult += run.heroStats.bossDamagePct;
+    } else if (fromMerc && (target.isElite || target.isBoss) && (run.merc?.stats?.bossDamagePct || 0) > 0) {
+      dmgMult += run.merc.stats.bossDamagePct;
+    }
+    if (!fromMerc && (heroSe.frostFangBonusDmg || 0) > 0 && target.slowTimer > 0) {
+      dmgMult += heroSe.frostFangBonusDmg;
     }
     if (target.vulnerableTimer > run.elapsed && (target.vulnerablePct || 0) > 0) {
       dmgMult += target.vulnerablePct;
@@ -2256,7 +2540,14 @@ export class CombatEngine {
     if (!options.trueDamage && target.armorShredTimer > run.elapsed && (target.armorShredPct || 0) > 0) {
       dmgMult += target.armorShredPct * 0.5;
     }
-    if (options.executePct > 0 && target.hp / Math.max(1, target.maxHp) <= options.executePct) {
+    if (sunderMeta) {
+      const shred = !options.trueDamage && target.armorShredTimer > run.elapsed ? (target.armorShredPct || 0) : 0;
+      const effResist = Math.max(0, (sunderMeta.enemyResistAfter ?? 0.85) - (sunderMeta.elementPenetration || 0) - shred);
+      dmgMult *= (1 - effResist) * (1 + (sunderMeta.sunderBonusDmgPct || 0));
+    }
+
+    const effExecute = Math.max(options.executePct || 0, fromMerc ? (mercSe.verdictExecutePct || 0) : (heroSe.verdictExecutePct || 0));
+    if (effExecute > 0 && target.hp / Math.max(1, target.maxHp) <= effExecute) {
       dmgMult *= target.isBoss ? 1.35 : 5.0;
     }
     const baseMult = Math.max(0.1, rawDmg * dmgMult);
@@ -2264,10 +2555,14 @@ export class CombatEngine {
 
     let rem = dmg;
     if (!options.trueDamage && target.shield > 0) {
-      const shieldMult = options.shieldBreakMult || 1;
+      let shieldMult = options.shieldBreakMult || 1;
+      const verdictSb = fromMerc ? (mercSe.verdictShieldBreak || 0) : (heroSe.verdictShieldBreak || 0);
+      const skySb = (target.isBoss || target.isElite) ? (fromMerc ? (mercSe.skybreakerShieldBreak || 0) : (heroSe.skybreakerShieldBreak || 0)) : 0;
+      shieldMult = Math.max(shieldMult, verdictSb || 1, skySb || 1);
       const vsShield = Math.round(rem * shieldMult);
       const absorbed = Math.min(target.shield, vsShield);
       target.shield -= absorbed;
+      if (absorbed > 0 && run.wave) run.wave.lastEffectiveDamageTs = run.elapsed;
       rem = Math.max(0, Math.round((vsShield - absorbed) / Math.max(1, shieldMult)));
       if (rem === 0) {
         pushFloatingText(run, target.x, target.y - target.radius - 4, `${vsShield}`, "#60a5fa", false, data);
@@ -2280,6 +2575,7 @@ export class CombatEngine {
 
     const dealt = Math.min(rem, Math.max(0, target.hp));
     target.hp -= rem;
+    if (dealt > 0 && run.wave) run.wave.lastEffectiveDamageTs = run.elapsed;
     target.hitFlash = 0.11;
     target.hitSquash = isCrit ? 1.0 : 0.65;
     run.damageDealt += dmg;
@@ -2301,9 +2597,17 @@ export class CombatEngine {
         target.burnTimer = Math.max(target.burnTimer || 0, options.burnDuration || 2.5);
         target.burnDmg = Math.max(target.burnDmg || 0, options.burnDamagePerTick);
       }
+      if (!fromMerc && (heroSe.emberCritBurn || 0) > 0 && isCrit && Math.random() < heroSe.emberCritBurn) {
+        target.burnTimer = Math.max(target.burnTimer || 0, 2.5);
+        target.burnDmg = Math.max(target.burnDmg || 0, Math.max(6, Math.round(dmg * 0.22)));
+      }
       if (options.slowPct > 0) {
         target.slowPct = Math.max(target.slowPct || 0, options.slowPct);
         target.slowTimer = Math.max(target.slowTimer || 0, options.slowDuration || 1.6);
+      }
+      if (!fromMerc && (heroSe.frostFangSlow || 0) > 0) {
+        target.slowPct = Math.max(target.slowPct || 0, heroSe.frostFangSlow);
+        target.slowTimer = Math.max(target.slowTimer || 0, 1.8);
       }
       if (options.freezeDuration > 0 && !target.isBoss) {
         target.freezeTimer = Math.max(target.freezeTimer || 0, options.freezeDuration);
@@ -2312,9 +2616,38 @@ export class CombatEngine {
         target.armorShredPct = Math.max(target.armorShredPct || 0, options.armorShred);
         target.armorShredTimer = Math.max(target.armorShredTimer || 0, run.elapsed + 4.0);
       }
+      if (!fromMerc && isCrit && (heroSe.titanCritShred || 0) > 0) {
+        target.armorShredPct = Math.max(target.armorShredPct || 0, heroSe.titanCritShred);
+        target.armorShredTimer = Math.max(target.armorShredTimer || 0, run.elapsed + 4.0);
+      }
+      if (!fromMerc && (target.isBoss || target.isElite) && (heroSe.skybreakerArmorShred || 0) > 0) {
+        target.armorShredPct = Math.max(target.armorShredPct || 0, heroSe.skybreakerArmorShred);
+        target.armorShredTimer = Math.max(target.armorShredTimer || 0, run.elapsed + 4.0);
+      }
       if (options.vulnerablePct > 0) {
         target.vulnerablePct = Math.max(target.vulnerablePct || 0, options.vulnerablePct);
         target.vulnerableTimer = Math.max(target.vulnerableTimer || 0, run.elapsed + 4.0);
+      }
+      if (fromMerc) {
+        if ((mercSe.reaperVulnerablePct || 0) > 0) {
+          target.vulnerablePct = Math.max(target.vulnerablePct || 0, mercSe.reaperVulnerablePct);
+          target.vulnerableTimer = Math.max(target.vulnerableTimer || 0, run.elapsed + 4.0);
+        }
+        if ((mercSe.reaperArmorShred || 0) > 0) {
+          target.armorShredPct = Math.max(target.armorShredPct || 0, mercSe.reaperArmorShred);
+          target.armorShredTimer = Math.max(target.armorShredTimer || 0, run.elapsed + 4.0);
+        }
+        if ((mercSe.soulVisageDmgWeaken || 0) > 0) {
+          target.weakenedPct = Math.max(target.weakenedPct || 0, mercSe.soulVisageDmgWeaken);
+          target.weakenedTimer = Math.max(target.weakenedTimer || 0, run.elapsed + 4.0);
+        }
+        if ((target.isBoss || target.isElite) && (mercSe.skybreakerArmorShred || 0) > 0) {
+          target.armorShredPct = Math.max(target.armorShredPct || 0, mercSe.skybreakerArmorShred);
+          target.armorShredTimer = Math.max(target.armorShredTimer || 0, run.elapsed + 4.0);
+        }
+      } else if ((heroSe.soulVisageDmgWeaken || 0) > 0) {
+        target.weakenedPct = Math.max(target.weakenedPct || 0, heroSe.soulVisageDmgWeaken);
+        target.weakenedTimer = Math.max(target.weakenedTimer || 0, run.elapsed + 4.0);
       }
       if (options.antiHeal) {
         target.antiHealUntil = Math.max(target.antiHealUntil || 0, run.elapsed + 4.5);
@@ -2334,21 +2667,37 @@ export class CombatEngine {
         m.hp = Math.min(m.maxHp, m.hp + dealt * m.stats.lifeLeechPct * leechEff);
       }
     } else if (dealt > 0 && run.heroStats.lifeLeechPct > 0 && run.player.hp > 0 && run.player.hp < run.heroStats.maxHp) {
-      const leech = dealt * run.heroStats.lifeLeechPct * leechEff;
+      const lowHpBonus = (heroSe.lowHpLeechBonus || 0) > 0 && run.player.hp < run.heroStats.maxHp * 0.45 ? 1 + heroSe.lowHpLeechBonus : 1;
+      const leech = dealt * run.heroStats.lifeLeechPct * leechEff * lowHpBonus;
       run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + leech);
     }
     this.audio?.playHit(isCrit);
     if (isCrit && !fromMerc) this.addShake(run, 2.8);
 
+    const kbMult = !fromMerc && isCrit && (heroSe.titanCritShred || 0) > 0 ? 1.65 : 1;
     if (knockback > 0 && !target.isBoss) {
       const dx = target.x - srcX;
       const dy = target.y - srcY;
       const len = Math.hypot(dx, dy) || 1;
-      target.kx += (dx / len) * knockback;
-      target.ky += (dy / len) * knockback;
+      target.kx += (dx / len) * knockback * kbMult;
+      target.ky += (dy / len) * knockback * kbMult;
     }
 
     pushFloatingText(run, target.x, target.y - target.radius, isCrit ? `${dmg}!` : `${dmg}`, options.trueDamage ? "#fef08a" : isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+
+    // 雷霆裂爪：暴擊觸發迷你連鎖電弧（skipProc 防護避免無窮遞迴）
+    if (!fromMerc && !options.skipProc && isCrit && (heroSe.stormClawChain || 0) > 0) {
+      const maxJump = Math.round(heroSe.stormClawChain);
+      const chainTargets = run.enemies
+        .filter((e) => e && e.id !== target.id && e.hp > 0 && distSq(e.x, e.y, target.x, target.y) <= 170 * 170)
+        .slice(0, maxJump);
+      for (const ct of chainTargets) {
+        run.effects.push({ type: "bolt", x: ct.x, y: ct.y, radius: 28, color: "#38bdf8", secondaryColor: "#fef08a", life: 0.18, maxLife: 0.18 });
+        this._dealDamage(appState, ct, Math.max(8, dmg * 0.45), 0, target.x, target.y, 20, "#38bdf8", callbacks, {
+          element: "lightning", skipCoreEvent: true, skipProc: true,
+        });
+      }
+    }
 
     // 觸發八大神系核心事件
     if (!options.skipCoreEvent) {
@@ -2379,8 +2728,10 @@ export class CombatEngine {
           const linked = run.enemies.find((e) => e.id === eid && e.hp > 0);
           if (linked) {
             this._dealDamage(appState, linked, shareDmg, 0, target.x, target.y, 0, "#f5d0fe", callbacks, {
+              element: dmgElement || "shadow",
               fromTether: true,
               skipCoreEvent: true,
+              skipProc: true,
             });
           }
         }
@@ -2406,7 +2757,10 @@ export class CombatEngine {
     callbacks.onEventNotice?.("擊殺寶藏哥布林！財寶噴發！", "mythic");
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
-    const drops = rollTreasureClass(gb.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId }, data);
+    const drops = rollTreasureClass(gb.tcId, {
+      ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId,
+      difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+    }, data);
     for (const drop of drops) {
       const ang = randomFloat(0, Math.PI * 2);
       const dist = randomFloat(14, 52);
@@ -2432,9 +2786,10 @@ export class CombatEngine {
     onCoreEvent(this, appState, "enemy_killed", { enemy }, callbacks);
 
     const activeChar = getActiveCharacter(appState.persistent);
+    const xpGainMult = 1 + (run.heroStats?.xpGainPct || 0);
     if (activeChar && (enemy.isBoss || enemy.isElite)) {
       const bonusMult = enemy.isMiniBoss ? 0.95 : enemy.isBoss ? 1.5 : 0.35;
-      const charXpBonus = Math.max(1, Math.round(enemy.xp * bonusMult));
+      const charXpBonus = Math.max(1, Math.round(enemy.xp * bonusMult * xpGainMult));
       const res = grantCharacterXp(activeChar, charXpBonus, data);
       run.charXpEarned = (run.charXpEarned || 0) + charXpBonus;
       if (res.leveledUp) {
@@ -2450,27 +2805,35 @@ export class CombatEngine {
       pushDecal(run, enemy.x, enemy.y, enemy.isMiniBoss ? 68 : 85, "rgba(250, 204, 21, 0.25)", "crack", data);
     }
 
+    const gemXp = Math.max(1, Math.round(enemy.xp * (enemy.xpMultLocal ?? 1)));
     run.xpGems.push({
       x: enemy.x,
       y: enemy.y,
-      value: enemy.xp,
+      value: gemXp,
       color: enemy.isBoss ? "#f59e0b" : enemy.isElite ? "#facc15" : "#38bdf8",
       radius: enemy.isBoss ? 9 : enemy.isElite ? 7 : 5,
     });
+    this._mergeXpGemsIfNeeded(run, data);
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
     const waveCfg = data.realms.waveConfig || {};
+    const dropCtx = {
+      ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId,
+      difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+    };
     const drops = [];
     if (enemy.isMiniBoss) {
       const rolls = waveCfg.miniBossLootRolls ?? 2;
       for (let r = 0; r < rolls; r++) {
-        drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId }, data));
+        drops.push(...rollTreasureClass(enemy.tcId, { ...dropCtx, ilvl: run.stage.ilvl + 1 }, data));
       }
       const tier = run.stage.tier || 1;
       drops.push({ type: "gold", amount: randomInt(25 * tier, 50 * tier) });
-    } else {
-      drops.push(...rollTreasureClass(enemy.tcId, { ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId }, data));
+    } else if (enemy.isBoss || enemy.isElite || Math.random() < (enemy.dropMultLocal ?? 1)) {
+      drops.push(...rollTreasureClass(enemy.tcId, dropCtx, data));
     }
+    this._trySpawnSunderDrop(run, enemy, data);
+
     const dropCap = data.vessels.combatRules.dropCap;
     for (const drop of drops) {
       if (run.worldDrops.length >= dropCap && drop.type !== "equipment") continue;
@@ -2523,16 +2886,30 @@ export class CombatEngine {
     const player = run.player;
     if (player.invulnTimer > 0) return;
 
+    const heroSe = run.heroStats?.specialEffects || {};
+    let adjRaw = rawDmg;
+    if (sourceEnemy?.weakenedTimer > run.elapsed && (sourceEnemy.weakenedPct || 0) > 0) {
+      adjRaw *= Math.max(0.25, 1 - sourceEnemy.weakenedPct);
+    }
     const rules = data.vessels.combatRules;
     const armor = run.heroStats.armor;
     const rawMit = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
     const effPenalty = Math.max(0, (run.armorReductionPenalty || 0) - (run.heroStats.armorPenaltyResist || 0));
     const effectiveMit = Math.max(0, rawMit - effPenalty);
-    let dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit)));
+    let dmg = Math.max(1, Math.round(adjRaw * (1 - effectiveMit)));
 
     // 百分比減傷
     const dr = Math.min(0.75, Math.max(0, run.heroStats.damageReductionPct || 0));
     if (dr > 0) dmg = Math.max(1, Math.round(dmg * (1 - dr)));
+    // 堅壁光甲：承受精英／首領撞擊傷害 -15%
+    const wardenDr = Math.max(heroSe.wardenBossDr || 0, run.merc?.alive ? (run.merc.stats?.specialEffects?.wardenBossDr || 0) : 0);
+    if (wardenDr > 0 && sourceEnemy && (sourceEnemy.isElite || sourceEnemy.isBoss)) {
+      dmg = Math.max(1, Math.round(dmg * (1 - wardenDr)));
+    }
+    // 物理破免板自身承傷代價
+    if ((run.heroStats.playerDamageTakenPct || 0) > 0) {
+      dmg = Math.max(1, Math.round(dmg * (1 + run.heroStats.playerDamageTakenPct)));
+    }
 
     // 日本式神分攤傷害（japanese_a4）
     const activeChar = getActiveCharacter(appState.persistent);
@@ -2567,6 +2944,17 @@ export class CombatEngine {
       }
     }
 
+    // 天穹御神鎧：受致命傷時每 90s 保留 1 HP 並轉化 30% 最大生命護盾緩衝
+    if (hpDmg >= player.hp && (heroSe.valkyrieFatalShield || 0) > 0 && (player.valkyrieFatalCd || 0) <= 0) {
+      player.hp = 1;
+      player.valkyrieFatalCd = 90;
+      grantHeroShield(run, run.heroStats.maxHp * heroSe.valkyrieFatalShield, null, 0.9);
+      player.invulnTimer = Math.max(1.2, data.vessels.protagonist.invulnSeconds);
+      pushFloatingText(run, player.x, player.y - 54, "天穹護命！", "#fde047", true, data);
+      spawnRingParticles(run, player.x, player.y, 24, "#fde047", 170, data);
+      return;
+    }
+
     player.hp -= hpDmg;
     player.invulnTimer = data.vessels.protagonist.invulnSeconds;
     if (player.anim) player.anim.hitSquash = hpDmg > 0 ? 0.9 : 0.55;
@@ -2575,6 +2963,21 @@ export class CombatEngine {
     if (hpDmg > 0) {
       pushFloatingText(run, player.x, player.y - 28, `-${hpDmg}`, "#fb7185", false, data);
       spawnRingParticles(run, player.x, player.y, 12, "#fb7185", 95, data);
+    }
+
+    // 鐵皮戰袍：受擊反震周圍敵人並微幅擊退
+    if (heroSe.ironbarkThorns) {
+      const thornR = 135;
+      const thornDmg = Math.max(10, Math.round(adjRaw * 0.45 + (armor || 0) * 0.6));
+      for (let i = run.enemies.length - 1; i >= 0; i--) {
+        const e = run.enemies[i];
+        if (!e || e.hp <= 0) continue;
+        if (Math.hypot(e.x - player.x, e.y - player.y) <= thornR + e.radius) {
+          this._dealDamage(appState, e, thornDmg, 0, player.x, player.y, 110, "#94a3b8", {}, {
+            element: "physical", skipCoreEvent: true, skipProc: true,
+          });
+        }
+      }
     }
 
     // 多詞綴嗜血精英或吸血首領回復（禁癒律法阻斷）
@@ -2593,10 +2996,15 @@ export class CombatEngine {
       onCoreEvent(this, appState, "edict_violation", { enemy: sourceEnemy }, {});
     }
 
-    // 寒冰環減速 / 詛咒破甲（三摩地免疫，狀態抗性縮短）
+    // 寒冰環減速 / 詛咒破甲（三摩地與永恆神甲免疫，狀態抗性縮短；星步神履受擊清減速加速）
     let statsDirty = false;
-    if (!run.heroStats.statusImmune) {
-      const resMult = Math.max(0.15, 1 - Math.min(0.85, run.heroStats.statusResist || 0));
+    if ((heroSe.celestialPostHitHaste || 0) > 0) {
+      player.slowTimer = 0;
+      player.slowPct = 0;
+      player.celestialHasteTimer = heroSe.celestialPostHitHaste;
+      statsDirty = true;
+    } else if (!run.heroStats.statusImmune) {
+      const resMult = Math.max(0.15, 1 - Math.min(0.85, Math.max(-0.36, run.heroStats.statusResist || 0)));
       if (slowInfo && slowInfo.slowPct > 0) {
         player.slowPct = slowInfo.slowPct;
         player.slowTimer = slowInfo.slowDuration * resMult;
@@ -2615,18 +3023,27 @@ export class CombatEngine {
     onCoreEvent(this, appState, "player_hurt", { dmg: hpDmg, sourceEnemy }, {});
   }
 
-  _damageMerc(appState, rawDmg, callbacks) {
+  _damageMerc(appState, rawDmg, callbacks, sourceEnemy = null) {
     const run = appState.run;
     const m = run.merc;
     if (!m || !m.alive || m.invulnTimer > 0) return;
     const data = appState.data;
     const rules = data.vessels.combatRules;
+    let adjRaw = rawDmg;
+    if (sourceEnemy?.weakenedTimer > run.elapsed && (sourceEnemy.weakenedPct || 0) > 0) {
+      adjRaw *= Math.max(0.25, 1 - sourceEnemy.weakenedPct);
+    }
     const armor = m.stats?.armor || 0;
     const rawMit = Math.min(rules.maxArmorReduction, armor / (armor + rules.armorConstant));
     const effPenalty = Math.max(0, (run.armorReductionPenalty || 0) - (run.heroStats.armorPenaltyResist || 0));
     const effectiveMit = Math.max(0, rawMit - effPenalty);
-    const mercDr = Math.min(0.75, Math.max(0, run.heroStats.mercDamageReductionPct || 0));
-    const dmg = Math.max(1, Math.round(rawDmg * (1 - effectiveMit) * (1 - mercDr)));
+    const heroMercDr = Math.min(0.75, Math.max(0, run.heroStats.mercDamageReductionPct || 0));
+    const selfDr = Math.min(0.75, Math.max(0, m.stats?.damageReductionPct || 0));
+    const wardenDr = Math.max(run.heroStats.specialEffects?.wardenBossDr || 0, m.stats?.specialEffects?.wardenBossDr || 0);
+    let dmg = Math.max(1, Math.round(adjRaw * (1 - effectiveMit) * (1 - heroMercDr) * (1 - selfDr)));
+    if (wardenDr > 0 && sourceEnemy && (sourceEnemy.isElite || sourceEnemy.isBoss)) {
+      dmg = Math.max(1, Math.round(dmg * (1 - wardenDr)));
+    }
 
     m.hp -= dmg;
     m.invulnTimer = 0.42;
@@ -2918,7 +3335,7 @@ export class CombatEngine {
         e.burnTickTimer -= dt;
         if (e.burnTickTimer <= 0) {
           e.burnTickTimer = rules.burnTickInterval;
-          this._dealDamage(appState, e, e.burnDmg, 0, e.x, e.y, 0, "#fb923c", callbacks, { skipCoreEvent: true });
+          this._dealDamage(appState, e, e.burnDmg, 0, e.x, e.y, 0, "#fb923c", callbacks, { element: "fire", skipCoreEvent: true, skipProc: true });
           if (e.hp <= 0) continue;
         }
       }
@@ -3033,7 +3450,7 @@ export class CombatEngine {
               this._damagePlayer(appState, e.damage, e);
             }
             if (merc && distSq(e.x, e.y, merc.x, merc.y) <= (expR + 18) * (expR + 18)) {
-              this._damageMerc(appState, e.damage, callbacks);
+              this._damageMerc(appState, e.damage, callbacks, e);
             }
             if (e.isWaveMob && run.wave) run.wave.waveDefeated += 1;
             run.enemies.splice(i, 1);
@@ -3237,7 +3654,7 @@ export class CombatEngine {
       if (merc && merc.invulnTimer <= 0) {
         const mDist = e.radius + 18;
         if (distSq(e.x, e.y, merc.x, merc.y) <= mDist * mDist) {
-          this._damageMerc(appState, e.damage * 0.85, callbacks);
+          this._damageMerc(appState, e.damage * 0.85, callbacks, e);
         }
       }
     }
@@ -3328,7 +3745,8 @@ export class CombatEngine {
         run.xpGems.splice(i, 1);
         const activeChar = getActiveCharacter(appState.persistent);
         if (activeChar) {
-          const charGain = Math.max(1, Math.round(gem.value * 0.85));
+          const xpMult = 1 + (run.heroStats?.xpGainPct || 0);
+          const charGain = Math.max(1, Math.round(gem.value * 0.85 * xpMult));
           const res = grantCharacterXp(activeChar, charGain, data);
           run.charXpEarned = (run.charXpEarned || 0) + charGain;
           if (res.leveledUp) {
@@ -4218,14 +4636,38 @@ export class CombatEngine {
         const bw = Math.max(32, e.radius * 2.1);
         const topY = -drawSize * 0.58 - 6;
         const affixList = Array.isArray(e.affixes) && e.affixes.length > 0 ? e.affixes : e.affix ? [e.affix] : [];
-        if (e.isElite && affixList.length > 0) {
-          const labelTxt = affixList.map((a) => a.label).join("・");
-          ctx.font = "bold 10px system-ui, sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#020617";
-          ctx.fillText(labelTxt, 1, topY - 4);
-          ctx.fillStyle = affixList[0].color || "#facc15";
-          ctx.fillText(labelTxt, 0, topY - 5);
+        if (e.isElite && (affixList.length > 0 || e.immuneElement)) {
+          const parts = affixList.map((a) => a.label);
+          if (e.immuneElement) {
+            const isBroken = Boolean(run.heroStats?.sunderByElement?.[e.immuneElement]);
+            const elMeta = this.data?.maps?.damageElements?.get(e.immuneElement);
+            const immTxt = isBroken ? "破免" : (elMeta?.immuneLabel || "免疫");
+            const immColor = isBroken ? "#e879f9" : (elMeta?.color || "#e2e8f0");
+            const baseTxt = parts.join("・");
+            ctx.font = "bold 10px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#020617";
+            ctx.fillText(baseTxt, 1, topY - 4);
+            ctx.fillStyle = affixList[0]?.color || "#facc15";
+            ctx.fillText(baseTxt, 0, topY - 5);
+            // Distinct immunity/sunder badge stacked right above affix text
+            const badgeY = topY - 17;
+            ctx.fillStyle = isBroken ? "rgba(88, 28, 135, 0.92)" : "rgba(15, 23, 42, 0.92)";
+            ctx.fillRect(-15, badgeY - 9, 30, 11);
+            ctx.strokeStyle = immColor;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(-15, badgeY - 9, 30, 11);
+            ctx.fillStyle = immColor;
+            ctx.fillText(immTxt, 0, badgeY);
+          } else {
+            const labelTxt = parts.join("・");
+            ctx.font = "bold 10px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#020617";
+            ctx.fillText(labelTxt, 1, topY - 4);
+            ctx.fillStyle = affixList[0].color || "#facc15";
+            ctx.fillText(labelTxt, 0, topY - 5);
+          }
         }
         ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
         ctx.fillRect(-bw / 2, topY, bw, 4.5);
@@ -4271,10 +4713,11 @@ export class CombatEngine {
         pillarHeight = (rDef?.tier || 1) >= 4 ? 124 : (rDef?.tier || 1) >= 3 ? 96 : 64;
       } else if (d.type === "charm") {
         color = d.charm?.color || "#818cf8";
-        pillarHeight = 62;
+        pillarHeight = d.charm?.isSunder ? 142 : 62;
       } else if (d.type === "equipment") {
-        color = data.treasure.rarities[d.item.rarity]?.color || "#cbd5e1";
+        color = d.item.mythicTier === "tc87" ? "#e879f9" : (data.treasure.rarities[d.item.rarity]?.color || "#cbd5e1");
         pillarHeight =
+          d.item.mythicTier === "tc87" ? 168 :
           d.item.rarity === "mythic" ? 130 :
           d.item.rarity === "runeword" ? 122 :
           d.item.rarity === "set" ? 108 :
@@ -4284,15 +4727,27 @@ export class CombatEngine {
       }
 
       if (pillarHeight > 0) {
+        const isTc87 = d.type === "equipment" && d.item?.mythicTier === "tc87";
+        const isSunder = d.type === "charm" && d.charm?.isSunder;
         const g = ctx.createLinearGradient(d.x, d.y, d.x, d.y - pillarHeight);
-        g.addColorStop(0, color);
-        g.addColorStop(1, "rgba(0,0,0,0)");
+        if (isTc87) {
+          g.addColorStop(0, "#fbbf24");
+          g.addColorStop(0.55, "#c084fc");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+        } else if (isSunder) {
+          g.addColorStop(0, "#c084fc");
+          g.addColorStop(0.6, "#fbbf24");
+          g.addColorStop(1, "rgba(0,0,0,0)");
+        } else {
+          g.addColorStop(0, color);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+        }
         ctx.save();
-        const isM = d.type === "equipment" && (d.item.rarity === "mythic" || d.item.rarity === "runeword");
+        const isM = isTc87 || isSunder || (d.type === "equipment" && (d.item.rarity === "mythic" || d.item.rarity === "runeword"));
         const isS = (d.type === "equipment" && d.item.rarity === "set") || (d.type === "rune" && (d.tier || 1) >= 3);
-        ctx.globalAlpha = isM ? 0.9 : isS ? 0.8 : 0.54;
+        ctx.globalAlpha = isTc87 || isSunder ? 0.96 : isM ? 0.9 : isS ? 0.8 : 0.54;
         ctx.fillStyle = g;
-        const pw = isM ? 12 : isS ? 9 : 6;
+        const pw = isTc87 ? 16 : isSunder ? 14 : isM ? 12 : isS ? 9 : 6;
         ctx.fillRect(d.x - pw / 2, d.y - pillarHeight, pw, pillarHeight);
         ctx.restore();
       }
@@ -4366,7 +4821,11 @@ export class CombatEngine {
       if (!sh.used) drawMarker(sh.x, sh.y, sh.color, sh.shortLabel);
     }
     for (const d of run.worldDrops) {
-      if (d.type === "equipment" && d.item?.rarity === "mythic") {
+      if (d.type === "equipment" && d.item?.mythicTier === "tc87") {
+        drawMarker(d.x, d.y, "#e879f9", "太古");
+      } else if (d.type === "charm" && d.charm?.isSunder) {
+        drawMarker(d.x, d.y, "#c084fc", "破免");
+      } else if (d.type === "equipment" && d.item?.rarity === "mythic") {
         drawMarker(d.x, d.y, data.treasure.rarities.mythic.color, "神話");
       } else if (d.type === "equipment" && d.item?.rarity === "set") {
         drawMarker(d.x, d.y, data.treasure.rarities.set?.color || "#4ade80", "套裝");

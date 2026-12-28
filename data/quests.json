@@ -1,0 +1,545 @@
+{
+  "schemaVersion": 2,
+  "quests": [
+    {
+      "id": "q_mortal_ch1",
+      "order": 1,
+      "chapter": 1,
+      "difficultyId": "mortal",
+      "name": "霜原試煉",
+      "title": "凡塵・第 1 章",
+      "description": "通關凡塵「1-2 雷暴裂谷」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "midgard_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "freeRespecs": 1
+      },
+      "rewardSummary": "永久神格點數 +1、免費洗點券 +1"
+    },
+    {
+      "id": "q_eclipse_ch1",
+      "order": 2,
+      "chapter": 1,
+      "difficultyId": "eclipse",
+      "name": "霜原試煉",
+      "title": "蝕月・第 1 章",
+      "description": "通關蝕月「1-2 雷暴裂谷」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "midgard_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "freeRespecs": 1
+      },
+      "rewardSummary": "永久神格點數 +1、免費洗點券 +1"
+    },
+    {
+      "id": "q_judgment_ch1",
+      "order": 3,
+      "chapter": 1,
+      "difficultyId": "judgment",
+      "name": "霜原試煉",
+      "title": "神譴・第 1 章",
+      "description": "通關神譴「1-2 雷暴裂谷」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "midgard_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "freeRespecs": 1
+      },
+      "rewardSummary": "永久神格點數 +1、免費洗點券 +1"
+    },
+    {
+      "id": "q_mortal_ch2",
+      "order": 4,
+      "chapter": 2,
+      "difficultyId": "mortal",
+      "name": "靈丹鑄體",
+      "title": "凡塵・第 2 章",
+      "description": "通關凡塵「2-2 九天祭臺」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "kunlun_2"
+      },
+      "rewards": {
+        "stats": {
+          "maxHp": 35
+        }
+      },
+      "rewardSummary": "永久最大生命 +35"
+    },
+    {
+      "id": "q_eclipse_ch2",
+      "order": 5,
+      "chapter": 2,
+      "difficultyId": "eclipse",
+      "name": "靈丹鑄體",
+      "title": "蝕月・第 2 章",
+      "description": "通關蝕月「2-2 九天祭臺」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "kunlun_2"
+      },
+      "rewards": {
+        "stats": {
+          "maxHp": 60
+        }
+      },
+      "rewardSummary": "永久最大生命 +60"
+    },
+    {
+      "id": "q_judgment_ch2",
+      "order": 6,
+      "chapter": 2,
+      "difficultyId": "judgment",
+      "name": "靈丹鑄體",
+      "title": "神譴・第 2 章",
+      "description": "通關神譴「2-2 九天祭臺」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "kunlun_2"
+      },
+      "rewards": {
+        "stats": {
+          "maxHp": 95
+        }
+      },
+      "rewardSummary": "永久最大生命 +95"
+    },
+    {
+      "id": "q_mortal_ch3",
+      "order": 7,
+      "chapter": 3,
+      "difficultyId": "mortal",
+      "name": "神匠開孔",
+      "title": "凡塵・第 3 章",
+      "description": "通關凡塵「3-2 雷霆絕巔」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "olympus_2"
+      },
+      "rewards": {
+        "socketPunches": 1
+      },
+      "rewardSummary": "神鑄滿孔鑿 +1"
+    },
+    {
+      "id": "q_eclipse_ch3",
+      "order": 8,
+      "chapter": 3,
+      "difficultyId": "eclipse",
+      "name": "神匠開孔",
+      "title": "蝕月・第 3 章",
+      "description": "通關蝕月「3-2 雷霆絕巔」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "olympus_2"
+      },
+      "rewards": {
+        "socketPunches": 1
+      },
+      "rewardSummary": "神鑄滿孔鑿 +1"
+    },
+    {
+      "id": "q_judgment_ch3",
+      "order": 9,
+      "chapter": 3,
+      "difficultyId": "judgment",
+      "name": "神匠開孔",
+      "title": "神譴・第 3 章",
+      "description": "通關神譴「3-2 雷霆絕巔」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "olympus_2"
+      },
+      "rewards": {
+        "socketPunches": 1
+      },
+      "rewardSummary": "神鑄滿孔鑿 +1"
+    },
+    {
+      "id": "q_mortal_ch4",
+      "order": 10,
+      "chapter": 4,
+      "difficultyId": "mortal",
+      "name": "真理銘文",
+      "title": "凡塵・第 4 章",
+      "description": "通關凡塵「4-2 日蝕方尖碑」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "duat_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "currencies": {
+          "chaosOrb": 3
+        }
+      },
+      "rewardSummary": "永久神格點數 +1、重鑄混沌石 ×3"
+    },
+    {
+      "id": "q_eclipse_ch4",
+      "order": 11,
+      "chapter": 4,
+      "difficultyId": "eclipse",
+      "name": "真理銘文",
+      "title": "蝕月・第 4 章",
+      "description": "通關蝕月「4-2 日蝕方尖碑」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "duat_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "currencies": {
+          "chaosOrb": 5
+        }
+      },
+      "rewardSummary": "永久神格點數 +1、重鑄混沌石 ×5"
+    },
+    {
+      "id": "q_judgment_ch4",
+      "order": 12,
+      "chapter": 4,
+      "difficultyId": "judgment",
+      "name": "真理銘文",
+      "title": "神譴・第 4 章",
+      "description": "通關神譴「4-2 日蝕方尖碑」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "duat_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "currencies": {
+          "chaosOrb": 8
+        }
+      },
+      "rewardSummary": "永久神格點數 +1、重鑄混沌石 ×8"
+    },
+    {
+      "id": "q_mortal_ch5",
+      "order": 13,
+      "chapter": 5,
+      "difficultyId": "mortal",
+      "name": "聖火鍛爐",
+      "title": "凡塵・第 5 章",
+      "description": "通關凡塵「5-2 崩毀聖座」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "empyrean_2"
+      },
+      "rewards": {
+        "runes": [
+          {
+            "tier": 2,
+            "count": 2
+          }
+        ],
+        "currencies": {
+          "hellfireShard": 2
+        }
+      },
+      "rewardSummary": "T2 符文 ×2、獄火碎片 ×2"
+    },
+    {
+      "id": "q_eclipse_ch5",
+      "order": 14,
+      "chapter": 5,
+      "difficultyId": "eclipse",
+      "name": "聖火鍛爐",
+      "title": "蝕月・第 5 章",
+      "description": "通關蝕月「5-2 崩毀聖座」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "empyrean_2"
+      },
+      "rewards": {
+        "runes": [
+          {
+            "tier": 3,
+            "count": 2
+          }
+        ],
+        "currencies": {
+          "hellfireShard": 4
+        }
+      },
+      "rewardSummary": "T3 符文 ×2、獄火碎片 ×4"
+    },
+    {
+      "id": "q_judgment_ch5",
+      "order": 15,
+      "chapter": 5,
+      "difficultyId": "judgment",
+      "name": "聖火鍛爐",
+      "title": "神譴・第 5 章",
+      "description": "通關神譴「5-2 崩毀聖座」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "empyrean_2"
+      },
+      "rewards": {
+        "runes": [
+          {
+            "tier": 4,
+            "count": 1
+          },
+          {
+            "tier": 3,
+            "count": 2
+          }
+        ],
+        "currencies": {
+          "hellfireShard": 6
+        }
+      },
+      "rewardSummary": "T4 符文 ×1、T3 符文 ×2、獄火碎片 ×6"
+    },
+    {
+      "id": "q_mortal_ch6",
+      "order": 16,
+      "chapter": 6,
+      "difficultyId": "mortal",
+      "name": "黃泉抗厄",
+      "title": "凡塵・第 6 章",
+      "description": "通關凡塵「6-2 八岐祭池」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "yomi_2"
+      },
+      "rewards": {
+        "stats": {
+          "statusResist": 0.05,
+          "armor": 10
+        }
+      },
+      "rewardSummary": "狀態抗性 +5%、護甲 +10"
+    },
+    {
+      "id": "q_eclipse_ch6",
+      "order": 17,
+      "chapter": 6,
+      "difficultyId": "eclipse",
+      "name": "黃泉抗厄",
+      "title": "蝕月・第 6 章",
+      "description": "通關蝕月「6-2 八岐祭池」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "yomi_2"
+      },
+      "rewards": {
+        "stats": {
+          "statusResist": 0.06,
+          "armorPenaltyResist": 0.04
+        }
+      },
+      "rewardSummary": "狀態抗性 +6%、護甲壓制抵消 +4%"
+    },
+    {
+      "id": "q_judgment_ch6",
+      "order": 18,
+      "chapter": 6,
+      "difficultyId": "judgment",
+      "name": "黃泉抗厄",
+      "title": "神譴・第 6 章",
+      "description": "通關神譴「6-2 八岐祭池」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "yomi_2"
+      },
+      "rewards": {
+        "stats": {
+          "statusResist": 0.07,
+          "armorPenaltyResist": 0.06
+        }
+      },
+      "rewardSummary": "狀態抗性 +7%、護甲壓制抵消 +6%"
+    },
+    {
+      "id": "q_mortal_ch7",
+      "order": 19,
+      "chapter": 7,
+      "difficultyId": "mortal",
+      "name": "修羅戰魂",
+      "title": "凡塵・第 7 章",
+      "description": "通關凡塵「7-2 十首王城」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "naraka_2"
+      },
+      "rewards": {
+        "stats": {
+          "damagePct": 0.05,
+          "bossDamagePct": 0.05
+        }
+      },
+      "rewardSummary": "全神力傷害 +5%、對首領／精英傷 +5%"
+    },
+    {
+      "id": "q_eclipse_ch7",
+      "order": 20,
+      "chapter": 7,
+      "difficultyId": "eclipse",
+      "name": "修羅戰魂",
+      "title": "蝕月・第 7 章",
+      "description": "通關蝕月「7-2 十首王城」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "naraka_2"
+      },
+      "rewards": {
+        "stats": {
+          "damagePct": 0.07,
+          "bossDamagePct": 0.07
+        }
+      },
+      "rewardSummary": "全神力傷害 +7%、對首領／精英傷 +7%"
+    },
+    {
+      "id": "q_judgment_ch7",
+      "order": 21,
+      "chapter": 7,
+      "difficultyId": "judgment",
+      "name": "修羅戰魂",
+      "title": "神譴・第 7 章",
+      "description": "通關神譴「7-2 十首王城」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "naraka_2"
+      },
+      "rewards": {
+        "stats": {
+          "damagePct": 0.1,
+          "bossDamagePct": 0.1
+        }
+      },
+      "rewardSummary": "全神力傷害 +10%、對首領／精英傷 +10%"
+    },
+    {
+      "id": "q_mortal_ch8",
+      "order": 22,
+      "chapter": 8,
+      "difficultyId": "mortal",
+      "name": "降神登階",
+      "title": "凡塵・第 8 章",
+      "description": "通關凡塵「8-2 星淵王座」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "mortal",
+        "stageId": "abyss_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "mythicBox": {
+          "tiers": [
+            "normal",
+            "exceptional"
+          ],
+          "ilvl": 24
+        }
+      },
+      "rewardSummary": "永久神格點數 +1、凡品／靈品暗金禮匣 ×1"
+    },
+    {
+      "id": "q_eclipse_ch8",
+      "order": 23,
+      "chapter": 8,
+      "difficultyId": "eclipse",
+      "name": "降神登階",
+      "title": "蝕月・第 8 章",
+      "description": "通關蝕月「8-2 星淵王座」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "eclipse",
+        "stageId": "abyss_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "mythicBox": {
+          "tiers": [
+            "exceptional"
+          ],
+          "ilvl": 48
+        },
+        "sunderCharmTier": 1
+      },
+      "rewardSummary": "永久神格點數 +1、靈品暗金禮匣 ×1、隨機 T1 破免板 ×1"
+    },
+    {
+      "id": "q_judgment_ch8",
+      "order": 24,
+      "chapter": 8,
+      "difficultyId": "judgment",
+      "name": "降神登階",
+      "title": "神譴・第 8 章",
+      "description": "通關神譴「8-2 星淵王座」。",
+      "condition": {
+        "type": "stage_clear",
+        "difficultyId": "judgment",
+        "stageId": "abyss_2"
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "mythicBox": {
+          "tiers": [
+            "elite"
+          ],
+          "ilvl": 72
+        }
+      },
+      "rewardSummary": "永久神格點數 +1、聖品・菁英暗金禮匣 ×1"
+    },
+    {
+      "id": "fear_t1_crown",
+      "order": 25,
+      "chapter": 9,
+      "difficultyId": "fear",
+      "name": "破界冠冕",
+      "title": "終局・恐懼 T1",
+      "description": "首次通關「恐懼領域 T1」。",
+      "condition": {
+        "type": "fear_tier",
+        "minTier": 1
+      },
+      "rewards": {
+        "skillPoints": 1,
+        "socketPunches": 1,
+        "runes": [
+          {
+            "tier": 4,
+            "count": 1
+          }
+        ]
+      },
+      "rewardSummary": "永久神格點數 +1、神鑄滿孔鑿 +1、隨機 T4 符文 ×1"
+    }
+  ]
+}

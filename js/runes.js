@@ -273,8 +273,8 @@ export function evaluateRunewordSequence(slot, totalSockets, runeIds, data) {
 }
 
 export function previewNextSocket(item, nextRuneId, data) {
-  if (!item || item.rarity !== "normal" || (item.sockets || 0) <= 0) {
-    return { canPreview: false, reason: "僅限有孔白／灰底材可組符文之語。" };
+  if (!item || (item.sockets || 0) <= 0 || item.rarity === "runeword") {
+    return { canPreview: false, reason: "請選擇尚有空孔的未完成裝備。" };
   }
   const current = Array.isArray(item.socketedRunes) ? item.socketedRunes : [];
   if (current.length >= item.sockets) {
@@ -282,6 +282,9 @@ export function previewNextSocket(item, nextRuneId, data) {
   }
   const nextSeq = nextRuneId ? [...current, nextRuneId] : [...current];
   const remainingAfter = item.sockets - nextSeq.length;
+  if (item.rarity !== "normal") {
+    return { canPreview: true, willComplete: false, nonRunewordMode: true, remainingAfter, sequence: nextSeq, evalRes: null };
+  }
   if (remainingAfter === 0) {
     const evalRes = evaluateRunewordSequence(item.slot, item.sockets, nextSeq, data);
     return { canPreview: true, willComplete: true, remainingAfter: 0, sequence: nextSeq, evalRes };
@@ -299,10 +302,10 @@ export function canSocketRuneIntoItem(persistent, item, runeId, data) {
   if (!item) return { ok: false, reason: "請先選擇裝備底材。" };
   if (item.identified === false) return { ok: false, reason: "未鑑定裝備不可鑲嵌。" };
   if (item.corrupted) return { ok: false, reason: "已被神火鎖定的裝備不可鑲嵌。" };
-  if (item.rarity !== "normal") {
-    return { ok: false, reason: "符文之語僅限白／灰底材鑲嵌。" };
+  if (item.rarity === "runeword") {
+    return { ok: false, reason: "已完成之符文之語不可再鑲嵌。" };
   }
-  if ((item.sockets || 0) <= 0) return { ok: false, reason: "此底材沒有鑲孔。" };
+  if ((item.sockets || 0) <= 0) return { ok: false, reason: "此裝備沒有鑲孔。" };
   const current = Array.isArray(item.socketedRunes) ? item.socketedRunes : [];
   if (current.length >= item.sockets) return { ok: false, reason: "鑲孔已滿。" };
   const runeDef = data.maps?.runes?.get(runeId);
@@ -325,7 +328,7 @@ export function socketRuneIntoItem(persistent, item, runeId, data, rng = Math.ra
   let runewordFormed = null;
   let mode = null;
 
-  if (item.socketedRunes.length === item.sockets) {
+  if (item.rarity === "normal" && item.socketedRunes.length === item.sockets) {
     const evalRes = evaluateRunewordSequence(item.slot, item.sockets, item.socketedRunes, data);
     if (evalRes.matched) {
       const rw = localWeightedPick(evalRes.candidates, (x) => x.weight || 1, rng) || evalRes.candidates[0];

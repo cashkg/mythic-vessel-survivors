@@ -1,6 +1,10 @@
 {
   "schemaVersion": 2,
-  "equipSlots": ["weapon", "armor", "helm"],
+  "equipSlots": [
+    "weapon",
+    "armor",
+    "helm"
+  ],
   "repairCostBase": 60,
   "repairCostPerLevel": 25,
   "runewordAuraShareRatio": 0.5,
@@ -29,9 +33,18 @@
       "aura": {
         "name": "堅壁力場",
         "description": "提升導體護甲、生命回復與最大生命。",
-        "base": { "armor": 14, "hpRegen": 2.2, "maxHp": 40 },
-        "perLevel": { "armor": 0.9, "hpRegen": 0.14, "maxHp": 3.5 }
-      }
+        "base": {
+          "armor": 14,
+          "hpRegen": 2.2,
+          "maxHp": 40
+        },
+        "perLevel": {
+          "armor": 0.9,
+          "hpRegen": 0.14,
+          "maxHp": 3.5
+        }
+      },
+      "element": "physical"
     },
     {
       "id": "merc_gunner",
@@ -47,7 +60,7 @@
       "baseDmg": 34,
       "dmgPerLevel": 5.8,
       "baseArmor": 18,
-      "armorPerLevel": 2.0,
+      "armorPerLevel": 2,
       "attackCooldown": 0.78,
       "attackRange": 360,
       "projectileSpeed": 520,
@@ -56,9 +69,18 @@
       "aura": {
         "name": "超頻脈衝",
         "description": "提升導體攻速、暴擊率與暴擊傷害。",
-        "base": { "attackSpeedPct": 0.08, "critChance": 0.04, "critDamage": 0.12 },
-        "perLevel": { "attackSpeedPct": 0.004, "critChance": 0.0015, "critDamage": 0.008 }
-      }
+        "base": {
+          "attackSpeedPct": 0.08,
+          "critChance": 0.04,
+          "critDamage": 0.12
+        },
+        "perLevel": {
+          "attackSpeedPct": 0.004,
+          "critChance": 0.0015,
+          "critDamage": 0.008
+        }
+      },
+      "element": "lightning"
     },
     {
       "id": "merc_astral",
@@ -83,9 +105,18 @@
       "aura": {
         "name": "星軌諧振",
         "description": "提升導體冷卻縮減、神力傷害與範圍擴大。",
-        "base": { "cooldownReduction": 0.05, "damagePct": 0.09, "areaPct": 0.06 },
-        "perLevel": { "cooldownReduction": 0.002, "damagePct": 0.005, "areaPct": 0.003 }
-      }
+        "base": {
+          "cooldownReduction": 0.05,
+          "damagePct": 0.09,
+          "areaPct": 0.06
+        },
+        "perLevel": {
+          "cooldownReduction": 0.002,
+          "damagePct": 0.005,
+          "areaPct": 0.003
+        }
+      },
+      "element": "shadow"
     }
   ]
 }

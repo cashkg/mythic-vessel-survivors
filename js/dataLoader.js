@@ -18,6 +18,7 @@ export const DATA_FILES = Object.freeze({
   runewords: "runewords.json",
   charms: "charms.json",
   mercenaries: "mercenaries.json",
+  quests: "quests.json",
 });
 
 const REQUIRED_KEYS = Object.freeze({
@@ -35,6 +36,7 @@ const REQUIRED_KEYS = Object.freeze({
   runewords: ["triggerRules", "runewords"],
   charms: ["gridWidth", "gridHeight", "shapes", "prefixes", "suffixes"],
   mercenaries: ["equipSlots", "models"],
+  quests: ["quests"],
 });
 
 export function buildDataMaps(raw) {
@@ -272,6 +274,32 @@ export function buildDataMaps(raw) {
     mercenaryOrder.push(m);
   }
 
+  const quests = [...(raw.quests?.quests || [])].sort((a, b) => (a.order || 0) - (b.order || 0));
+  const questsById = new Map();
+  for (const q of quests) questsById.set(q.id, q);
+
+  const mythicsByTier = new Map([
+    ["normal", []],
+    ["exceptional", []],
+    ["elite", []],
+    ["tc87", []],
+  ]);
+  for (const m of activeMythics) {
+    const t = m.mythicTier || "exceptional";
+    if (!mythicsByTier.has(t)) mythicsByTier.set(t, []);
+    mythicsByTier.get(t).push(m);
+  }
+
+  const sunderCharmsByElement = new Map();
+  for (const sc of raw.charms?.sunderCharms?.definitions || []) {
+    sunderCharmsByElement.set(sc.element, sc);
+  }
+
+  const damageElements = new Map();
+  for (const [elId, elDef] of Object.entries(raw.realms?.damageElements || {})) {
+    damageElements.set(elId, elDef);
+  }
+
   return {
     ...raw,
     maps: {
@@ -291,6 +319,7 @@ export function buildDataMaps(raw) {
       affixesById,
       mythics,
       activeMythics,
+      mythicsByTier,
       resonances,
       activeResonances,
       equipmentSets,
@@ -318,6 +347,10 @@ export function buildDataMaps(raw) {
       runewords,
       runewordsBySockets,
       charmShapes,
+      sunderCharmsByElement,
+      damageElements,
+      quests,
+      questsById,
     },
   };
 }

@@ -7,7 +7,7 @@
  * - 完整 8 配方重鑄方塊、神諭手冊（圖鑑／實戰檔位表）、純顏色過濾器與浮動掛機按鈕
  */
 
-import { canPlaceCharmInBox, collectActiveCharmStats } from "./charms.js";
+import { canPlaceCharmInBox, collectActiveCharmStats, collectActiveSunderMap } from "./charms.js";
 import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from "./codex.js";
 import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
 import { formatStatValue, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible } from "./loot.js";
@@ -19,6 +19,12 @@ import {
   getMercRepairCost,
 } from "./mercenary.js";
 import { getCoreHudDescriptor } from "./pantheonCore.js";
+import {
+  getCharacterQuestBonuses,
+  getClaimableQuests,
+  isQuestClaimed,
+  isQuestCompleted,
+} from "./quests.js";
 import {
   canConvertRune,
   canSocketRuneIntoItem,
@@ -129,23 +135,49 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   function showMythicBanner(item, kind = "mythic") {
     if (!mythicBanner || !item) return;
     if (mythicTimer) clearTimeout(mythicTimer);
-    const isRuneword = kind === "runeword" || item.rarity === "runeword";
-    const isRune = kind === "rune";
-    const isSet = !isRune && !isRuneword && (kind === "set" || item.rarity === "set");
+    const isSunder = kind === "sunder" || Boolean(item.isSunder);
+    const isRune = !isSunder && kind === "rune";
+    const isRuneword = !isSunder && !isRune && (kind === "runeword" || item.rarity === "runeword");
+    const isTc87 = !isSunder && !isRune && !isRuneword && (kind === "tc87" || item.mythicTier === "tc87");
+    const isSet = !isSunder && !isRune && !isRuneword && !isTc87 && (kind === "set" || item.rarity === "set");
     mythicBanner.classList.toggle("set-banner", isSet);
-    mythicBanner.classList.toggle("rw-banner", isRuneword && !isRune);
+    mythicBanner.classList.toggle("rw-banner", isRuneword);
     mythicBanner.classList.toggle("rune-banner", isRune);
+    mythicBanner.classList.toggle("tc87-banner", isTc87);
+    mythicBanner.classList.toggle("sunder-banner", isSunder);
     const isUnid = item.identified === false;
-    const dispName = isUnid ? `未鑑定${item.baseName}` : item.name;
-    const kicker = isRune
+    const dispName = isSunder
+      ? isUnid
+        ? "未鑑定破免咒符"
+        : item.name
+      : isUnid
+      ? `未鑑定${item.baseName}`
+      : item.name;
+    const kicker = isSunder
+      ? "SUNDER CHARM ACQUIRED"
+      : isTc87
+      ? "TC87 ANCIENT MYTHIC"
+      : isRune
       ? "HIGH RUNE ACQUIRED"
       : isRuneword
       ? "RUNEWORD FORMED"
       : isSet
       ? "SET PIECE ACQUIRED"
       : "MYTHIC RELIC ACQUIRED";
-    const prefix = isRune ? "高階符文" : isRuneword ? "符文之語" : isSet ? "套裝降臨" : "神話降臨";
-    const iconHtml = isRune ? `<span class="mb-glyph">${escapeHtml(item.icon || "◈")}</span>` : itemIconHtml(item, "mb-icon");
+    const prefix = isSunder
+      ? "破免咒符降臨"
+      : isTc87
+      ? "太古菁英降臨"
+      : isRune
+      ? "高階符文"
+      : isRuneword
+      ? "符文之語"
+      : isSet
+      ? "套裝降臨"
+      : "神話降臨";
+    const iconHtml = isRune || isSunder
+      ? `<span class="mb-glyph">${escapeHtml(item.icon || (isSunder ? "❖" : "◈"))}</span>`
+      : itemIconHtml(item, "mb-icon");
     mythicBanner.innerHTML = `
       ${iconHtml}
       <div class="mb-text">
@@ -336,6 +368,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       `;
     }
     const lines = [];
+    if (item.rarity === "mythic") {
+      const mTier = item.mythicTier || "exceptional";
+      const mTierLabel = item.mythicTierLabel || "靈品暗金";
+      const perfBadge = item.isPerfectRoll
+        ? `<span class="perfect-roll-badge">★ 完美 Roll</span>`
+        : Number.isFinite(item.perfectionPct)
+        ? `<span class="roll-perf-pill">完美度 ${item.perfectionPct}%</span>`
+        : "";
+      lines.push(
+        `<div class="mythic-tier-row"><span class="mythic-tier-badge tier-${escapeHtml(mTier)}">${escapeHtml(mTierLabel)}</span>${perfBadge}</div>`
+      );
+    }
     if (item.rarity === "runeword" && item.runewordMode) {
       const mLabel = item.runewordMode === "B1" ? "B1 純系神諭" : "B2 異系共鳴";
       lines.push(`<div class="stat-implicit"><span class="rw-mode-badge ${item.runewordMode === "B2" ? "b2" : ""}">${mLabel}</span>八神系混池符文之語</div>`);
@@ -380,8 +424,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       else if (af.kind === "crafted") tierBadge = `<span class="tier-tag tier-c">鍛</span>`;
       else if (af.tier === 0) tierBadge = `<span class="tier-tag tier-m0">頂</span>`;
       else if (af.tier > 0) tierBadge = `<span class="tier-tag">T${af.tier}</span>`;
+      const rangeHint =
+        Number.isFinite(af.rollMin) && Number.isFinite(af.rollMax) && af.rollMax > af.rollMin
+          ? `<span class="roll-range-hint">[${escapeHtml(formatStatValue(af.stat, af.rollMin, data))} ~ ${escapeHtml(formatStatValue(af.stat, af.rollMax, data))}]</span>`
+          : "";
       lines.push(
-        `<div class="stat-affix">${tierBadge}${escapeHtml(getStatLabel(af.stat, data))} ${escapeHtml(formatStatValue(af.stat, af.value, data))}${tag}</div>`
+        `<div class="stat-affix">${tierBadge}${escapeHtml(getStatLabel(af.stat, data))} ${escapeHtml(formatStatValue(af.stat, af.value, data))}${rangeHint}${tag}</div>`
       );
     }
     if (item.corruption) {
@@ -758,6 +806,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         : `<button class="btn btn-primary" disabled>🔒 尚未解鎖恐懼領域</button>`
       : `<button class="btn btn-primary" data-action="start-run">⚔ 出擊：${escapeHtml(diff.shortName)}・${escapeHtml(selectedStage?.name || "")}</button>`;
 
+    const claimableQuestsCount = getClaimableQuests(char, data).length;
+
     townOverlay.innerHTML = `
       <div class="town-shell bevel-panel">
         <header class="town-header">
@@ -790,6 +840,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="tree">
             神格樹${char.unspentPoints > 0 ? ` <span class="badge-dot">+${char.unspentPoints}</span>` : ""}
           </button>
+          <button class="btn btn-secondary" data-action="open-quests">
+            📜 任務${claimableQuestsCount > 0 ? ` <span class="badge-dot">${claimableQuestsCount}</span>` : ""}
+          </button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="gear">
             10格裝備/倉庫 (${char.bag.length}/${bagCap}｜倉${shared.stash.length})${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}
           </button>
@@ -802,7 +855,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="runes">
             32 符文/鑲嵌 (${totalRunes})
           </button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="forge">重鑄 (8配方)</button>
+          <button class="btn btn-secondary" data-action="open-drawer" data-tab="forge">重鑄 (10配方)</button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="altar">共享祭壇</button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="codex">手冊/檔位</button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="filter">過濾/音效</button>
@@ -946,6 +999,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <button class="hud-ico-btn" data-action="go-town" title="返回城鎮">⌂</button>
           </div>
         </div>
+        <div class="immunity-stall-slot" id="hud-stall-slot"></div>
         <div class="hud-bottom">
           <div class="hud-skills">
             <div class="hud-core-slot" id="hud-core-slot"></div>
@@ -998,6 +1052,25 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     if (centerSlot && centerSlot.dataset.lastHtml !== centerHtml) {
       centerSlot.innerHTML = centerHtml;
       centerSlot.dataset.lastHtml = centerHtml;
+    }
+
+    const stallSlot = document.getElementById("hud-stall-slot");
+    let stallHtml = "";
+    if (run.wave?.immunityStallActive) {
+      const els = Array.isArray(run.wave.immunityStallElements) ? run.wave.immunityStallElements : [];
+      const elLabels = els
+        .map((el) => appState.data.maps.damageElements?.get(el)?.shortLabel || el)
+        .join("、");
+      stallHtml = `
+        <div class="immunity-stall-banner" role="status">
+          <span>⚠ 遭遇${elLabels ? `「${escapeHtml(elLabels)}」` : ""}屬性免疫停滯！建議搭配破免咒符或雙屬性技能</span>
+          <button class="btn btn-sm btn-secondary" data-action="go-town">撤回城鎮調裝</button>
+        </div>
+      `;
+    }
+    if (stallSlot && stallSlot.dataset.lastHtml !== stallHtml) {
+      stallSlot.innerHTML = stallHtml;
+      stallSlot.dataset.lastHtml = stallHtml;
     }
 
     const muteBtn = document.getElementById("hud-mute-btn");
@@ -1126,12 +1199,37 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">前往新難度：${escapeHtml(unlockedDiffName)}</button>`;
     }
 
+    const xpSum = run.clearXpSummary;
+    const xpBreakdownHtml =
+      xpSum && xpSum.totalBonusXp > 0
+        ? `
+          <div class="clear-xp-breakdown">
+            <span>局內基礎 <strong>+${xpSum.baseRunXp}</strong></span>
+            <span>通關獎勵 <strong>+${xpSum.clearBonusXp}</strong> (+25%)</span>
+            ${xpSum.firstClearBonusXp > 0 ? `<span>首通加成 <strong>+${xpSum.firstClearBonusXp}</strong> (+60%)</span>` : ""}
+            ${xpSum.fearBreakthroughBonusXp > 0 ? `<span>恐懼破層 <strong>+${xpSum.fearBreakthroughBonusXp}</strong> (+40%)</span>` : ""}
+          </div>
+        `
+        : "";
+    const claimableCount = char ? getClaimableQuests(char, appState.data).length : 0;
+    const questCalloutHtml =
+      claimableCount > 0
+        ? `
+          <div class="clear-quest-callout">
+            <span>📜 已達成 ${claimableCount} 項主線／難度任務！</span>
+            <button class="btn btn-sm btn-primary" data-action="open-quests">📜 立即領取 ${claimableCount} 項任務獎勵</button>
+          </div>
+        `
+        : "";
+
     stageClearOverlay.innerHTML = `
       <div class="modal-card bevel-panel">
         <div class="eyebrow">${isFear ? "FEAR TIER CLEARED" : "STAGE CLEAR"}</div>
         <h2>通關成功：${escapeHtml(titleLabel)}</h2>
         ${unlockBanner}
+        ${questCalloutHtml}
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
+        ${xpBreakdownHtml}
         <div class="summary-grid">
           <div>波次 / 小王<strong>${waveSummaryStr}</strong></div>
           <div>擊殺 / 精英<strong>${run.kills} / ${run.elitesKilled}</strong></div>
@@ -1218,7 +1316,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const dead = Boolean(char.merc?.dead);
     const gold = shared.currencies?.gold || 0;
     const autoRepair = shared.bot?.autoRepairMerc !== false;
-    const sharePct = Math.round((data.mercenaries?.runewordAuraShareRatio ?? 0.5) * 100);
+    const sharePct = Math.round((aura.runewordShareRatio ?? data.mercenaries?.runewordAuraShareRatio ?? 0.5) * 100);
 
     const slotLabels = { weapon: "武器", armor: "法衣", helm: "頭冠" };
 
@@ -1365,7 +1463,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const gearSkillBonus = Math.max(0, stats.skillLevelsByPantheon[char.pantheonId] || 0);
     const invested = getInvestedPointsTotal(char);
     const respecCost = getDivinityRespecCost(char, data);
-    const canRespec = invested > 0 && (shared.currencies.gold || 0) >= respecCost;
+    const freeRespecs = Math.max(0, Math.round(Number(char.freeRespecs) || 0));
+    const canRespec = invested > 0 && (freeRespecs > 0 || (shared.currencies.gold || 0) >= respecCost);
     const branches = data.maps.branchesByPantheon.get(char.pantheonId) || [];
     const pantheonNodes = data.maps.treeNodesByPantheon.get(char.pantheonId) || [];
     const maxActiveSlots = getMaxActiveSkillSlots(char, data);
@@ -1558,7 +1657,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="tree-summary-right">
           <div class="pts-pill ${char.unspentPoints > 0 ? "glow" : ""}">可用：<strong>${char.unspentPoints}</strong> 點</div>
           <button class="btn btn-sm btn-danger-ghost" data-action="respec-tree" ${canRespec ? "" : "disabled"}>
-            洗點 ◎ ${respecCost}
+            ${freeRespecs > 0 ? `免費洗點 (剩 ${freeRespecs} 張)` : `洗點 ◎ ${respecCost}`}
           </button>
         </div>
       </div>
@@ -1941,12 +2040,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         const ch = entry.charm;
         if (!ch) return "";
         const isSel = selCharm?.id === ch.id;
+        const sunderCls = ch.isSunder ? "sunder-charm-card" : "";
         return `
-          <button type="button" class="charm-placed ${isSel ? "sel" : ""}"
+          <button type="button" class="charm-placed ${sunderCls} ${isSel ? "sel" : ""}"
             style="grid-column:${entry.x + 1} / span ${ch.w};grid-row:${entry.y + 1} / span ${ch.h};--cc:${ch.color || "#60a5fa"}"
             data-action="select-charm" data-charm-id="${escapeHtml(ch.id)}"
             title="${escapeHtml(ch.name)} (${ch.w}×${ch.h})">
             <span class="charm-placed-ico">${escapeHtml(ch.icon || "◆")}</span>
+            ${ch.isSunder ? `<span class="sunder-tier-tag">T${ch.sunderTier || 1}</span>` : ""}
             <span class="charm-placed-lbl">${escapeHtml(ch.name)}</span>
             <span class="charm-placed-dim">${ch.w}×${ch.h}</span>
           </button>
@@ -1955,12 +2056,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       .join("");
 
     const activeStats = collectActiveCharmStats(char);
+    const activeSunderMap = collectActiveSunderMap(char, data);
+    const activeStatPills = Object.entries(activeStats).map(
+      ([stat, val]) => `<span>${escapeHtml(getStatLabel(stat, data))} <strong>${escapeHtml(formatStatValue(stat, val, data))}</strong></span>`
+    );
+    const activeSunderPills = Object.entries(activeSunderMap?.byElement || {}).map(([el, entry]) => {
+      const sDef = data.maps.sunderCharmsByElement?.get(el);
+      const trans = sDef?.tagTransition || `${el}破免`;
+      return `<span style="color:#e9d5ff">❖ ${escapeHtml(trans)} <strong>(T${entry.tier || 1})</strong></span>`;
+    });
     const activeTotalsHtml =
-      Object.keys(activeStats).length === 0
+      activeStatPills.length === 0 && activeSunderPills.length === 0
         ? `<span class="muted-sm">尚未放入任何生效咒符。</span>`
-        : Object.entries(activeStats)
-            .map(([stat, val]) => `<span>${escapeHtml(getStatLabel(stat, data))} <strong>${escapeHtml(formatStatValue(stat, val, data))}</strong></span>`)
-            .join("");
+        : [...activeSunderPills, ...activeStatPills].join("");
 
     const unidCharmCount = shared.charmBag.filter((c) => c && c.identified === false).length;
 
@@ -1968,20 +2076,30 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       ? (() => {
           const isUnid = selCharm.identified === false;
           const shapeDef = data.maps.charmShapes?.get(selCharm.shapeId);
+          const isSunder = Boolean(selCharm.isSunder);
+          const meta = selCharm.sunderMeta || {};
+          const curSunderTier = Math.max(1, Math.round(Number(selCharm.sunderTier) || 1));
+          const bodyStatsHtml = isUnid
+            ? `<div class="stat-unid-mask">✦ 尚未鑑定，無法放入咒符匣${isSunder ? "或升階" : "或重洗"}。</div>`
+            : isSunder
+            ? `
+              <div class="stat-line" style="color:#f3e8ff"><strong>${escapeHtml(selCharm.tagTransition || "免疫 → 破免")}</strong> · <span class="sunder-tier-tag">T${curSunderTier} ${escapeHtml(selCharm.sunderTierPrefix || "")}</span></div>
+              <div class="stat-line">敵人殘餘抗性：<strong>${Math.round((meta.enemyResistAfter ?? 0.85) * 100)}%</strong></div>
+              ${meta.sunderBonusDmgPct > 0 ? `<div class="stat-line" style="color:#fde68a">對破免目標增傷：<strong>+${Math.round(meta.sunderBonusDmgPct * 100)}%</strong></div>` : ""}
+              ${meta.elementPenetration > 0 ? `<div class="stat-line" style="color:#bae6fd">對應屬性穿透：<strong>+${Math.round(meta.elementPenetration * 100)}%</strong></div>` : ""}
+              <div class="stat-line" style="color:${curSunderTier >= 3 ? "#86efac" : "#fca5a5"}">代價：${escapeHtml(meta.selfPenaltyText || "")}</div>
+            `
+            : (selCharm.affixes || [])
+                .map((af) => `<div class="stat-line">${escapeHtml(getStatLabel(af.stat, data))} <strong>${escapeHtml(formatStatValue(af.stat, af.value, data))}</strong></div>`)
+                .join("");
           return `
-            <div class="info-card" style="border-color:${selCharm.color || "#60a5fa"};margin-bottom:9px">
+            <div class="info-card ${isSunder ? "sunder-charm-card" : ""}" style="border-color:${selCharm.color || "#60a5fa"};margin-bottom:9px">
               <div class="card-head">
-                <strong style="color:${isUnid ? "#f8fafc" : selCharm.color || "#60a5fa"}">${escapeHtml(selCharm.icon || "◆")} ${escapeHtml(isUnid ? `未鑑定${shapeDef?.name || "咒符"}` : selCharm.name)}</strong>
+                <strong style="color:${isUnid ? "#f8fafc" : selCharm.color || "#60a5fa"}">${escapeHtml(selCharm.icon || "◆")} ${escapeHtml(isUnid ? `未鑑定${isSunder ? "破免咒符" : shapeDef?.name || "咒符"}` : selCharm.name)}</strong>
                 <span class="mini-tag">${charmShapeMiniHtml(selCharm)} ${selCharm.w}×${selCharm.h} · ${selEntry.location === "box" ? "生效中" : "咒符袋"}</span>
               </div>
-              <div class="muted-sm">iLvl ${selCharm.ilvl} · 戰力 ${isUnid ? "？" : selCharm.powerScore} · 不可旋轉</div>
-              ${
-                isUnid
-                  ? `<div class="stat-unid-mask">✦ 尚未鑑定，無法放入咒符匣或重洗。</div>`
-                  : (selCharm.affixes || [])
-                      .map((af) => `<div class="stat-line">${escapeHtml(getStatLabel(af.stat, data))} <strong>${escapeHtml(formatStatValue(af.stat, af.value, data))}</strong></div>`)
-                      .join("")
-              }
+              <div class="muted-sm">iLvl ${selCharm.ilvl} · 戰力 ${isUnid ? "？" : selCharm.powerScore} · 不可旋轉${isSunder ? " · 破免咒符（需置入 4×4 匣生效）" : ""}</div>
+              ${bodyStatsHtml}
               <div class="item-actions" style="margin-top:6px">
                 ${isUnid ? `<button class="btn btn-sm btn-primary" data-action="identify-charm" data-charm-id="${escapeHtml(selCharm.id)}">✦ 鑑定咒符</button>` : ""}
                 ${
@@ -1989,9 +2107,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                     ? `<button class="btn btn-sm btn-secondary" data-action="remove-charm" data-charm-id="${escapeHtml(selCharm.id)}">移回咒符袋</button>`
                     : isUnid
                       ? ""
-                      : `<button class="btn btn-sm btn-secondary" data-action="charm-to-forge" data-charm-id="${escapeHtml(selCharm.id)}">前往重洗</button>`
+                      : isSunder
+                        ? curSunderTier < 3
+                          ? `<button class="btn btn-sm btn-primary" data-action="charm-to-forge" data-charm-id="${escapeHtml(selCharm.id)}" data-is-sunder="1">前往升階</button>`
+                          : `<span class="mini-tag" style="color:#fde68a">★ 已達最高階 T3</span>`
+                        : `<button class="btn btn-sm btn-secondary" data-action="charm-to-forge" data-charm-id="${escapeHtml(selCharm.id)}">前往重洗</button>`
                 }
-                ${selEntry.location === "bag" ? `<button class="btn btn-sm btn-danger" data-action="salvage-charm" data-charm-id="${escapeHtml(selCharm.id)}">拆解</button>` : ""}
+                ${
+                  isSunder
+                    ? `<span class="mini-tag" style="color:#86efac">🔒 受高階保障保護</span>`
+                    : selEntry.location === "bag"
+                    ? `<button class="btn btn-sm btn-danger" data-action="salvage-charm" data-charm-id="${escapeHtml(selCharm.id)}">拆解</button>`
+                    : ""
+                }
               </div>
             </div>
           `;
@@ -2006,15 +2134,16 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               const isUnid = ch.identified === false;
               const isSel = selCharm?.id === ch.id;
               const shapeDef = data.maps.charmShapes?.get(ch.shapeId);
+              const sunderCls = ch.isSunder ? "sunder-charm-card" : "";
               return `
-                <button type="button" class="charm-bag-card ${isSel ? "sel" : ""}"
+                <button type="button" class="charm-bag-card ${sunderCls} ${isSel ? "sel" : ""}"
                   style="--cc:${isUnid ? "#94a3b8" : ch.color || "#60a5fa"}"
                   data-action="select-charm" data-charm-id="${escapeHtml(ch.id)}">
                   <div class="charm-card-top">
                     <span>${charmShapeMiniHtml(ch)} ${ch.w}×${ch.h}</span>
-                    <span>${isUnid ? "？" : `i${ch.ilvl}`}</span>
+                    <span>${ch.isSunder ? `<span class="sunder-tier-tag">T${ch.sunderTier || 1}</span>` : isUnid ? "？" : `i${ch.ilvl}`}</span>
                   </div>
-                  <div class="charm-card-name" style="color:${isUnid ? "#f8fafc" : ch.color || "#60a5fa"}">${escapeHtml(isUnid ? `未鑑定${shapeDef?.name || "咒符"}` : ch.name)}</div>
+                  <div class="charm-card-name" style="color:${isUnid ? "#f8fafc" : ch.color || "#60a5fa"}">${escapeHtml(isUnid ? `未鑑定${ch.isSunder ? "破免咒符" : shapeDef?.name || "咒符"}` : ch.name)}</div>
                 </button>
               `;
             })
@@ -2054,15 +2183,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const selRune = appState.selectedRuneId ? data.maps.runes.get(appState.selectedRuneId) : null;
     const selOwned = selRune ? getRuneCount(persistent, selRune.id) : 0;
 
-    // 篩選目前角色身上與背包中「有孔白／灰底材」
+    // 篩選目前角色身上與背包中「有孔、非符文之語、未鎖定且已鑑定」裝備
     const socketBases = [];
     for (const [slot, eq] of Object.entries(char.equipped || {})) {
-      if (eq && eq.rarity === "normal" && (eq.sockets || 0) > 0 && eq.identified !== false) {
+      if (eq && eq.rarity !== "runeword" && !eq.corrupted && (eq.sockets || 0) > 0 && eq.identified !== false) {
         socketBases.push({ item: eq, tag: `穿戴:${data.maps.slots.get(slot)?.name || slot}` });
       }
     }
     for (const it of char.bag || []) {
-      if (it && it.rarity === "normal" && (it.sockets || 0) > 0 && it.identified !== false) {
+      if (it && it.rarity !== "runeword" && !it.corrupted && (it.sockets || 0) > 0 && it.identified !== false) {
         socketBases.push({ item: it, tag: "背包" });
       }
     }
@@ -2072,12 +2201,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     }
     const selBase = socketBases.find((e) => e.item.id === appState.selectedSocketItemId)?.item || null;
     const preview = selBase && selRune ? previewNextSocket(selBase, selRune.id, data) : null;
-    const socketCheck = selBase && selRune ? canSocketRuneIntoItem(persistent, selBase, selRune.id, data) : { ok: false, reason: "請先準備有孔白／灰底材並選擇符文。" };
+    const socketCheck = selBase && selRune ? canSocketRuneIntoItem(persistent, selBase, selRune.id, data) : { ok: false, reason: "請先準備有孔裝備並選擇符文。" };
 
     let previewClass = "rw-preview-box";
-    let previewText = "選擇有孔白／灰底材與符文，可即時預覽下一次鑲嵌是否觸發 B1／B2 符文之語。";
+    let previewText = "選擇有孔裝備與符文，可即時預覽下一次鑲嵌效果（白／灰底可觸發 B1／B2 符文之語，非白底保留原詞條並追加單枚符文屬性）。";
     if (preview?.canPreview) {
-      if (preview.willComplete && preview.evalRes) {
+      if (preview.nonRunewordMode) {
+        previewText = `✦ 非白底有孔裝備：鑲入後保留原本品質與詞條，僅追加單枚符文屬性（不觸發符文之語），剩餘 ${preview.remainingAfter} 空孔。`;
+      } else if (preview.willComplete && preview.evalRes) {
         if (preview.evalRes.matched) {
           previewClass += preview.evalRes.mode === "B1" ? " hit-b1" : " hit-b2";
           previewText = `✨ ${preview.evalRes.reason}`;
@@ -2108,17 +2239,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <strong>鑲嵌與符文之語工作台（2AB1）</strong>
           <span class="mini-tag">總符文 ${getTotalRuneCount(persistent)}</span>
         </div>
-        <div class="muted-sm">B1 純系神諭：同神系嚴格遞增（2:[1,2] 3:[1,2,3] 4:[1,2,3,4] 6:含T1–T4遞增），保底該系技能 +1。B2 異系共鳴：跨神系非遞減達階級總和（2:3 3:5 4:8 6:14），附帶跨系稀有詞條。兩者皆隨機開出混合池符文之語！</div>
+        <div class="muted-sm">B1 純系神諭：同神系嚴格遞增（2:[1,2] 3:[1,2,3] 4:[1,2,3,4] 6:含T1–T4遞增），保底該系技能 +1。B2 異系共鳴：跨神系非遞減達階級總和（2:3 3:5 4:8 6:14），附帶跨系稀有詞條。非白底有孔裝備（藍／黃／套裝／暗金／手工）僅追加單枚符文屬性，不覆蓋原詞條。</div>
         ${
           socketBases.length === 0
-            ? `<div class="warn-text" style="margin-top:6px">目前角色沒有已鑑定的有孔白／灰底材。可於掉落撿取灰底裝備，或至「重鑄」分頁使用「底材隨機打孔」。</div>`
+            ? `<div class="warn-text" style="margin-top:6px">目前角色沒有已鑑定且未鎖定的有孔裝備。可於掉落撿取灰底裝備，或至「重鑄」分頁使用「底材隨機打孔／神鑄滿孔鑿」。</div>`
             : `<div class="forge-picker" style="margin-top:6px">${socketBases
                 .map(({ item, tag }) => {
                   const isSel = item.id === selBase?.id;
                   const used = (item.socketedRunes || []).length;
+                  const rc = getItemRarityColor(item);
                   return `
-                    <button type="button" class="picker-chip ${isSel ? "selected" : ""}" style="--rc:#9ca3af" data-action="select-socket-item" data-item-id="${escapeHtml(item.id)}">
-                      <span class="picker-top">${itemIconHtml(item, "mini-png")}<span>${escapeHtml(getItemDisplayName(item))}</span></span>
+                    <button type="button" class="picker-chip ${isSel ? "selected" : ""}" style="--rc:${rc}" data-action="select-socket-item" data-item-id="${escapeHtml(item.id)}">
+                      <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span></span>
                       <small>${escapeHtml(tag)} · ${used}/${item.sockets}孔${item.ethereal ? " · 虛質" : ""}</small>
                     </button>
                   `;
@@ -2215,12 +2347,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   function renderCodexTab() {
     const data = appState.data;
     const persistent = appState.persistent;
+    const char = getChar();
     const sub = appState.codexSubTab || "runewords";
     const pFilter = appState.codexPantheonFilter || "all";
     const prog = getCodexProgress(persistent, data);
+    const claimableList = char ? getClaimableQuests(char, data) : [];
 
     const subBar = `
       <div class="codex-subtabs">
+        <button class="btn btn-sm ${sub === "quests" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="quests">主線任務${claimableList.length > 0 ? ` (${claimableList.length})` : ""}</button>
         <button class="btn btn-sm ${sub === "runewords" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="runewords">符文與符文之語</button>
         <button class="btn btn-sm ${sub === "sets" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="sets">套裝與神話</button>
         <button class="btn btn-sm ${sub === "bosses" ? "btn-primary" : "btn-ghost"}" data-action="switch-codex-sub" data-sub="bosses">首領名冊</button>
@@ -2229,7 +2364,78 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     `;
 
     let bodyHtml = "";
-    if (sub === "runewords") {
+    if (sub === "quests") {
+      const allQuests = data.maps.quests || [];
+      const diffFilter = appState.questDiffFilter || "all";
+      const filteredQuests = [...allQuests]
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .filter((q) => {
+          if (diffFilter === "all") return true;
+          if (diffFilter === "fear") return q.condition?.type === "fear_tier";
+          return q.difficultyId === diffFilter;
+        });
+      const qBonuses = char ? getCharacterQuestBonuses(char, data) : {};
+      const bonusEntries = Object.entries(qBonuses)
+        .filter(([, v]) => Number(v) !== 0)
+        .map(([k, v]) => `<span class="bl-pill">${escapeHtml(getStatLabel(k, data))} ${escapeHtml(formatStatValue(k, v, data))}</span>`);
+      const claimedCount = allQuests.filter((q) => isQuestClaimed(char, q.id)).length;
+      const diffFilterChips = [
+        { id: "all", label: `全部 (${allQuests.length})` },
+        { id: "mortal", label: "凡塵" },
+        { id: "eclipse", label: "蝕月" },
+        { id: "judgment", label: "神譴" },
+        { id: "fear", label: "恐懼" },
+      ]
+        .map(
+          (opt) =>
+            `<button class="codex-filter-chip ${diffFilter === opt.id ? "active" : ""}" data-action="filter-quest-diff" data-diff="${opt.id}">${opt.label}</button>`
+        )
+        .join("");
+
+      const questCardsHtml = filteredQuests
+        .map((q) => {
+          const completed = isQuestCompleted(char, q, data);
+          const claimed = isQuestClaimed(char, q.id);
+          const claimable = completed && !claimed;
+          const statusCls = claimed ? "claimed" : claimable ? "claimable" : "pending";
+          const statusTxt = claimed ? "已領取" : claimable ? "可領取" : "進行中";
+          return `
+            <div class="info-card quest-card ${statusCls}">
+              <div class="card-head">
+                <strong>${escapeHtml(q.title)}・${escapeHtml(q.name)}</strong>
+                <span class="quest-status-pill ${statusCls}">${statusTxt}</span>
+              </div>
+              <div class="muted-sm">${escapeHtml(q.description || "")}</div>
+              <div class="quest-foot-row">
+                <span class="stat-line" style="color:${claimed ? "#86efac" : "#fde68a"}">獎勵：${escapeHtml(q.rewardSummary || "")}</span>
+                ${
+                  claimable
+                    ? `<button class="btn btn-sm btn-primary quest-claim-btn" data-action="claim-quest" data-quest-id="${escapeHtml(q.id)}">領取獎勵</button>`
+                    : ""
+                }
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      bodyHtml = `
+        <div class="info-card quest-summary-card">
+          <div class="card-head">
+            <strong>角色永久主線／難度任務（${claimedCount} / ${allQuests.length}）</strong>
+            <button class="btn btn-sm btn-primary" data-action="claim-all-quests" ${claimableList.length === 0 ? "disabled" : ""}>一鍵領取全部 (${claimableList.length})</button>
+          </div>
+          <div class="muted-sm">此角色累計獲得永久獎勵（獨立計算，舊存檔已通關章節可直接領取）：</div>
+          <div class="quest-bonus-pills">
+            ${bonusEntries.join("")}
+            <span class="bl-pill" style="color:#fde68a">免費洗點券 ${char?.freeRespecs || 0}</span>
+            <span class="bl-pill" style="color:#c084fc">神鑄滿孔鑿 ${char?.socketPunches || 0}</span>
+          </div>
+        </div>
+        <div class="codex-filter-bar">${diffFilterChips}</div>
+        <div class="card-list">${questCardsHtml || `<div class="muted-sm">此篩選下無任務。</div>`}</div>
+      `;
+    } else if (sub === "runewords") {
       const rwCards = (data.runewords?.runewords || [])
         .map((rw) => {
           const found = prog.runewords.ids.has(rw.id);
@@ -2340,24 +2546,61 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         })
         .join("");
 
-      const filteredMythics = (data.maps.activeMythics || []).filter((m) => {
-        if (pFilter === "all") return true;
-        if (pFilter === "generic") return false;
-        return m.pantheon === pFilter;
+      const allMythics = data.maps.activeMythics || [];
+      const mTierFilter = appState.codexMythicTierFilter || "all";
+      const tierCounts = { normal: 0, exceptional: 0, elite: 0, tc87: 0 };
+      for (const m of allMythics) {
+        const t = m.mythicTier || "exceptional";
+        tierCounts[t] = (tierCounts[t] || 0) + 1;
+      }
+      const mythicTierChips = [
+        { id: "all", label: `全部 (${allMythics.length})`, color: "#fde68a" },
+        { id: "normal", label: `凡品 (${tierCounts.normal})`, color: "#cbd5e1" },
+        { id: "exceptional", label: `靈品 (${tierCounts.exceptional})`, color: "#fbbf24" },
+        { id: "elite", label: `菁英聖品 (${tierCounts.elite})`, color: "#fb923c" },
+        { id: "tc87", label: `太古菁英 (${tierCounts.tc87})`, color: "#e879f9" },
+      ]
+        .map(
+          (opt) =>
+            `<button class="codex-filter-chip ${mTierFilter === opt.id ? "active" : ""}" style="--fc:${opt.color}" data-action="filter-codex-mythic-tier" data-tier="${opt.id}">${opt.label}</button>`
+        )
+        .join("");
+
+      const filteredMythics = allMythics.filter((m) => {
+        if (pFilter === "generic") {
+          if (m.pantheon) return false;
+        } else if (pFilter !== "all" && m.pantheon !== pFilter) {
+          return false;
+        }
+        if (mTierFilter !== "all" && (m.mythicTier || "exceptional") !== mTierFilter) return false;
+        return true;
       });
       const mythicCards = filteredMythics
         .map((m) => {
           const found = prog.mythics.ids.has(m.id);
-          const pDef = data.maps.pantheons.get(m.pantheon);
+          const pDef = m.pantheon ? data.maps.pantheons.get(m.pantheon) : null;
           const slName = data.maps.slots.get(m.slot)?.name || (m.slot === "ring" ? "指環" : m.slot);
+          const mTier = m.mythicTier || "exceptional";
+          const mTierLabel = m.mythicTierLabel || "靈品暗金";
           const afSummary = (m.fixedAffixes || [])
-            .map((af) => `${getStatLabel(af.stat, data)} ${formatStatValue(af.stat, af.value, data)}`)
+            .map((af) => {
+              const label = getStatLabel(af.stat, data);
+              if (Number.isFinite(af.min) && Number.isFinite(af.max) && af.max > af.min) {
+                return `${label} ${formatStatValue(af.stat, af.min, data)}~${formatStatValue(af.stat, af.max, data)}`;
+              }
+              return `${label} ${formatStatValue(af.stat, af.value, data)}`;
+            })
             .join(" · ");
+          const reqNote = `iLvl ${m.minIlvl || 1}${m.minFearTier ? ` · 恐懼 T${m.minFearTier}+ 限定` : ""}`;
           return `
-            <div class="info-card codex-card ${found ? "" : "undiscovered"}" style="border-color:${found ? "#d97706" : "rgba(148,163,184,0.28)"}">
+            <div class="info-card codex-card ${found ? "" : "undiscovered"}" style="border-color:${mTier === "tc87" ? "#e879f9" : found ? "#d97706" : "rgba(148,163,184,0.28)"}">
               <div class="card-head">
-                <strong style="color:${found ? "#fbbf24" : "#cbd5e1"}">${found ? "★ " : "？ "}${escapeHtml(m.name)}</strong>
-                <span class="mini-tag" style="color:${pDef?.color || "#fbbf24"}">${escapeHtml(pDef?.shortName || "")} · ${escapeHtml(slName)}</span>
+                <strong style="color:${mTier === "tc87" ? "#fef08a" : found ? "#fbbf24" : "#cbd5e1"}">${found ? "★ " : "？ "}${escapeHtml(m.name)}</strong>
+                <span class="mini-tag" style="color:${pDef?.color || "#fbbf24"}">${escapeHtml(pDef?.shortName || "通用")} · ${escapeHtml(slName)}</span>
+              </div>
+              <div class="mythic-tier-row">
+                <span class="mythic-tier-badge tier-${escapeHtml(mTier)}">${escapeHtml(mTierLabel)}</span>
+                <span class="muted-sm">${escapeHtml(reqNote)}${m.innateSockets ? ` · 天生 ${m.innateSockets} 孔` : ""}</span>
               </div>
               ${m.branchName ? `<div class="muted-sm">對應分支：${escapeHtml(m.branchName)}</div>` : ""}
               <div class="stat-line">${escapeHtml(afSummary)}</div>
@@ -2371,14 +2614,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="codex-bar-row">
           <div class="bp-head"><span>綠套裝部件收錄（共 ${allSets.length} 套）</span><strong>${prog.setPieces.found} / ${prog.setPieces.total}</strong></div>
           <div class="bp-track"><div class="bp-fill" style="width:${(prog.setPieces.found / Math.max(1, prog.setPieces.total)) * 100}%"></div></div>
-          <div class="bp-head"><span>暗金神話收錄（八神系 × 三分支）</span><strong>${prog.mythics.found} / ${prog.mythics.total}</strong></div>
+          <div class="bp-head"><span>暗金神話收錄（${allMythics.length} 件 · 四階體系）</span><strong>${prog.mythics.found} / ${prog.mythics.total}</strong></div>
           <div class="bp-track"><div class="bp-fill" style="width:${(prog.mythics.found / Math.max(1, prog.mythics.total)) * 100}%"></div></div>
         </div>
         <div class="codex-filter-bar">${filterChips}</div>
         <div class="section-title">綠套裝（顯示 ${filteredSets.length} 套）</div>
         <div class="card-list">${setCards || `<div class="muted-sm">此篩選下無套裝。</div>`}</div>
         <div class="section-title" style="margin-top:10px">暗金神話裝備（顯示 ${filteredMythics.length} 件）</div>
-        <div class="card-list">${mythicCards || `<div class="muted-sm">通用分類無暗金神話裝備。</div>`}</div>
+        <div class="codex-filter-bar">${mythicTierChips}</div>
+        <div class="card-list">${mythicCards || `<div class="muted-sm">此篩選下無暗金神話裝備。</div>`}</div>
       `;
     } else if (sub === "bosses") {
       const catalog = data.maps.bossCatalogByRealm || [];
@@ -2509,8 +2753,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       appState.selectedForgeItemId = allItems[0]?.item.id || null;
       forge.cancelPending();
     }
-    if (!appState.selectedForgeCharmId || !forge.findCharm(persistent, appState.selectedForgeCharmId)) {
-      appState.selectedForgeCharmId = shared.charmBag[0]?.id || null;
+    const normalBagCharms = shared.charmBag.filter((c) => c && !c.isSunder);
+    const sunderBagCharms = shared.charmBag.filter((c) => c && c.isSunder);
+
+    if (!appState.selectedForgeCharmId || !normalBagCharms.some((c) => c.id === appState.selectedForgeCharmId)) {
+      appState.selectedForgeCharmId = normalBagCharms[0]?.id || null;
+    }
+    if (!appState.selectedSunderCharmId || !sunderBagCharms.some((c) => c.id === appState.selectedSunderCharmId)) {
+      appState.selectedSunderCharmId =
+        sunderBagCharms.find((c) => (c.sunderTier || 1) < 3)?.id || sunderBagCharms[0]?.id || null;
     }
 
     const ownedRunes = (data.runes?.runes || []).filter((r) => getRuneCount(persistent, r.id) > 0);
@@ -2523,6 +2774,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
     const selected = appState.selectedForgeItemId ? forge.findItem(persistent, appState.selectedForgeItemId)?.item : null;
     const selectedCharm = appState.selectedForgeCharmId ? forge.findCharm(persistent, appState.selectedForgeCharmId)?.charm : null;
+    const selectedSunder = appState.selectedSunderCharmId ? forge.findCharm(persistent, appState.selectedSunderCharmId)?.charm : null;
     const pending = forge.getPending(performance.now());
 
     const pickerHtml =
@@ -2571,9 +2823,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
       if (mode === "reroll_charm") {
         const charmPicker =
-          shared.charmBag.length === 0
-            ? `<div class="muted-sm">共享咒符袋中無咒符（匣內咒符請先移出）。</div>`
-            : `<div class="forge-picker" style="margin:6px 0">${shared.charmBag
+          normalBagCharms.length === 0
+            ? `<div class="muted-sm">共享咒符袋中無一般咒符（匣內咒符請先移出；破免咒符請使用「破免板升階」）。</div>`
+            : `<div class="forge-picker" style="margin:6px 0">${normalBagCharms
                 .map((ch) => {
                   const isSel = ch.id === selectedCharm?.id;
                   const isUnid = ch.identified === false;
@@ -2585,7 +2837,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                   `;
                 })
                 .join("")}</div>`;
-        const check = selectedCharm ? forge.canForge(persistent, selectedCharm.id, mode, data) : { ok: false, reason: "請先選擇咒符" };
+        const check = selectedCharm ? forge.canForge(persistent, selectedCharm.id, mode, data) : { ok: false, reason: "請先選擇一般咒符" };
         const isPendingThis = pending && selectedCharm && pending.itemId === selectedCharm.id && pending.mode === mode;
         return `
           <div class="info-card">
@@ -2593,6 +2845,96 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <p class="muted-sm">${escapeHtml(recipe.description)}</p>
             ${charmPicker}
             ${renderCostRow(recipe.costs)}
+            ${!check.ok ? `<div class="warn-text">${escapeHtml(check.reason)}</div>` : ""}
+            <button class="btn ${isPendingThis ? "btn-confirm-pulse" : "btn-primary"}"
+              data-action="forge-execute" data-mode="${mode}" ${!check.ok || forge.isBusy() ? "disabled" : ""}>
+              ${isPendingThis ? `再次點擊確認 ${escapeHtml(recipe.shortName)} (${(pending.remainingMs / 1000).toFixed(1)}s)` : `執行 ${escapeHtml(recipe.shortName)}`}
+            </button>
+          </div>
+        `;
+      }
+
+      if (mode === "upgrade_sunder") {
+        const curTier = Math.max(1, Math.round(Number(selectedSunder?.sunderTier) || 1));
+        const nextTier = Math.min(3, curTier + 1);
+        const nextTierDef = data.charms?.sunderCharms?.tiers?.[String(nextTier)];
+        const upgCost = nextTierDef?.upgradeCost;
+        const reqRuneTier = upgCost?.runeTier || 3;
+        const tierRunes = ownedRunes.filter((r) => (r.tier || 1) === reqRuneTier);
+        if (!tierRunes.some((r) => r.id === appState.selectedSunderRuneId)) {
+          appState.selectedSunderRuneId = tierRunes[0]?.id || "";
+        }
+        const sunderPicker =
+          sunderBagCharms.length === 0
+            ? `<div class="muted-sm">共享咒符袋中無破免咒符（匣內請先移出；蝕月 8-2 任務或蝕月第 6 章起精英/首領掉落）。</div>`
+            : `<div class="forge-picker" style="margin:6px 0">${sunderBagCharms
+                .map((ch) => {
+                  const isSel = ch.id === selectedSunder?.id;
+                  const isUnid = ch.identified === false;
+                  return `
+                    <button type="button" class="picker-chip sunder-charm-card ${isSel ? "selected" : ""}" style="--rc:${isUnid ? "#94a3b8" : ch.color || "#c084fc"}" data-action="forge-select-sunder" data-charm-id="${escapeHtml(ch.id)}">
+                      <span class="picker-top">${charmShapeMiniHtml(ch)} <span>${escapeHtml(isUnid ? "未鑑定破免咒符" : ch.name)}</span></span>
+                      <small>T${ch.sunderTier || 1} · 1×3${isUnid ? " · 未鑑定" : ""}</small>
+                    </button>
+                  `;
+                })
+                .join("")}</div>`;
+        const previewUpgradeHtml =
+          selectedSunder && curTier < 3 && nextTierDef
+            ? `<div class="muted-sm" style="margin:4px 0;color:#e9d5ff">
+                升階預覽：T${curTier} → <strong>T${nextTier} ${escapeHtml(nextTierDef.prefix || "")}</strong>（殘餘抗性 ${Math.round((nextTierDef.enemyResistAfter ?? 0.7) * 100)}%${nextTierDef.sunderBonusDmgPct > 0 ? ` · 增傷 +${Math.round(nextTierDef.sunderBonusDmgPct * 100)}%` : ""}${nextTierDef.elementPenetration > 0 ? ` · 穿透 +${Math.round(nextTierDef.elementPenetration * 100)}%` : ""}${nextTier === 3 ? " · 零懲罰" : ""}）
+              </div>`
+            : "";
+        const runeSelectHtml =
+          selectedSunder && curTier < 3
+            ? `<select class="craft-rune-select" data-sunder-rune-select>
+                ${
+                  tierRunes.length === 0
+                    ? `<option value="">（尚無可用的 T${reqRuneTier} 符文）</option>`
+                    : tierRunes
+                        .map(
+                          (r) =>
+                            `<option value="${escapeHtml(r.id)}" ${appState.selectedSunderRuneId === r.id ? "selected" : ""}>獻祭：${escapeHtml(r.glyph)} ${escapeHtml(r.name)} (T${r.tier} ×${getRuneCount(persistent, r.id)})</option>`
+                        )
+                        .join("")
+                }
+              </select>`
+            : "";
+        const check = selectedSunder
+          ? forge.canForge(persistent, selectedSunder.id, mode, data, { runeId: appState.selectedSunderRuneId || "" })
+          : { ok: false, reason: "請先選擇破免咒符" };
+        const isPendingThis = pending && selectedSunder && pending.itemId === selectedSunder.id && pending.mode === mode;
+        return `
+          <div class="info-card sunder-charm-card">
+            <div class="card-head"><strong>${escapeHtml(recipe.name)}</strong><span class="mini-tag">確認窗 ${Math.round(recipe.confirmWindowMs / 1000)}s</span></div>
+            <p class="muted-sm">${escapeHtml(recipe.description)}</p>
+            ${sunderPicker}
+            ${previewUpgradeHtml}
+            ${runeSelectHtml}
+            ${selectedSunder && curTier < 3 && upgCost?.currencies ? renderCostRow(upgCost.currencies) : ""}
+            ${!check.ok ? `<div class="warn-text">${escapeHtml(check.reason)}</div>` : ""}
+            <button class="btn ${isPendingThis ? "btn-confirm-pulse" : "btn-primary"}"
+              data-action="forge-execute" data-mode="${mode}" ${!check.ok || forge.isBusy() ? "disabled" : ""}>
+              ${isPendingThis ? `再次點擊確認 ${escapeHtml(recipe.shortName)} (${(pending.remainingMs / 1000).toFixed(1)}s)` : `執行 ${escapeHtml(recipe.shortName)}`}
+            </button>
+          </div>
+        `;
+      }
+
+      if (mode === "socket_punch") {
+        const punches = Math.max(0, Math.round(Number(char.socketPunches) || 0));
+        const check = selected ? forge.canForge(persistent, selected.id, mode, data) : { ok: false, reason: "請先選擇裝備" };
+        const isPendingThis = pending && selected && pending.itemId === selected.id && pending.mode === mode;
+        const targetPreview = selected
+          ? selected.rarity === "normal"
+            ? `目標預覽：白／灰底材 → 滿孔（${data.maps.bases.get(selected.baseId)?.maxSockets || 1} 孔，支援虛質）`
+            : `目標預覽：${data.treasure.rarities[selected.rarity]?.label || selected.rarity} → 1 孔（保留詞條與虛質）`
+          : "";
+        return `
+          <div class="info-card" style="border-color:rgba(192,132,252,0.55)">
+            <div class="card-head"><strong>${escapeHtml(recipe.name)}</strong><span class="mini-tag" style="color:#e9d5ff">剩餘 ${punches} 次</span></div>
+            <p class="muted-sm">${escapeHtml(recipe.description)}</p>
+            ${targetPreview ? `<div class="muted-sm" style="color:#fde68a;margin-bottom:4px">${escapeHtml(targetPreview)}</div>` : ""}
             ${!check.ok ? `<div class="warn-text">${escapeHtml(check.reason)}</div>` : ""}
             <button class="btn ${isPendingThis ? "btn-confirm-pulse" : "btn-primary"}"
               data-action="forge-execute" data-mode="${mode}" ${!check.ok || forge.isBusy() ? "disabled" : ""}>
@@ -2670,7 +3012,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
     drawerBody.innerHTML = `
       <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
-      <div class="section-title">選擇目標裝備（目前角色 · 完整 8 配方方塊）</div>
+      <div class="section-title">選擇目標裝備（目前角色 · 完整 10 配方方塊）</div>
       ${pickerHtml}
       ${
         selected
@@ -2692,10 +3034,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         ${buildRecipeCard("clean")}
         ${buildRecipeCard("hellforge")}
         ${buildRecipeCard("socket_base")}
+        ${buildRecipeCard("socket_punch")}
         ${buildRecipeCard("clear_sockets")}
         ${buildRecipeCard("upgrade_base")}
         ${buildRecipeCard("craft_orange")}
         ${buildRecipeCard("reroll_charm")}
+        ${buildRecipeCard("upgrade_sunder")}
         ${buildRecipeCard("rune_upgrade")}
       </div>
     `;
@@ -2958,6 +3302,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         if (appState.drawerTab === "skills") appState.drawerTab = "tree";
         appState.drawerOpen = true;
         renderDrawer();
+      } else if (action === "open-quests") {
+        if (appState.state === "STAGE_CLEAR" || appState.state === "GAME_OVER" || appState.state === "PLAYING") {
+          handlers.onGoTown?.();
+        }
+        appState.drawerTab = "codex";
+        appState.codexSubTab = "quests";
+        appState.drawerOpen = true;
+        renderDrawer();
       } else if (action === "close-drawer") {
         appState.drawerOpen = false;
         forge.cancelPending();
@@ -3122,19 +3474,35 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         forge.cancelPending();
         lastForgeResult = null;
         renderForgeTab();
+      } else if (action === "forge-select-sunder") {
+        appState.selectedSunderCharmId = btn.dataset.charmId;
+        forge.cancelPending();
+        lastForgeResult = null;
+        renderForgeTab();
       } else if (action === "pick-craft-style") {
         appState.selectedCraftStyle = btn.dataset.styleId || "blood";
         forge.cancelPending();
         renderForgeTab();
       } else if (action === "forge-execute") {
         const mode = btn.dataset.mode;
-        const targetId = mode === "reroll_charm" ? appState.selectedForgeCharmId : appState.selectedForgeItemId;
+        const targetId =
+          mode === "reroll_charm"
+            ? appState.selectedForgeCharmId
+            : mode === "upgrade_sunder"
+            ? appState.selectedSunderCharmId
+            : appState.selectedForgeItemId;
         const hooks =
           mode === "craft_orange"
             ? {
                 extra: {
                   craftStyle: appState.selectedCraftStyle || "blood",
                   runeId: appState.selectedCraftRuneId || "",
+                },
+              }
+            : mode === "upgrade_sunder"
+            ? {
+                extra: {
+                  runeId: appState.selectedSunderRuneId || "",
                 },
               }
             : {};
@@ -3149,9 +3517,11 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               if (res.afterItem?.mythicId) {
                 recordCodexDiscovery(appState.persistent, "mythics", res.afterItem.mythicId);
               }
-              showMythicBanner(res.afterItem, "mythic");
+              showMythicBanner(res.afterItem, res.afterItem?.mythicTier === "tc87" ? "tc87" : "mythic");
+            } else if (res.outcomeId === "upgrade_sunder" && res.afterItem?.sunderTier >= 3) {
+              showMythicBanner(res.afterItem, "sunder");
             }
-            showToast(res.message, res.outcomeId === "mythic_ascension" ? "mythic" : "info");
+            showToast(res.message, res.outcomeId === "mythic_ascension" || res.outcomeId === "upgrade_sunder" ? "mythic" : "info");
             handlers.onStatsChanged?.();
             if (appState.state === "TOWN") renderTownView();
           } else {
@@ -3212,7 +3582,11 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         }
         renderCharmsTab();
       } else if (action === "charm-to-forge") {
-        appState.selectedForgeCharmId = btn.dataset.charmId;
+        if (btn.dataset.isSunder === "1") {
+          appState.selectedSunderCharmId = btn.dataset.charmId;
+        } else {
+          appState.selectedForgeCharmId = btn.dataset.charmId;
+        }
         appState.drawerTab = "forge";
         forge.cancelPending();
         lastForgeResult = null;
@@ -3246,7 +3620,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       } else if (action === "socket-rune") {
         const found = findAnyItem(appState.selectedSocketItemId);
         if (!found?.item || found.location === "stash") {
-          showToast("請先選擇角色身上或背包中的有孔底材。", "warn");
+          showToast("請先選擇角色身上或背包中的有孔裝備。", "warn");
           return;
         }
         const res = handlers.onSocketRune?.(found.item, appState.selectedRuneId);
@@ -3262,6 +3636,30 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         renderCodexTab();
       } else if (action === "filter-codex-pantheon") {
         appState.codexPantheonFilter = btn.dataset.pantheon || "all";
+        renderCodexTab();
+      } else if (action === "filter-codex-mythic-tier") {
+        appState.codexMythicTierFilter = btn.dataset.tier || "all";
+        renderCodexTab();
+      } else if (action === "filter-quest-diff") {
+        appState.questDiffFilter = btn.dataset.diff || "all";
+        renderCodexTab();
+      } else if (action === "claim-quest") {
+        const res = handlers.onClaimQuest?.(btn.dataset.questId);
+        if (res?.ok) {
+          showToast(res.message, "mythic");
+          if (appState.state === "TOWN") renderTownView();
+        } else {
+          showToast(res?.message || "領取獎勵失敗。", "warn");
+        }
+        renderCodexTab();
+      } else if (action === "claim-all-quests") {
+        const res = handlers.onClaimAllQuests?.();
+        if (res?.ok) {
+          showToast(res.message, "mythic");
+          if (appState.state === "TOWN") renderTownView();
+        } else {
+          showToast(res?.message || "目前沒有可領取的任務獎勵。", "info");
+        }
         renderCodexTab();
       } else if (action === "altar-buy") {
         const res = upgradeAltarRank(appState.persistent, btn.dataset.upgradeId, appState.data);
@@ -3327,6 +3725,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         handlers.onSave?.();
       } else if (target.dataset.craftRuneSelect !== undefined) {
         appState.selectedCraftRuneId = target.value;
+        forge.cancelPending();
+        renderForgeTab();
+      } else if (target.dataset.sunderRuneSelect !== undefined) {
+        appState.selectedSunderRuneId = target.value;
         forge.cancelPending();
         renderForgeTab();
       } else if (target.dataset.fearTierInput !== undefined) {
