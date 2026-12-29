@@ -2239,6 +2239,194 @@ html, body {
   font-size: 0.68rem;
   line-height: 1.35;
 }
+/* 動態史詩首領圖鑑卡片（CSS steps(4) 零 CPU 負載精靈表播放） */
+@keyframes boss-strip-4 {
+  from {
+    background-position-x: 0px;
+  }
+  to {
+    background-position-x: calc(var(--bs, 88px) * -4);
+  }
+}
+.boss-epic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 7px;
+}
+.boss-epic-card {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(12, 16, 28, 0.92), rgba(18, 22, 36, 0.84));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.boss-epic-card.defeated {
+  border-color: rgba(251, 191, 36, 0.62);
+  background: linear-gradient(135deg, rgba(38, 26, 10, 0.7), rgba(18, 20, 30, 0.88));
+}
+.boss-portrait-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.boss-portrait-stage {
+  --bc: #f59e0b;
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 9px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 65%, color-mix(in srgb, var(--bc) 26%, #0f172a), #070b14 78%);
+  border: 1px solid color-mix(in srgb, var(--bc) 55%, rgba(148, 163, 184, 0.2));
+  box-shadow: inset 0 0 16px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+}
+button.boss-portrait-stage {
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+button.boss-portrait-stage:hover {
+  border-color: color-mix(in srgb, var(--bc) 90%, #ffffff);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55), 0 0 10px color-mix(in srgb, var(--bc) 45%, transparent);
+}
+button.boss-portrait-stage:active {
+  transform: scale(0.97);
+}
+.boss-anim-sprite {
+  --bs: 88px;
+  width: var(--bs);
+  height: var(--bs);
+  background-repeat: repeat-x;
+  background-position: 0px 0px;
+  background-size: calc(var(--bs) * 4) var(--bs);
+  image-rendering: pixelated;
+  animation: boss-strip-4 0.727s steps(4, end) infinite;
+}
+.boss-anim-sprite.is-attacking {
+  animation-iteration-count: 1;
+}
+.boss-static-sprite {
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  display: block;
+}
+.boss-static-sprite.is-placeholder {
+  filter: grayscale(0.85) brightness(0.6) contrast(1.1);
+  opacity: 0.78;
+}
+.boss-placeholder-wrap {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.boss-placeholder-tag {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  white-space: nowrap;
+}
+.boss-atk-btn {
+  width: 100%;
+  padding: 3px 4px;
+  font-size: 0.64rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.boss-atk-btn.is-playing {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(120, 53, 15, 0.42);
+}
+.boss-epic-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.boss-epic-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.boss-art-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.boss-art-badge.status-animated {
+  color: #86efac;
+  background: rgba(20, 83, 45, 0.55);
+  border-color: rgba(74, 222, 128, 0.45);
+}
+.boss-art-badge.status-pixel_static {
+  color: #7dd3fc;
+  background: rgba(12, 74, 110, 0.55);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.boss-art-badge.status-legacy_remake {
+  color: #fdba74;
+  background: rgba(124, 45, 18, 0.5);
+  border-color: rgba(251, 146, 60, 0.45);
+}
+.boss-art-badge.status-placeholder {
+  color: #cbd5e1;
+  background: rgba(51, 65, 85, 0.6);
+  border-color: rgba(148, 163, 184, 0.35);
+}
+.boss-lore-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 1px;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: #cbd5e1;
+}
+.boss-lore-line strong {
+  color: #94a3b8;
+  font-weight: 600;
+}
+.boss-alt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.boss-alt-chip {
+  font-size: 0.62rem;
+  line-height: 1.3;
+  color: #e9d5ff;
+  background: rgba(88, 28, 135, 0.38);
+  border: 1px solid rgba(192, 132, 252, 0.38);
+  border-radius: 6px;
+  padding: 2px 6px;
+  word-break: break-word;
+}
 .pd-set-strip {
   display: flex;
   flex-wrap: wrap;
@@ -2257,6 +2445,22 @@ html, body {
   .boss-entry-pos {
     margin-left: 0;
     width: 100%;
+  }
+  .boss-epic-card {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .boss-portrait-stage {
+    width: 82px;
+    height: 82px;
+  }
+  .boss-anim-sprite {
+    --bs: 74px;
+  }
+  .boss-static-sprite,
+  .boss-placeholder-wrap {
+    width: 72px;
+    height: 72px;
   }
 }
 

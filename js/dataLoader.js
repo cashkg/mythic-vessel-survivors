@@ -189,6 +189,11 @@ export function buildDataMaps(raw) {
                 waveNum: w.wave || wIdx + 1,
                 desc: mb.description || mb.mechanicHint || "",
                 color: mb.color || realm.color || "#fbbf24",
+                sprite: mb.sprite || null,
+                spriteAnims: mb.spriteAnims || null,
+                tintColor: mb.tintColor || null,
+                lore: mb.lore || null,
+                hasDedicatedArt: Boolean(mb.spriteAnims || (mb.sprite && mb.sprite.endsWith(`/${mb.id}.png`))),
               });
             }
           }
@@ -204,6 +209,11 @@ export function buildDataMaps(raw) {
             waveNum: null,
             desc: fb.description || fb.mechanicHint || "",
             color: fb.color || realm.color || "#f59e0b",
+            sprite: fb.sprite || null,
+            spriteAnims: fb.spriteAnims || null,
+            tintColor: fb.tintColor || null,
+            lore: fb.lore || null,
+            hasDedicatedArt: Boolean(fb.spriteAnims || (fb.sprite && fb.sprite.endsWith(`/${fb.id}.png`))),
           });
         }
         const enriched = {

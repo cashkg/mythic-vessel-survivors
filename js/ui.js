@@ -58,6 +58,8 @@ import {
 } from "./state.js";
 import { downloadSaveJson, exportSaveJson, loadFabPosition, saveFabPosition } from "./storage.js";
 
+const bossPreviewTimers = new Map();
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replaceAll("&", "&amp;")
@@ -2846,6 +2848,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       `;
     } else if (sub === "bosses") {
       const catalog = data.maps.bossCatalogByRealm || [];
+      const bossFilter = appState.codexBossFilter || "main";
       let miniDef = 0;
       let subDef = 0;
       let finalDef = 0;
@@ -2858,19 +2861,118 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const miniTot = (data.maps.miniBossIds || []).length || 64;
       const subTot = (data.maps.subBossIds || []).length || 8;
       const finalTot = (data.maps.finalBossIds || []).length || 8;
+      const mainTot = subTot + finalTot;
+
+      const bossFilterOpts = [
+        { id: "main", label: `主線首領 (${mainTot})`, color: "#f59e0b" },
+        { id: "all", label: `全部首領 (${miniTot + mainTot})`, color: "#38bdf8" },
+        { id: "miniboss", label: `波次小首領 (${miniTot})`, color: "#cbd5e1" },
+      ];
+      const bossFilterBar = bossFilterOpts
+        .map(
+          (opt) =>
+            `<button type="button" class="codex-filter-chip ${bossFilter === opt.id ? "active" : ""}" style="--fc:${opt.color}" data-action="filter-codex-boss" data-filter="${opt.id}">${opt.label}</button>`
+        )
+        .join("");
+
+      const artStatusLabels = {
+        animated: "動態精靈",
+        pixel_static: "靜態定妝",
+        legacy_remake: "舊版・待重製",
+        placeholder: "佔位・待繪製",
+      };
 
       const chaptersHtml = catalog
         .map((ch, idx) => {
           const chFound = ch.bosses.filter((b) => prog.bosses.ids.has(b.id)).length;
-          const rows = ch.bosses
+          const visible = ch.bosses.filter((b) => {
+            if (bossFilter === "main") return b.bossTier === "subboss" || b.bossTier === "final";
+            if (bossFilter === "miniboss") return b.bossTier === "miniboss";
+            return true;
+          });
+          if (visible.length === 0) return "";
+
+          const mainBosses = visible.filter((b) => b.bossTier === "subboss" || b.bossTier === "final");
+          const miniBosses = visible.filter((b) => b.bossTier === "miniboss");
+
+          const epicCardsHtml = mainBosses
             .map((b) => {
               const found = prog.bosses.ids.has(b.id);
-              const tierLabel = b.bossTier === "final" ? "大 Boss" : b.bossTier === "subboss" ? "副王" : "小 Boss";
+              const tierLabel = b.bossTier === "final" ? "大 Boss" : "副王";
+              const posLabel = `${b.stageName}・關底`;
+              const lore = b.lore || {};
+              const artStatus = lore.artStatus || (b.spriteAnims ? "animated" : b.hasDedicatedArt ? "pixel_static" : "placeholder");
+              const artLabel = artStatusLabels[artStatus] || "待補圖";
+
+              let portraitInner = "";
+              let atkBtnHtml = "";
+              const idleClip = b.spriteAnims?.idle;
+              const atkClip = b.spriteAnims?.attack;
+              if (idleClip?.sheet) {
+                const idleDur = ((idleClip.frames || 4) / (idleClip.fps || 5.5)).toFixed(3);
+                const atkDur = atkClip?.sheet ? ((atkClip.frames || 4) / (atkClip.fps || 7.5)).toFixed(3) : idleDur;
+                const atkMs = Math.round(Number(atkDur) * 1000);
+                portraitInner = `
+                  <button type="button" class="boss-portrait-stage" style="--bc:${escapeHtml(ch.color)}" data-action="preview-boss-attack" data-boss-id="${escapeHtml(b.id)}" title="點擊試播攻擊動作">
+                    <div class="boss-anim-sprite" data-boss-id="${escapeHtml(b.id)}" data-idle="${escapeHtml(idleClip.sheet)}" data-attack="${escapeHtml(atkClip?.sheet || idleClip.sheet)}" data-idle-dur="${idleDur}s" data-atk-dur="${atkDur}s" data-atk-ms="${atkMs}" style="background-image:url('${escapeHtml(idleClip.sheet)}');animation-duration:${idleDur}s"></div>
+                  </button>
+                `;
+                if (atkClip?.sheet) {
+                  atkBtnHtml = `<button type="button" class="btn btn-sm btn-ghost boss-atk-btn" data-action="preview-boss-attack" data-boss-id="${escapeHtml(b.id)}">⚔ 試播攻擊</button>`;
+                }
+              } else if (b.hasDedicatedArt && b.sprite) {
+                portraitInner = `
+                  <div class="boss-portrait-stage" style="--bc:${escapeHtml(ch.color)}">
+                    <img class="boss-static-sprite" src="${escapeHtml(b.sprite)}" alt="${escapeHtml(b.name)}" loading="lazy" />
+                  </div>
+                `;
+              } else {
+                portraitInner = `
+                  <div class="boss-portrait-stage" style="--bc:${escapeHtml(ch.color)}">
+                    <div class="boss-placeholder-wrap">
+                      ${b.sprite ? `<img class="boss-static-sprite is-placeholder" src="${escapeHtml(b.sprite)}" alt="${escapeHtml(b.name)}" loading="lazy" />` : ""}
+                      <span class="boss-placeholder-tag">待繪製</span>
+                    </div>
+                  </div>
+                `;
+              }
+
+              const altChips = Array.isArray(lore.altForms) && lore.altForms.length > 0
+                ? `<div class="boss-alt-list">${lore.altForms.map((af) => `<span class="boss-alt-chip">異相備案：${escapeHtml(af)}</span>`).join("")}</div>`
+                : "";
+
+              return `
+                <div class="boss-epic-card ${found ? "defeated" : ""}">
+                  <div class="boss-portrait-col">
+                    ${portraitInner}
+                    ${atkBtnHtml}
+                  </div>
+                  <div class="boss-epic-body">
+                    <div class="boss-epic-badges">
+                      <span class="boss-tier-badge tier-${escapeHtml(b.bossTier)}">${tierLabel}</span>
+                      <span class="boss-art-badge status-${escapeHtml(artStatus)}">${escapeHtml(artLabel)}</span>
+                      <span class="boss-entry-pos">${escapeHtml(posLabel)}</span>
+                    </div>
+                    <strong class="boss-entry-name">${found ? "✓ " : ""}${escapeHtml(b.name)}</strong>
+                    <div class="boss-lore-block">
+                      ${lore.source ? `<div class="boss-lore-line"><strong>出處：</strong>${escapeHtml(lore.source)}</div>` : ""}
+                      ${lore.canonicalForm ? `<div class="boss-lore-line"><strong>型態：</strong>${escapeHtml(lore.canonicalForm)}</div>` : b.desc ? `<div class="boss-lore-line">${escapeHtml(b.desc)}</div>` : ""}
+                    </div>
+                    ${altChips}
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+          const miniRowsHtml = miniBosses
+            .map((b) => {
+              const found = prog.bosses.ids.has(b.id);
               const posLabel = b.waveNum ? `${b.stageName}・波${b.waveNum}` : `${b.stageName}・關底`;
               return `
                 <div class="boss-entry-row ${found ? "defeated" : ""}">
                   <div class="boss-entry-top">
-                    <span class="boss-tier-badge tier-${escapeHtml(b.bossTier)}">${tierLabel}</span>
+                    <span class="boss-tier-badge tier-${escapeHtml(b.bossTier)}">小 Boss</span>
                     <strong class="boss-entry-name">${found ? "✓ " : ""}${escapeHtml(b.name)}</strong>
                     <span class="boss-entry-pos">${escapeHtml(posLabel)}</span>
                   </div>
@@ -2879,13 +2981,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               `;
             })
             .join("");
+
           return `
             <div class="info-card boss-chapter-card" style="border-color:${ch.color}66">
               <div class="card-head">
                 <strong style="color:${ch.color}">第 ${idx + 1} 章・${escapeHtml(ch.realmName)}</strong>
                 <span class="mini-tag">已討伐 ${chFound} / ${ch.bosses.length}</span>
               </div>
-              <div class="boss-entry-list">${rows}</div>
+              ${epicCardsHtml ? `<div class="boss-epic-list">${epicCardsHtml}</div>` : ""}
+              ${miniRowsHtml ? `<div class="boss-entry-list">${miniRowsHtml}</div>` : ""}
             </div>
           `;
         })
@@ -2901,6 +3005,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <span>關底大 Boss <b>${finalDef}/${finalTot}</b></span>
           </div>
         </div>
+        <div class="codex-filter-bar">${bossFilterBar}</div>
         <div class="card-list">${chaptersHtml}</div>
       `;
     } else {
@@ -3950,6 +4055,51 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       } else if (action === "filter-quest-diff") {
         appState.questDiffFilter = btn.dataset.diff || "all";
         renderCodexTab();
+      } else if (action === "filter-codex-boss") {
+        appState.codexBossFilter = btn.dataset.filter || "main";
+        renderCodexTab();
+      } else if (action === "preview-boss-attack") {
+        const card = btn.closest(".boss-epic-card");
+        const spriteEl = card?.querySelector(".boss-anim-sprite");
+        if (spriteEl) {
+          const bossId = spriteEl.dataset.bossId || "";
+          const idleUrl = spriteEl.dataset.idle || "";
+          const atkUrl = spriteEl.dataset.attack || idleUrl;
+          const idleDur = spriteEl.dataset.idleDur || "0.727s";
+          const atkDur = spriteEl.dataset.atkDur || "0.533s";
+          const atkMs = Math.max(200, Number(spriteEl.dataset.atkMs) || 533);
+          const atkBtn = card.querySelector(".boss-atk-btn");
+
+          const prevTimer = bossPreviewTimers.get(bossId);
+          if (prevTimer) clearTimeout(prevTimer);
+
+          spriteEl.style.backgroundImage = `url('${atkUrl}')`;
+          spriteEl.style.animation = "none";
+          void spriteEl.offsetWidth;
+          spriteEl.style.animation = "";
+          spriteEl.style.animationDuration = atkDur;
+          spriteEl.classList.add("is-attacking");
+          if (atkBtn) {
+            atkBtn.classList.add("is-playing");
+            atkBtn.textContent = "播放中…";
+          }
+
+          const timerId = setTimeout(() => {
+            bossPreviewTimers.delete(bossId);
+            if (!spriteEl.isConnected) return;
+            spriteEl.style.backgroundImage = `url('${idleUrl}')`;
+            spriteEl.classList.remove("is-attacking");
+            spriteEl.style.animation = "none";
+            void spriteEl.offsetWidth;
+            spriteEl.style.animation = "";
+            spriteEl.style.animationDuration = idleDur;
+            if (atkBtn && atkBtn.isConnected) {
+              atkBtn.classList.remove("is-playing");
+              atkBtn.textContent = "⚔ 試播攻擊";
+            }
+          }, atkMs + 40);
+          bossPreviewTimers.set(bossId, timerId);
+        }
       } else if (action === "claim-quest") {
         const res = handlers.onClaimQuest?.(btn.dataset.questId);
         if (res?.ok) {

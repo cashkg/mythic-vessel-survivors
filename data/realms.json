@@ -372,7 +372,15 @@
       "projectileColor": "#38bdf8",
       "tcId": "tc_boss_t1",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "《散文埃達・欺騙古魯菲》",
+        "canonicalForm": "由金倫加鴻溝冰川融水誕生的太古原始霜巨人；死後血肉化山海、頭骨化蒼穹。",
+        "altForms": [
+          "金倫加創世冰岩原始巨神態（去盔甲純冰岩巨軀）"
+        ],
+        "artStatus": "pixel_static"
+      }
     },
     "spirit_imp": {
       "id": "spirit_imp",
@@ -464,7 +472,15 @@
       "projectileColor": "#fb923c",
       "tcId": "tc_boss_t2",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "《山海經・海外西經》",
+        "canonicalForm": "斷首葬常羊山後「以乳為目，以臍為口，操干戚以舞」——絕對無頭，左持盾、右揮巨斧。",
+        "altForms": [
+          "斷首前全盛樂官戰將相"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "gorgon_stalker": {
       "id": "gorgon_stalker",
@@ -567,7 +583,15 @@
       "projectileColor": "#c084fc",
       "tcId": "tc_boss_t2",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "赫西俄德《神譜》、偽阿波羅多洛斯《書庫》",
+        "canonicalForm": "腰以上巨神人形（雙目噴火、長鬚），肩手延伸百蛇首，背生巨翼，腰以下化雙巨毒蛇尾。",
+        "altForms": [
+          "埃特納火山熔岩封印狂化態"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "scarab_bomber": {
       "id": "scarab_bomber",
@@ -666,7 +690,15 @@
       "projectileColor": "#fb923c",
       "tcId": "tc_boss_t2",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "古埃及《亡靈書》、《冥界之書》（Amduat）",
+        "canonicalForm": "盤據杜阿特冥河吞噬太陽船的無足無翼混沌暗影巨蛇，燧石利首與多層螺旋盤身。",
+        "altForms": [
+          "千刃貫身・吞日日蝕黑化態"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "fallen_zealot": {
       "id": "fallen_zealot",
@@ -770,7 +802,16 @@
       "projectileColor": "#fbbf24",
       "tcId": "tc_boss_t3",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "《拉比以利以謝箴言》13:2、《塔木德》、《佐哈爾》",
+        "canonicalForm": "原典明言薩麥爾異於六翼熾天使，生有「十二翼」，遍布怒目、執滴毒審判長劍。（重製時將升格為十二翼）",
+        "altForms": [
+          "六翼餘燼熾天使（封存舊圖保留轉正）",
+          "乘騎伊甸巨蛇・多目死神態"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "yomi_oni": {
       "id": "yomi_oni",
@@ -868,7 +909,16 @@
       "projectileColor": "#fb7185",
       "tcId": "tc_boss_t3",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "《古事記》、《日本書紀》",
+        "canonicalForm": "八頭八尾、酸漿紅眼、背生青苔檜杉古木、腹潰滴血，中尾內藏天叢雲劍（草薙劍）。",
+        "altForms": [
+          "中尾裂出天叢雲劍覺醒態",
+          "熔岩炎龍蛇妖（封存舊圖保留轉正）"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "rakshasa_rusher": {
       "id": "rakshasa_rusher",
@@ -972,7 +1022,15 @@
       "projectileColor": "#fbbf24",
       "tcId": "tc_boss_t3",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "印度史詩《羅摩衍那》",
+        "canonicalForm": "蘭卡島十首羅剎王：十顆戴金冠魔王頭（橫列或雙層對稱）、二十臂各持神兵，肚臍藏不死甘露核心。",
+        "altForms": [
+          "肚臍不死甘露核心解放態"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "void_bomber": {
       "id": "void_bomber",
@@ -1072,7 +1130,15 @@
       "projectileColor": "#e879f9",
       "tcId": "tc_boss_t3",
       "bossTier": "final",
-      "tintColor": null
+      "tintColor": null,
+      "lore": {
+        "source": "《所羅門的小鑰匙》#32 Asmoday、《地獄辭典》",
+        "canonicalForm": "阿斯莫德正統型態為牛／人／羊三首、蛇尾、鵝足、吐焰騎龍。（舊檔 boss_goetia_paimon.png 將封存獨立給派蒙）",
+        "altForms": [
+          "七十二柱第九王・派蒙（獨立特殊任務王，沿用舊圖轉正）"
+        ],
+        "artStatus": "legacy_remake"
+      }
     },
     "subboss_fenrir": {
       "id": "subboss_fenrir",
@@ -1104,7 +1170,15 @@
       "slamSlowDuration": 2.4,
       "summonMinionId": "frost_thrall",
       "summonCooldown": 8,
-      "summonCount": 2
+      "summonCount": 2,
+      "lore": {
+        "source": "《詩體埃達》、《散文埃達》",
+        "canonicalForm": "洛基之子巨狼，遭魔法絲帶格萊普尼爾束縛；現已完成冰霜巨狼像素定妝，待回補 4 幀動態。",
+        "altForms": [
+          "諸神黃昏噬天態（口撐斷劍、上下顎裂開噴火）"
+        ],
+        "artStatus": "pixel_static"
+      }
     },
     "subboss_taotie": {
       "id": "subboss_taotie",
@@ -1150,7 +1224,15 @@
       "lifestealPct": 0.14,
       "vortexCooldown": 7.2,
       "vortexRadius": 290,
-      "vortexStrength": 175
+      "vortexStrength": 175,
+      "lore": {
+        "source": "《呂氏春秋・先識覽》、《山海經・北山經》",
+        "canonicalForm": "《呂氏春秋》載「有首無身，食人未咽，害及其身」；主線融合商周青銅器饕餮紋凶獸型態。",
+        "altForms": [
+          "《山海經》原典異獸態（羊身人面、目在腋下、虎齒人爪）"
+        ],
+        "artStatus": "animated"
+      }
     },
     "subboss_hydra": {
       "id": "subboss_hydra",
@@ -1195,7 +1277,15 @@
       "spiralNova": true,
       "summonMinionId": "gorgon_stalker",
       "summonCooldown": 8.5,
-      "summonCount": 2
+      "summonCount": 2,
+      "lore": {
+        "source": "赫西俄德《神譜》、偽阿波羅多洛斯《書庫》",
+        "canonicalForm": "盤據勒拿沼澤的無足巨型水蛇，生有九顆毒蛇頭（中央骨冠不死之首），無裝甲。",
+        "altForms": [
+          "龍裔毒王變異體（已保留 v1 五頭四足裝甲毒龍原稿）"
+        ],
+        "artStatus": "animated"
+      }
     },
     "subboss_ammit": {
       "id": "subboss_ammit",
@@ -1240,7 +1330,15 @@
       "multiSlamCount": 2,
       "dashCooldown": 6,
       "dashSpeed": 400,
-      "lifestealPct": 0.16
+      "lifestealPct": 0.16,
+      "lore": {
+        "source": "古埃及《亡靈書》（Ani／Hunefer 莎草紙第 125 咒）",
+        "canonicalForm": "稱心審判吞噬惡人之心：尼羅河鱷魚頭、鬃毛獅子前軀與前爪、圓厚河馬後軀與短尾。",
+        "altForms": [
+          "杜阿特烈焰湖吞心狂化態"
+        ],
+        "artStatus": "animated"
+      }
     },
     "subboss_abaddon": {
       "id": "subboss_abaddon",
@@ -1285,7 +1383,15 @@
       "multiSlamCount": 2,
       "summonMinionId": "fallen_zealot",
       "summonCooldown": 8,
-      "summonCount": 3
+      "summonCount": 3,
+      "lore": {
+        "source": "《聖經・啟示錄》9:1–11",
+        "canonicalForm": "集 9:7–10 無底坑蝗群七大特徵（戰馬體、金冠、人面、女髮、獅牙、鐵胸甲、四蝗翅、蠍尾）於一身之終極蝗王。",
+        "altForms": [
+          "《啟示錄》9:11 深淵死神使者（人形黑煙使者＋環繞蝗群）"
+        ],
+        "artStatus": "animated"
+      }
     },
     "subboss_shuten": {
       "id": "subboss_shuten",
@@ -1329,7 +1435,16 @@
       "tcId": "tc_boss_t3",
       "multiSlamCount": 2,
       "spiralNova": true,
-      "shieldPct": 0.35
+      "shieldPct": 0.35,
+      "lore": {
+        "source": "《大江山繪詞》、室町《御伽草子・酒呑童子》",
+        "canonicalForm": "真身巨型赤鬼：五根骨角、五隻燃金妖眼、暗沉四色異肢、平安市松狩衣、釘刺鐵金棒與熾焰大酒盞。",
+        "altForms": [
+          "平安美少年・醉鬼童子偽裝態",
+          "斷首不死飛顱怨靈態"
+        ],
+        "artStatus": "animated"
+      }
     },
     "subboss_rahu": {
       "id": "subboss_rahu",
@@ -1359,7 +1474,15 @@
       "slamCurseDuration": 3.5,
       "vortexCooldown": 6.8,
       "vortexRadius": 300,
-      "vortexStrength": 185
+      "vortexStrength": 185,
+      "lore": {
+        "source": "《摩訶婆羅多》、《薄伽梵往世書》（攪乳海）、印度九曜造像",
+        "canonicalForm": "斷頸不死之阿修羅蝕日魔首（無下半身），斷頸湧出黑煙蛇尾，雙爪捧噬半蝕烈日。",
+        "altForms": [
+          "印度九曜全盛星神態（四臂持劍盾戟＋下身黑蛇尾／八黑馬戰車）"
+        ],
+        "artStatus": "placeholder"
+      }
     },
     "subboss_bael": {
       "id": "subboss_bael",
@@ -1388,7 +1511,15 @@
       "spiralNova": true,
       "dashCooldown": 5.5,
       "dashSpeed": 425,
-      "slamCurseDuration": 3.8
+      "slamCurseDuration": 3.8,
+      "lore": {
+        "source": "《所羅門的小鑰匙》#1、《地獄辭典》（1863 版畫）",
+        "canonicalForm": "東方第一魔君：三首並列（巨蟾蜍／戴金冠蓄鬚王者／黑貓）連接八足多毛巨蜘蛛身軀。",
+        "altForms": [
+          "三化身獨立分身（黑貓／巨蟾蜍／戴冠魔君分階段登場）"
+        ],
+        "artStatus": "placeholder"
+      }
     },
     "mb_hrungnir": {
       "id": "mb_hrungnir",
