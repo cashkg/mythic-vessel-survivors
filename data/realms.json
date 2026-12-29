@@ -1202,7 +1202,23 @@
       "name": "吞心巨獸・阿米特",
       "ai": "boss",
       "bossTier": "subboss",
-      "sprite": "./assets/sprites/boss_apep_serpent.png",
+      "sprite": "./assets/sprites/subboss_ammit.png",
+      "spriteAnims": {
+        "frameWidth": 224,
+        "frameHeight": 224,
+        "idle": {
+          "sheet": "./assets/sprites/subboss_ammit_idle.png",
+          "frames": 4,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "./assets/sprites/subboss_ammit_attack.png",
+          "frames": 4,
+          "fps": 7.5,
+          "loop": false
+        }
+      },
       "tintColor": "#f59e0b",
       "color": "#451a03",
       "outlineColor": "#fbbf24",
