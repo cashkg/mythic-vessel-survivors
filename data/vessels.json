@@ -419,8 +419,8 @@
     "maxNodeBaseRank": 20,
     "maxInRunBonusLevel": 6,
     "maxCharacterSlots": 8,
-    "sharedStashCapacity": 60,
-    "characterBagCapacity": 40,
+    "sharedStashCapacity": 400,
+    "characterBagCapacity": 100,
     "xpCurve": {
       "mode": "piecewise_4stage",
       "stages": [
@@ -477,8 +477,8 @@
     "xpFlatIncrement": 12,
     "levelUpChoiceCount": 3,
     "maxSkillLevel": 8,
-    "bagCapacity": 40,
-    "maxBagHistory": 40
+    "bagCapacity": 100,
+    "maxBagHistory": 100
   },
   "potion": {
     "maxCharges": 4,

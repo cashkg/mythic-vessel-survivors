@@ -894,6 +894,29 @@ html, body {
   gap: 6px;
   margin-bottom: 8px;
 }
+.stash-page-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.stash-page-btn {
+  min-height: 30px;
+  padding: 2px 4px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(12, 18, 32, 0.85);
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stash-page-btn.active {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+  background: rgba(217, 164, 65, 0.18);
+}
 
 /* 硬派純顏色過濾器 */
 .locked-protection-box {

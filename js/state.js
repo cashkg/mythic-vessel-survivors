@@ -252,7 +252,7 @@ export function deleteCharacter(persistent, charId) {
 export function moveItemBagToStash(persistent, itemId, data) {
   const char = getActiveCharacter(persistent);
   if (!char) return { ok: false, message: "找不到目前角色。" };
-  const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 60;
+  const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
   if (persistent.shared.stash.length >= stashCap) {
     return { ok: false, message: `共享倉庫已滿（上限 ${stashCap}）。` };
   }
@@ -1798,6 +1798,7 @@ export function createAppState(persistent, data) {
     selectedTreeBranchIdx: 0,
     townMode: "campaign",
     inventoryMode: "bag",
+    stashPage: 0,
     selectedGearItemId: null,
     selectedForgeItemId: null,
     selectedForgeCharmId: null,

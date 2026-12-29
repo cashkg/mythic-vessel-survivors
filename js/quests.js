@@ -168,7 +168,7 @@ export function claimQuestReward(persistent, char, questId, data, rng = Math.ran
         identified: true,
       });
       if (!Array.isArray(char.bag)) char.bag = [];
-      const bagCap = data.vessels?.characterProgression?.characterBagCapacity ?? 40;
+      const bagCap = data.vessels?.characterProgression?.characterBagCapacity ?? 100;
       if (char.bag.length < bagCap) {
         char.bag.unshift(item);
       } else {

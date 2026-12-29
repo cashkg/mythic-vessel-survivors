@@ -628,6 +628,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const charXpNext = getCharXpToNext(char.level, data);
     const charXpPct = Math.max(0, Math.min(100, ((char.xp || 0) / Math.max(1, charXpNext)) * 100));
     const bagCap = data.vessels.characterProgression?.characterBagCapacity ?? data.vessels.progression.bagCapacity;
+    const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
     const unidBagCount = char.bag.filter((i) => i && i.identified === false).length;
     const unidStashCount = shared.stash.filter((i) => i && i.identified === false).length;
     const totalUnid = unidBagCount + unidStashCount;
@@ -845,7 +846,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             📜 任務${claimableQuestsCount > 0 ? ` <span class="badge-dot">${claimableQuestsCount}</span>` : ""}
           </button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="gear">
-            10格裝備/倉庫 (${char.bag.length}/${bagCap}｜倉${shared.stash.length})${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}
+            10格裝備/倉庫 (${char.bag.length}/${bagCap}｜倉${shared.stash.length}/${stashCap})${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}
           </button>
           <button class="btn btn-secondary" data-action="open-drawer" data-tab="merc">
             機械傭兵（${escapeHtml(mercModel?.shortName || "盾衛")}）${mercDead ? ` <span class="badge-danger">破損</span>` : ""}
@@ -1716,11 +1717,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
     const activeList = appState.inventoryMode === "stash" ? shared.stash : char.bag;
     const bagCap = data.vessels.characterProgression?.characterBagCapacity ?? data.vessels.progression.bagCapacity;
-    const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 60;
+    const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
+    const STASH_PAGE_SIZE = 100;
+    const stashPageCount = Math.max(1, Math.ceil(stashCap / STASH_PAGE_SIZE));
+    const curStashPage = Math.max(0, Math.min(stashPageCount - 1, Math.round(Number(appState.stashPage) || 0)));
+    appState.stashPage = curStashPage;
+    const displayList =
+      appState.inventoryMode === "stash"
+        ? activeList.slice(curStashPage * STASH_PAGE_SIZE, (curStashPage + 1) * STASH_PAGE_SIZE)
+        : activeList;
     const unidInCurrent = activeList.filter((i) => i && i.identified === false).length;
 
     if (!appState.selectedGearItemId || !findAnyItem(appState.selectedGearItemId)) {
-      appState.selectedGearItemId = activeList[0]?.id || char.bag[0]?.id || Object.values(char.equipped).find(Boolean)?.id || null;
+      appState.selectedGearItemId = displayList[0]?.id || activeList[0]?.id || char.bag[0]?.id || Object.values(char.equipped).find(Boolean)?.id || null;
     }
     const inspected = findAnyItem(appState.selectedGearItemId);
 
@@ -1862,10 +1871,28 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       `;
     }
 
+    let stashPageBarHtml = "";
+    if (appState.inventoryMode === "stash" && stashPageCount > 1) {
+      stashPageBarHtml = `<div class="stash-page-bar" role="tablist" aria-label="共享倉庫分頁">${Array.from(
+        { length: stashPageCount },
+        (_, p) => {
+          const cnt = activeList.slice(p * STASH_PAGE_SIZE, (p + 1) * STASH_PAGE_SIZE).length;
+          return `<button class="stash-page-btn ${p === curStashPage ? "active" : ""}" data-action="switch-stash-page" data-page="${p}">倉頁 ${p + 1} (${cnt}/${STASH_PAGE_SIZE})</button>`;
+        }
+      ).join("")}</div>`;
+    }
+
+    const emptyMsg =
+      appState.inventoryMode === "stash"
+        ? activeList.length > 0
+          ? `第 ${curStashPage + 1} 倉頁目前為空（共享倉庫共有 ${activeList.length}/${stashCap} 件裝備，可切換其他倉頁檢視）。`
+          : "共享倉庫目前為空。可將角色裝備存入此處跨分身通用。"
+        : "背包目前為空。出擊擊殺魔物或哥布林即可獲取戰利品。";
+
     const gridHtml =
-      activeList.length === 0
-        ? `<div class="muted-sm">${appState.inventoryMode === "stash" ? "共享倉庫目前為空。可將角色裝備存入此處跨分身通用。" : "背包目前為空。出擊擊殺魔物或哥布林即可獲取戰利品。"}</div>`
-        : `<div class="bag-grid">${activeList
+      displayList.length === 0
+        ? `<div class="muted-sm">${emptyMsg}</div>`
+        : `<div class="bag-grid">${displayList
             .map((item) => {
               const rc = getItemRarityColor(item);
               const isUnid = item.identified === false;
@@ -1913,9 +1940,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           appState.inventoryMode === "bag"
             ? `<button class="btn btn-sm btn-secondary" data-action="auto-equip-best">一鍵最佳</button>
                <button class="btn btn-sm btn-secondary" data-action="run-bag-filter">清理</button>`
-            : `<span class="muted-sm">所有分身皆可存取</span>`
+            : `<span class="muted-sm">所有分身皆可存取 · ${stashPageCount} 倉頁</span>`
         }
       </div>
+      ${stashPageBarHtml}
       ${gridHtml}
     `;
   }
@@ -3367,6 +3395,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         }
       } else if (action === "switch-inv-mode") {
         appState.inventoryMode = btn.dataset.mode === "stash" ? "stash" : "bag";
+        renderGearTab();
+      } else if (action === "switch-stash-page") {
+        appState.stashPage = Math.max(0, Math.round(Number(btn.dataset.page) || 0));
         renderGearTab();
       } else if (action === "inspect-item") {
         appState.selectedGearItemId = btn.dataset.itemId;
