@@ -199,29 +199,36 @@ export function updateAfterimages(run, dt) {
   }
 }
 
-export function renderAfterimages(ctx, run, assets, profile) {
+export function renderAfterimages(ctx, run, assets, profile, isoProject = null) {
   if (!run?.afterimages?.length) return;
   const aScale = profile?.alphaScale ?? 0.88;
   for (const af of run.afterimages) {
     const ratio = clamp(af.life / Math.max(0.01, af.maxLife), 0, 1);
     const img = af.sprite ? assets?.get?.(af.sprite) : null;
     ctx.save();
-    ctx.translate(af.x, af.y);
+    if (isoProject) {
+      const p = isoProject.point(af.x, af.y, 0);
+      ctx.translate(p.x, p.y);
+      ctx.imageSmoothingEnabled = false;
+    } else {
+      ctx.translate(af.x, af.y);
+    }
     ctx.globalAlpha = ratio * 0.42 * aScale;
-    const flipX = Math.cos(af.facing) < -0.15 ? -1 : 1;
+    const flipX = isoProject ? isoProject.flipFacing(af.facing) : (Math.cos(af.facing) < -0.15 ? -1 : 1);
     if (img) {
       ctx.fillStyle = af.color;
       ctx.globalAlpha = ratio * 0.22 * aScale;
       ctx.beginPath();
-      ctx.ellipse(0, -4, 24, 30, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, isoProject ? -34 : -4, isoProject ? 26 : 24, isoProject ? 42 : 30, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = ratio * 0.42 * aScale;
       ctx.scale(flipX, 1);
-      ctx.drawImage(img, -34, -44, 68, 68);
+      if (isoProject) ctx.drawImage(img, -47, -80, 94, 94);
+      else ctx.drawImage(img, -34, -44, 68, 68);
     } else {
       ctx.fillStyle = af.color;
       ctx.beginPath();
-      ctx.arc(0, -10, 16 * ratio + 6, 0, Math.PI * 2);
+      ctx.arc(0, isoProject ? -32 : -10, 16 * ratio + 6, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -254,18 +261,25 @@ export function updateSlashArcs(run, dt) {
   }
 }
 
-export function renderSlashArcs(ctx, run, profile) {
+export function renderSlashArcs(ctx, run, profile, isoProject = null) {
   if (!run?.slashArcs?.length) return;
   const aScale = profile?.alphaScale ?? 0.88;
   for (const arc of run.slashArcs) {
     const t = clamp(1 - arc.life / Math.max(0.01, arc.maxLife), 0, 1);
     const sweep = 1.65;
-    const start = arc.angle - sweep * 0.55 + t * 0.25;
+    const baseAngle = isoProject ? isoProject.angle(arc.angle) : arc.angle;
+    const start = baseAngle - sweep * 0.55 + t * 0.25;
     const end = start + sweep * (0.6 + 0.4 * Math.sin(t * Math.PI));
     const r = arc.radius * (0.85 + 0.22 * t);
 
     ctx.save();
-    ctx.translate(arc.x, arc.y);
+    if (isoProject) {
+      const p = isoProject.point(arc.x, arc.y, -24);
+      ctx.translate(p.x, p.y);
+      ctx.scale(1, 0.72);
+    } else {
+      ctx.translate(arc.x, arc.y);
+    }
     ctx.lineCap = "round";
     ctx.globalAlpha = (1 - t) * 0.85 * aScale;
 
@@ -356,15 +370,21 @@ export function updateHitSparks(run, dt) {
   }
 }
 
-export function renderHitSparks(ctx, run, profile) {
+export function renderHitSparks(ctx, run, profile, isoProject = null) {
   if (!run?.hitSparks?.length) return;
   const aScale = profile?.alphaScale ?? 0.88;
   for (const sp of run.hitSparks) {
     const t = clamp(1 - sp.life / Math.max(0.01, sp.maxLife), 0, 1);
     const alpha = (1 - t) * aScale;
     ctx.save();
-    ctx.translate(sp.x, sp.y);
-    ctx.rotate(sp.angle);
+    if (isoProject) {
+      const p = isoProject.point(sp.x, sp.y, -22);
+      ctx.translate(p.x, p.y);
+      ctx.rotate(isoProject.angle(sp.angle));
+    } else {
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.angle);
+    }
     ctx.globalAlpha = alpha;
     ctx.lineCap = "round";
 
@@ -445,9 +465,12 @@ export function inferProjectileShape(skillId, proj = null) {
   return "bolt_orb";
 }
 
-export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile = null) {
+export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile = null, isoProject = null) {
   const r = Math.max(4, safeNum(pr.radius, 10));
-  const ang = Math.atan2(safeNum(pr.vy, 0), safeNum(pr.vx, 1));
+  const pt = isoProject ? isoProject.point(pr.x, pr.y, -22) : { x: pr.x, y: pr.y };
+  const ang = isoProject
+    ? isoProject.velAngle(safeNum(pr.vx, 1), safeNum(pr.vy, 0))
+    : Math.atan2(safeNum(pr.vy, 0), safeNum(pr.vx, 1));
   const shape = pr.shape || inferProjectileShape(pr.skillId, pr);
   const col = pr.color || "#38bdf8";
   const sec = pr.stargateBuffed ? "#fde047" : pr.secondaryColor || "#ffffff";
@@ -462,14 +485,14 @@ export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(2, r * (shape === "arrow" || shape === "spear" ? 0.48 : 0.72));
     ctx.beginPath();
-    ctx.moveTo(pr.x, pr.y);
-    ctx.lineTo(pr.x - Math.cos(ang) * trailLen, pr.y - Math.sin(ang) * trailLen);
+    ctx.moveTo(pt.x, pt.y);
+    ctx.lineTo(pt.x - Math.cos(ang) * trailLen, pt.y - Math.sin(ang) * trailLen);
     ctx.stroke();
     ctx.restore();
   }
 
   ctx.save();
-  ctx.translate(pr.x, pr.y);
+  ctx.translate(pt.x, pt.y);
   ctx.globalAlpha = Math.min(1, aScale + 0.12);
   if (profile?.allowShadow) {
     ctx.shadowColor = col;
@@ -478,6 +501,7 @@ export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile
 
   const sprite = pr.sprite ? assets?.get?.(pr.sprite) : null;
   if (sprite) {
+    ctx.imageSmoothingEnabled = false;
     ctx.rotate(ang + (pr.boomerang ? ambientTime * 14 : Math.PI * 0.25));
     const sz = r * 2.7;
     ctx.drawImage(sprite, -sz / 2, -sz / 2, sz, sz);
@@ -710,7 +734,7 @@ export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile
 }
 
 // ── 14 Stylized Ally / Minion Silhouettes ──
-export function drawStylizedAlly(ctx, al, ambientTime = 0, profile = null) {
+export function drawStylizedAlly(ctx, al, ambientTime = 0, profile = null, isoProject = null) {
   const r = Math.max(8, safeNum(al.radius, 14));
   const lx = safeNum(al.lungeX, 0);
   const ly = safeNum(al.lungeY, 0);
@@ -720,16 +744,24 @@ export function drawStylizedAlly(ctx, al, ambientTime = 0, profile = null) {
   const aScale = profile?.alphaScale ?? 0.88;
 
   ctx.save();
-  ctx.translate(al.x + lx, al.y + ly);
+  if (isoProject) {
+    const p = isoProject.point(al.x + lx, al.y + ly, 0);
+    ctx.translate(p.x, p.y);
+  } else {
+    ctx.translate(al.x + lx, al.y + ly);
+  }
   ctx.globalAlpha = Math.min(1, aScale + 0.14);
 
   // Ground shadow
   ctx.fillStyle = "rgba(0,0,0,0.36)";
   ctx.beginPath();
-  ctx.ellipse(0, r * 0.72, r * 0.88, r * 0.36, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, isoProject ? 2 : r * 0.72, r * 0.95, r * 0.42, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.translate(0, bob);
+  ctx.translate(0, bob + (isoProject ? -r * 0.95 : 0));
+  if (isoProject && Number.isFinite(al.vx) && Number.isFinite(al.vy)) {
+    ctx.scale(isoProject.flipVel(al.vx, al.vy), 1);
+  }
   ctx.fillStyle = col;
   ctx.strokeStyle = sec;
   ctx.lineWidth = 1.8;

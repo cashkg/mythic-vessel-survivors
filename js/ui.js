@@ -10,6 +10,7 @@
 import { canPlaceCharmInBox, collectActiveCharmStats, collectActiveSunderMap } from "./charms.js";
 import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from "./codex.js";
 import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
+import { getZoneLabel } from "./iso.js";
 import { formatStatValue, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible } from "./loot.js";
 import {
   MERC_SLOTS,
@@ -947,6 +948,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       .join("");
 
     let centerHtml = "";
+    const zoneLabelTxt = getZoneLabel(run.stage, run.currentZoneKey || "entrance");
+    const zonePillHtml = `<span class="hud-zone-pill">🧭 ${escapeHtml(run.stage.compassLabel || "正北")}・${escapeHtml(zoneLabelTxt)}</span>`;
     if (boss) {
       const tierCls = boss.isMiniBoss ? "tier-miniboss" : boss.isSubBoss ? "tier-subboss" : "tier-final";
       const tierText = boss.isMiniBoss ? "小 Boss" : boss.isSubBoss ? "關底副王" : "關底大 Boss";
@@ -958,6 +961,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <span class="boss-tier-badge ${tierCls}">${tierText}</span>
             <span class="boss-wave-tag">${waveTag}</span>
             <span class="boss-label">${escapeHtml(boss.name)}</span>
+            ${zonePillHtml}
           </div>
           <div class="bar-track boss-track">
             <div class="bar-fill boss-fill" style="width:${Math.max(0, (boss.hp / Math.max(1, boss.maxHp)) * 100)}%"></div>
@@ -970,12 +974,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const nextMsg = wave.currentWave < wave.totalWaves
         ? `準備迎戰第 ${wave.currentWave + 1} 波…`
         : "關底首領即將降臨…";
-      centerHtml = `<div class="wave-breather-pill">第 ${wave.currentWave}/${wave.totalWaves} 波清空！${nextMsg} <span class="stage-clock">${clockStr}</span></div>`;
+      centerHtml = `<div class="wave-breather-pill">${zonePillHtml} 第 ${wave.currentWave}/${wave.totalWaves} 波清空！${nextMsg} <span class="stage-clock">${clockStr}</span></div>`;
     } else {
       const remMobs = Math.max(0, (wave.waveMobQuota - wave.waveSpawned) + run.enemies.length);
       centerHtml = `
         <div class="stage-timer">
           <div class="stage-timer-wave">
+            ${zonePillHtml}
             <span>${escapeHtml(run.stage.name)}</span>
             <strong>第 ${wave.currentWave}/${wave.totalWaves} 波 · 剩餘 ${remMobs} 怪</strong>
             <span class="stage-clock">${clockStr}</span>
@@ -3173,6 +3178,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         handlers.onBackTitle?.();
       } else if (action === "toggle-fullscreen") {
         toggleFullscreen();
+      } else if (action === "enter-landscape-fs") {
+        const req = appRoot.requestFullscreen || appRoot.webkitRequestFullscreen;
+        if (typeof req === "function") {
+          Promise.resolve(req.call(appRoot))
+            .then(() => screen.orientation?.lock?.("landscape")?.catch(() => {}))
+            .catch(() => showToast("請旋轉裝置至橫向以獲得最佳視野。", "info"));
+        } else {
+          showToast("請旋轉裝置至橫向以獲得最佳視野。", "info");
+        }
+        document.getElementById("portrait-hint")?.classList.add("dismissed");
+      } else if (action === "dismiss-portrait-hint") {
+        document.getElementById("portrait-hint")?.classList.add("dismissed");
       } else if (action === "toggle-mute") {
         handlers.onToggleMute?.();
       } else if (action === "set-vfx-quality") {

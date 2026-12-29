@@ -23,6 +23,16 @@ export function collectAssetPaths(data) {
   }
   for (const r of data.realms?.realms || []) {
     if (r.theme?.floorTile) paths.add(r.theme.floorTile);
+    if (r.theme?.zoneFloors) {
+      for (const p of Object.values(r.theme.zoneFloors)) {
+        if (p) paths.add(p);
+      }
+    }
+    if (r.theme?.propSprites) {
+      for (const p of Object.values(r.theme.propSprites)) {
+        if (p) paths.add(p);
+      }
+    }
   }
   for (const m of data.mercenaries?.models || []) {
     if (m.sprite) paths.add(m.sprite);

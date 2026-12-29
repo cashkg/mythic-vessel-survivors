@@ -1079,7 +1079,7 @@
       "name": "滅世魔狼・芬里爾",
       "ai": "boss",
       "bossTier": "subboss",
-      "sprite": "./assets/sprites/berserker_charger.png",
+      "sprite": "./assets/sprites/subboss_fenrir.png",
       "tintColor": "#38bdf8",
       "color": "#0c4a6e",
       "outlineColor": "#7dd3fc",
@@ -3116,7 +3116,23 @@
         "ambientType": "snow",
         "gridColor": "rgba(56, 189, 248, 0.08)",
         "runeColor": "rgba(186, 230, 253, 0.16)",
-        "vignetteColor": "rgba(2, 6, 23, 0.7)"
+        "vignetteColor": "rgba(2, 6, 23, 0.7)",
+        "zoneFloors": {
+          "entrance": "./assets/tiles/floor_midgard_entrance.png",
+          "altar": "./assets/tiles/floor_midgard_altar.png",
+          "throne": "./assets/tiles/floor_midgard_throne.png"
+        },
+        "propSprites": {
+          "runestone": "./assets/props/prop_midgard_runestone.png",
+          "brazier": "./assets/props/prop_midgard_brazier.png",
+          "pine": "./assets/props/prop_midgard_pine.png",
+          "throne": "./assets/props/prop_midgard_throne.png"
+        },
+        "wallTopColor": "#1b2b42",
+        "wallSideColor": "#0c1626",
+        "wallAccentColor": "#38bdf8",
+        "lightColor": "#38bdf8",
+        "brazierGlow": "#fb923c"
       },
       "stages": [
         {
@@ -3219,7 +3235,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "N",
+      "compassLabel": "正北",
+      "advanceVector": {
+        "x": -0.7071,
+        "y": -0.7071
+      },
+      "arenaWidth": 2800,
+      "arenaHeight": 2800,
+      "zones": {
+        "entrance": "冰崖入口",
+        "altar": "符文祭壇",
+        "throne": "霜巨王座"
+      }
     },
     {
       "id": "kunlun",
@@ -3234,7 +3263,12 @@
         "ambientType": "ember",
         "gridColor": "rgba(245, 158, 11, 0.08)",
         "runeColor": "rgba(253, 230, 138, 0.15)",
-        "vignetteColor": "rgba(12, 6, 8, 0.72)"
+        "vignetteColor": "rgba(12, 6, 8, 0.72)",
+        "wallTopColor": "#3d2224",
+        "wallSideColor": "#1c0d10",
+        "wallAccentColor": "#f59e0b",
+        "lightColor": "#fbbf24",
+        "brazierGlow": "#f97316"
       },
       "stages": [
         {
@@ -3341,7 +3375,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "NE",
+      "compassLabel": "東北",
+      "advanceVector": {
+        "x": 0,
+        "y": -1
+      },
+      "arenaWidth": 2400,
+      "arenaHeight": 3200,
+      "zones": {
+        "entrance": "赤符山門",
+        "altar": "八卦丹壇",
+        "throne": "劫火登仙台"
+      }
     },
     {
       "id": "olympus",
@@ -3356,7 +3403,12 @@
         "ambientType": "lightning",
         "gridColor": "rgba(167, 139, 250, 0.12)",
         "runeColor": "rgba(221, 214, 254, 0.18)",
-        "vignetteColor": "rgba(8, 5, 18, 0.72)"
+        "vignetteColor": "rgba(8, 5, 18, 0.72)",
+        "wallTopColor": "#2d284d",
+        "wallSideColor": "#161229",
+        "wallAccentColor": "#a78bfa",
+        "lightColor": "#c4b5fd",
+        "brazierGlow": "#fde047"
       },
       "stages": [
         {
@@ -3463,7 +3515,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "E",
+      "compassLabel": "正東",
+      "advanceVector": {
+        "x": 0.7071,
+        "y": -0.7071
+      },
+      "arenaWidth": 2800,
+      "arenaHeight": 2800,
+      "zones": {
+        "entrance": "大理石長廊",
+        "altar": "日晷神壇",
+        "throne": "雷霆聖殿"
+      }
     },
     {
       "id": "duat",
@@ -3478,7 +3543,12 @@
         "ambientType": "sand",
         "gridColor": "rgba(234, 179, 8, 0.12)",
         "runeColor": "rgba(254, 240, 138, 0.16)",
-        "vignetteColor": "rgba(12, 9, 4, 0.72)"
+        "vignetteColor": "rgba(12, 9, 4, 0.72)",
+        "wallTopColor": "#45341c",
+        "wallSideColor": "#21170a",
+        "wallAccentColor": "#eab308",
+        "lightColor": "#fcd34d",
+        "brazierGlow": "#fb923c"
       },
       "stages": [
         {
@@ -3585,7 +3655,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "W",
+      "compassLabel": "正西",
+      "advanceVector": {
+        "x": -0.7071,
+        "y": 0.7071
+      },
+      "arenaWidth": 2800,
+      "arenaHeight": 2800,
+      "zones": {
+        "entrance": "方尖碑沙道",
+        "altar": "天秤審判廳",
+        "throne": "冥河神殿"
+      }
     },
     {
       "id": "empyrean",
@@ -3600,7 +3683,12 @@
         "ambientType": "ash",
         "gridColor": "rgba(251, 146, 60, 0.1)",
         "runeColor": "rgba(254, 240, 138, 0.18)",
-        "vignetteColor": "rgba(15, 7, 5, 0.72)"
+        "vignetteColor": "rgba(15, 7, 5, 0.72)",
+        "wallTopColor": "#472c22",
+        "wallSideColor": "#24130d",
+        "wallAccentColor": "#fb923c",
+        "lightColor": "#fde68a",
+        "brazierGlow": "#fb923c"
       },
       "stages": [
         {
@@ -3707,7 +3795,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "SE",
+      "compassLabel": "東南",
+      "advanceVector": {
+        "x": 1,
+        "y": 0
+      },
+      "arenaWidth": 3200,
+      "arenaHeight": 2400,
+      "zones": {
+        "entrance": "穹光巡道",
+        "altar": "熾羽中庭",
+        "throne": "白金審判座"
+      }
     },
     {
       "id": "yomi",
@@ -3722,7 +3823,12 @@
         "ambientType": "petal",
         "gridColor": "rgba(244, 63, 94, 0.1)",
         "runeColor": "rgba(254, 205, 211, 0.16)",
-        "vignetteColor": "rgba(12, 4, 9, 0.74)"
+        "vignetteColor": "rgba(12, 4, 9, 0.74)",
+        "wallTopColor": "#3d1d2d",
+        "wallSideColor": "#1c0b14",
+        "wallAccentColor": "#f43f5e",
+        "lightColor": "#fda4af",
+        "brazierGlow": "#fb7185"
       },
       "stages": [
         {
@@ -3829,7 +3935,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "S",
+      "compassLabel": "正南",
+      "advanceVector": {
+        "x": 0.7071,
+        "y": 0.7071
+      },
+      "arenaWidth": 2800,
+      "arenaHeight": 2800,
+      "zones": {
+        "entrance": "緋櫻鳥居道",
+        "altar": "陰陽結界坪",
+        "throne": "黃泉比良坂"
+      }
     },
     {
       "id": "naraka",
@@ -3844,7 +3963,12 @@
         "ambientType": "sulfur",
         "gridColor": "rgba(45, 212, 191, 0.1)",
         "runeColor": "rgba(153, 246, 228, 0.15)",
-        "vignetteColor": "rgba(4, 14, 12, 0.74)"
+        "vignetteColor": "rgba(4, 14, 12, 0.74)",
+        "wallTopColor": "#1a3b35",
+        "wallSideColor": "#0c1f1c",
+        "wallAccentColor": "#2dd4bf",
+        "lightColor": "#5eead4",
+        "brazierGlow": "#f59e0b"
       },
       "stages": [
         {
@@ -3951,7 +4075,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "SW",
+      "compassLabel": "西南",
+      "advanceVector": {
+        "x": 0,
+        "y": 1
+      },
+      "arenaWidth": 2400,
+      "arenaHeight": 3200,
+      "zones": {
+        "entrance": "青銅業火階",
+        "altar": "曼荼羅苦壇",
+        "throne": "阿修羅王座"
+      }
     },
     {
       "id": "abyss",
@@ -3966,7 +4103,12 @@
         "ambientType": "void",
         "gridColor": "rgba(192, 132, 252, 0.12)",
         "runeColor": "rgba(233, 213, 255, 0.2)",
-        "vignetteColor": "rgba(7, 3, 14, 0.76)"
+        "vignetteColor": "rgba(7, 3, 14, 0.76)",
+        "wallTopColor": "#2b1d45",
+        "wallSideColor": "#140b24",
+        "wallAccentColor": "#c084fc",
+        "lightColor": "#e879f9",
+        "brazierGlow": "#a855f7"
       },
       "stages": [
         {
@@ -4073,7 +4215,20 @@
           ],
           "finalBossTier": "final"
         }
-      ]
+      ],
+      "compassDir": "NW",
+      "compassLabel": "西北",
+      "advanceVector": {
+        "x": -1,
+        "y": 0
+      },
+      "arenaWidth": 3200,
+      "arenaHeight": 2400,
+      "zones": {
+        "entrance": "星鑰迴廊",
+        "altar": "七十二柱法陣",
+        "throne": "深淵冠冕廳"
+      }
     }
   ],
   "waveConfig": {

@@ -28,7 +28,7 @@
     "baseStats": {
       "maxHp": 160,
       "hpRegen": 1.2,
-      "moveSpeed": 225,
+      "moveSpeed": 270,
       "armor": 14,
       "pickupRadius": 96,
       "damagePct": 0,
@@ -495,8 +495,12 @@
   },
   "camera": {
     "mobileWidthBreakpoint": 640,
-    "mobileMinZoom": 0.74,
-    "desktopZoom": 1,
+    "mobileMinZoom": 0.48,
+    "desktopZoom": 0.9,
+    "referenceHeight": 800,
+    "minHeightScale": 0.46,
+    "maxHeightScale": 1.15,
+    "isoYScale": 0.5,
     "maxShake": 14,
     "shakeDecay": 28
   },

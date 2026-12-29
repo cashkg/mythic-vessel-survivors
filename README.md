@@ -1,8 +1,23 @@
-# 凡人降神倖存者（Mythic Vessel Survivors）v2.0 Phase 4E
+# 凡人降神倖存者（Mythic Vessel Survivors）v2.0 Phase 5.0
 
-免安裝、純靜態、資料驅動（仿經典 ARPG 資料表架構）的 HTML5 Canvas 類暗黑倖存者網頁遊戲，支援手機 Chrome 與桌機瀏覽器。
+免安裝、純靜態、資料驅動（仿經典 ARPG 資料表架構）的 HTML5 Canvas 類暗黑倖存者網頁遊戲，支援桌機與手機橫置瀏覽器。
 
 - **線上試玩（GitHub Pages）**：https://cashkg.github.io/mythic-vessel-survivors/
+
+## v2.0 Phase 5.0 新增特色（第 1 章米德加爾特 HD-2D 真等角實機樣板）
+
+- **標準 HD-2D 32-bit 暗黑像素風樣板（第 1 章米德加爾特，總計 `49` 張 PNG）**：
+  - 升級主角與北歐怪物精靈圖（`hero_conduit`、`frost_thrall`、`draugr_archer`、`berserker_charger`、`jotun_brute`、`boss_ymir_echo`），並新增 **`subboss_fenrir`** 專屬副王貼圖（1-1 滅世魔狼・芬里爾）。
+  - 新增 4 張 2.5D 透明背景等角場景物件（`assets/props/prop_midgard_{runestone,brazier,pine,throne}.png`）與 3 張無縫分區石磚地板（`assets/tiles/floor_midgard_{entrance,altar,throne}.png`），啟用 `imageSmoothingEnabled = false` 保留銳利像素邊緣並疊加動態暖冷光暈與第 4 波／首領極光氛圍強化。
+- **經典 45° 2:1 真等角投影與嚴格圖層紀律（`js/iso.js`、`js/combat.js`、`js/vfx.js`）**：
+  - 新增純數學模組 `js/iso.js`，世界物理與碰撞判定維持 `(wx, wy)` 零偏差；地面層（地磚、法陣、領域、敵方紅圈預警）透過 `applyIsoGroundTransform` 轉為精準 2:1 菱形／透視橢圓，直立看板層（物件、神龕、掉落光柱、敵人、傭兵、主角）依 `depth = wx + wy` 嚴格 Y-Sort 排序。
+  - 當大型場景物件遮蔽主角時自動平滑淡出至 `alpha = 0.42`；鍵盤 WASD／方向鍵與虛擬搖桿自動反投影 `-45°` 對齊螢幕八方位移動；掉落光柱、雷柱與傷害浮字皆垂直朝螢幕正上方延伸；保留 `_renderTelegraphs` 必繪於玩家地面技能之上、`_renderProjectiles` 必繪於玩家投射物之上的嚴格圖層紀律。
+- **八神域八方位三區間漸進地圖架構（`data/realms.json`、`js/dataLoader.js`、`js/state.js`、`js/bot.js`）**：
+  - 八大神域具備各自獨立且不重複的羅盤推進向量（北 `N` / 東北 `NE` / 東 `E` / 西 `W` / 東南 `SE` / 南 `S` / 西南 `SW` / 西北 `NW`）與專屬地圖長寬尺寸（`2400×3200` / `2800×2800` / `3200×2400`）。
+  - 無隔斷三區間無縫推進：**入口長廊（`t < 0.34`）→ 祭壇廣場（`0.34–0.66`）→ 王座聖域（`t > 0.66`）**，HUD 頂部新增 `🧭 正北・區間名` 膠囊，掛機 AI 新增柔和的波次推進偏置。
+- **橫置優先統一視野比例與暗黑 2 刷怪速度感（`data/vessels.json`、`index.html`、`style.css`、`js/ui.js`）**：
+  - 桌機 `1280×800`（`zoom = 0.90`）與手機橫置 `844×390`（`zoom ≈ 0.44`）採高度基準縮放，共享相同的 **`~10.6%` 螢幕高主角比例**與寬廣等角視野；6 頭身比例校準（主角 `94px` / 傭兵 `78px` / 小怪 `58–76px` / 精英 `92–108px` / 小王 `142–164px` / 副王 `188–208px` / 大王 `212–234px`），基礎移速提升至 **`270 px/s`**。
+  - 若於手機直置開啟（`portrait`），僅於底部顯示可關閉且非阻斷的 `#portrait-hint` 提示條（附「`⛶ 橫置全螢幕`」按鈕）。
 
 ## v2.0 Phase 4E 新增特色
 
@@ -134,7 +149,7 @@ npx serve .
 
 ## 驗證與部署
 
-- 已通過 `node --check js/*.js`、全部 **15 份 `data/*.json`** 解析驗證、**41 張 PNG** 零缺圖、零根目錄相對路徑、零計時器覆寫、零侵權專有名詞／符文名掃描。
-- 已通過 `verify_phase4e.mjs`（四段式經驗曲線精確值與累計 `11,836,322`、25 項任務與免費洗點／神鑄滿孔鑿／存檔往返、非白底鑲嵌與清空鑲孔保留詞條、60 件四階暗金與浮動 Roll／完美度／TC87 恐懼層限定／關鍵特效、300 怪海／240 招＋3 傭兵屬性標籤／100% 單免／T1–T3 破免升階／15s 停滯提醒、全 8 神系 Lv.1 完整通關 `1-1`）、`verify_phase4d.mjs` 與 `verify_phase4b.mjs`。
-- 已通過桌機（`1280×800`）與手機（`390×844`）瀏覽器 QA（零 console 錯誤、零破損圖片、零水平溢出；任務 25 項篩選、60 件暗金四階／通用篩選、重鑄 10 配方、1-1 第 1 波 280 怪海開戰與行動版手冊子分頁換行皆通過）。
+- 已通過 `node --check js/*.js`（含 `js/iso.js`）、全部 **15 份 `data/*.json`** 解析驗證、**49 張 PNG** 零缺圖、零根目錄相對路徑、零 `getImage`、零計時器覆寫、零侵權專有名詞／符文名掃描。
+- 已通過 `verify_phase5_0.mjs`（45° 2:1 等角八向反投影精度、八神域八方位不重複與非阻擋物件、移速 `270` 與桌機／手機橫置同比例 `10.58% / 10.57%`、49 張有效 PNG、嚴格圖層紀律與 `midgard_1` 含 `subboss_fenrir` 無頭完整通關走訪 `entrance → altar → throne`）、`verify_phase4e.mjs`（全 8 神系 Lv.1 完整通關 300 怪海 `1-1`）、`verify_phase4b.mjs`。
+- 已通過無快取伺服器實機瀏覽器 QA：桌機 `1280×800`、手機橫置 `844×390` 與直置 `390×844` `#portrait-hint` 顯示／關閉（**0** console 錯誤、**0** 破損圖示、**0** 水平溢出，米德加爾特 HD-2D 像素精靈、火盆／符文石／雪松／分區石磚與單排 HUD 全數正常）。
 - `main` 分支自動透過 GitHub Pages 部署。

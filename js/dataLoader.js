@@ -206,7 +206,19 @@ export function buildDataMaps(raw) {
             color: fb.color || realm.color || "#f59e0b",
           });
         }
-        const enriched = { ...stage, realmId: realm.id, realmName: realm.name, pantheon: realm.pantheon, theme: realm.theme };
+        const enriched = {
+          ...stage,
+          realmId: realm.id,
+          realmName: realm.name,
+          pantheon: realm.pantheon,
+          theme: realm.theme,
+          compassDir: realm.compassDir || "N",
+          compassLabel: realm.compassLabel || "正北",
+          advanceVector: realm.advanceVector || { x: -0.7071, y: -0.7071 },
+          arenaWidth: realm.arenaWidth || 2800,
+          arenaHeight: realm.arenaHeight || 2800,
+          zones: realm.zones || null,
+        };
         stages.set(stage.id, enriched);
         stageOrder.push(enriched);
       }

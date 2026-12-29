@@ -5,6 +5,7 @@
  * - 依血量門檻自動喝水、同系升級自動選技、通關自動接關、死亡自動重開
  */
 
+import { getAdvanceVector, getArenaSize, zoneTargetWorldPoint } from "./iso.js";
 import { getActiveCharacter } from "./state.js";
 
 function getBotConfig(appState) {
@@ -200,16 +201,42 @@ export function createBotController() {
       fy += (bestTarget.dy / bestTarget.d) * cfg.lootWeight;
     }
 
+    const { width: arenaW, height: arenaH } = getArenaSize(run, appState.data);
     const margin = cfg.boundaryMargin;
     if (player.x < margin) fx += ((margin - player.x) / margin) * cfg.centerWeight * 3;
-    if (player.x > rules.arenaWidth - margin) fx -= ((player.x - (rules.arenaWidth - margin)) / margin) * cfg.centerWeight * 3;
+    if (player.x > arenaW - margin) fx -= ((player.x - (arenaW - margin)) / margin) * cfg.centerWeight * 3;
     if (player.y < margin) fy += ((margin - player.y) / margin) * cfg.centerWeight * 3;
-    if (player.y > rules.arenaHeight - margin) fy -= ((player.y - (rules.arenaHeight - margin)) / margin) * cfg.centerWeight * 3;
+    if (player.y > arenaH - margin) fy -= ((player.y - (arenaH - margin)) / margin) * cfg.centerWeight * 3;
+
+    // 柔和的三區間羅盤推進偏置（波次間歇或周圍無怪時自然從入口 → 祭壇 → 王座前進）
+    const noCloseThreat = !nearestEnemy || nearestDist > 320;
+    const isBreather = run.wave?.phase === "WAVE_BREATHER";
+    if (!insideDangerTelegraph && !bestTarget && (isBreather || noCloseThreat)) {
+      const curWave = run.wave?.currentWave || 1;
+      const totWaves = Math.max(1, run.wave?.totalWaves || 4);
+      const tTarget = run.bossIdRef
+        ? 0.78
+        : curWave <= 1
+        ? 0.28
+        : curWave >= totWaves
+        ? 0.74
+        : 0.50;
+      const targetPt = zoneTargetWorldPoint(arenaW, arenaH, getAdvanceVector(run.stage), tTarget, 0);
+      const tx = targetPt.x - player.x;
+      const ty = targetPt.y - player.y;
+      const td = Math.hypot(tx, ty);
+      if (td > 90) {
+        const biasW = isBreather ? 0.65 : 0.42;
+        fx += (tx / td) * biasW;
+        fy += (ty / td) * biasW;
+      }
+    }
 
     const len = Math.hypot(fx, fy);
     if (len < 0.05) {
-      const cx = rules.arenaWidth / 2 - player.x;
-      const cy = rules.arenaHeight / 2 - player.y;
+      const targetPt = zoneTargetWorldPoint(arenaW, arenaH, getAdvanceVector(run.stage), 0.5, 0);
+      const cx = targetPt.x - player.x;
+      const cy = targetPt.y - player.y;
       const cLen = Math.hypot(cx, cy) || 1;
       return { x: (cx / cLen) * 0.35, y: (cy / cLen) * 0.35 };
     }

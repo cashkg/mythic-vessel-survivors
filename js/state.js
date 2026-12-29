@@ -7,6 +7,7 @@
  */
 
 import { collectActiveCharmStats, collectActiveSunderMap, sanitizeCharm } from "./charms.js";
+import { generateRealmProps, getArenaSize, getSpawnPointForStage } from "./iso.js";
 import {
   createItemFromBase,
   createMythicItem,
@@ -1287,6 +1288,12 @@ export function createFearRunStage(tier, data, rng = Math.random) {
     realmName: chosenRealm.name,
     pantheon: chosenRealm.pantheon,
     theme: chosenRealm.theme,
+    compassDir: chosenRealm.compassDir || "N",
+    compassLabel: chosenRealm.compassLabel || "正北",
+    advanceVector: chosenRealm.advanceVector || { x: -0.7071, y: -0.7071 },
+    arenaWidth: chosenRealm.arenaWidth || 2800,
+    arenaHeight: chosenRealm.arenaHeight || 2800,
+    zones: chosenRealm.zones || null,
     tier: 4,
     difficultyId: "fear",
     difficultyName: `恐懼 T${safeTier}`,
@@ -1402,8 +1409,9 @@ export function createRunState(persistent, stageId, data, options = {}) {
     : buildEffectiveStageForDifficulty(stageId, options.difficultyId || char.selectedDifficultyId || "mortal", data);
   if (!stage) throw new Error("沒有任何可用關卡。");
 
-  const arenaW = data.vessels.combatRules.arenaWidth;
-  const arenaH = data.vessels.combatRules.arenaHeight;
+  const { width: arenaW, height: arenaH } = getArenaSize(stage, data);
+  const spawn = getSpawnPointForStage(stage, data);
+  const realmProps = generateRealmProps(stage, data);
   const maxSkillSlots = getMaxActiveSkillSlots(char, data);
   const startSkillIds = getEquippedActiveSkillIds(char, data).slice(0, maxSkillSlots);
 
@@ -1419,7 +1427,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
       channelActive: false,
       channelTimer: 0,
       channelTickTimer: 0,
-      channelTargetAngle: 0,
+      channelTargetAngle: spawn.facing,
       hitTimestamps: new Map(),
       trails: [],
     };
@@ -1434,11 +1442,11 @@ export function createRunState(persistent, stageId, data, options = {}) {
       modelId: mStats.model?.id || char.merc.modelId,
       model: mStats.model,
       stats: mStats,
-      x: arenaW / 2 - 48,
-      y: arenaH / 2 + 24,
+      x: Math.max(80, Math.min(arenaW - 80, spawn.x - 42)),
+      y: Math.max(80, Math.min(arenaH - 80, spawn.y + 24)),
       vx: 0,
       vy: 0,
-      facing: 0,
+      facing: spawn.facing,
       hp: mStats.maxHp,
       maxHp: mStats.maxHp,
       invulnTimer: 0,
@@ -1472,6 +1480,10 @@ export function createRunState(persistent, stageId, data, options = {}) {
     maxSkillSlots,
     stageId: stage.id,
     stage,
+    arenaWidth: arenaW,
+    arenaHeight: arenaH,
+    realmProps,
+    currentZoneKey: "entrance",
     elapsed: 0,
     level: 1,
     xp: 0,
@@ -1489,11 +1501,11 @@ export function createRunState(persistent, stageId, data, options = {}) {
       : null,
     mercProjectiles: [],
     player: {
-      x: arenaW / 2,
-      y: arenaH / 2,
+      x: spawn.x,
+      y: spawn.y,
       vx: 0,
       vy: 0,
-      facing: 0,
+      facing: spawn.facing,
       hp: 0,
       shield: 0,
       maxShield: 0,

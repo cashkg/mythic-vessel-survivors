@@ -872,6 +872,31 @@ async function bootstrap() {
         immunityStallActive: Boolean(appState.run?.wave?.immunityStallActive),
       };
     },
+    getPhase5Summary: () => {
+      const run = appState.run;
+      const activeChar = getActiveCharacter(appState.persistent);
+      const stage = run?.stage || data.maps.stages.get(activeChar?.selectedStageId) || data.maps.stageOrder[0];
+      const heroWorldPx = 94;
+      const heroScreenPx = Number((heroWorldPx * combat.zoom).toFixed(1));
+      const assetSum = assets.getSummary ? assets.getSummary() : { loaded: 0, total: 0, failed: 0 };
+      return {
+        projection: "iso_45_2to1",
+        zoom: combat.zoom,
+        viewport: { width: combat.width, height: combat.height },
+        heroWorldPx,
+        heroScreenPx,
+        heroScreenHeightRatio: Number((heroScreenPx / Math.max(1, combat.height)).toFixed(4)),
+        baseMoveSpeed: data.vessels.protagonist.baseStats.moveSpeed,
+        compassDir: stage?.compassDir || "N",
+        compassLabel: stage?.compassLabel || "正北",
+        arenaSize: { width: run?.arenaWidth || stage?.arenaWidth || 2800, height: run?.arenaHeight || stage?.arenaHeight || 2800 },
+        currentZoneKey: run?.currentZoneKey || "altar",
+        propCount: run?.realmProps?.length || 0,
+        midgardFenrirSprite: data.maps.enemies.get("subboss_fenrir")?.sprite || null,
+        loadedAssetsCount: assetSum.loaded || 0,
+        failedAssetsCount: assetSum.failed || 0,
+      };
+    },
     getRunSummary: () =>
       appState.run
         ? {
