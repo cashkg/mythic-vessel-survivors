@@ -1247,7 +1247,23 @@
       "name": "無底坑蝗王・亞巴頓",
       "ai": "boss",
       "bossTier": "subboss",
-      "sprite": "./assets/sprites/boss_cinder_seraph.png",
+      "sprite": "./assets/sprites/subboss_abaddon.png",
+      "spriteAnims": {
+        "frameWidth": 224,
+        "frameHeight": 224,
+        "idle": {
+          "sheet": "./assets/sprites/subboss_abaddon_idle.png",
+          "frames": 4,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "./assets/sprites/subboss_abaddon_attack.png",
+          "frames": 4,
+          "fps": 7.5,
+          "loop": false
+        }
+      },
       "tintColor": "#fb923c",
       "color": "#7c2d12",
       "outlineColor": "#fdba74",
