@@ -1157,7 +1157,23 @@
       "name": "九頭蛇王・勒拿許德拉",
       "ai": "boss",
       "bossTier": "subboss",
-      "sprite": "./assets/sprites/boss_orochi_hydra.png",
+      "sprite": "./assets/sprites/subboss_hydra.png",
+      "spriteAnims": {
+        "frameWidth": 224,
+        "frameHeight": 224,
+        "idle": {
+          "sheet": "./assets/sprites/subboss_hydra_idle.png",
+          "frames": 4,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "./assets/sprites/subboss_hydra_attack.png",
+          "frames": 4,
+          "fps": 7.5,
+          "loop": false
+        }
+      },
       "tintColor": "#a78bfa",
       "color": "#3b0764",
       "outlineColor": "#c084fc",
