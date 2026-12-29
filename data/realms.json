@@ -1292,7 +1292,23 @@
       "name": "大江山鬼王・酒吞童子",
       "ai": "boss",
       "bossTier": "subboss",
-      "sprite": "./assets/sprites/boss_xingtian_avatar.png",
+      "sprite": "./assets/sprites/subboss_shuten.png",
+      "spriteAnims": {
+        "frameWidth": 224,
+        "frameHeight": 224,
+        "idle": {
+          "sheet": "./assets/sprites/subboss_shuten_idle.png",
+          "frames": 4,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "./assets/sprites/subboss_shuten_attack.png",
+          "frames": 4,
+          "fps": 7.5,
+          "loop": false
+        }
+      },
       "tintColor": "#f43f5e",
       "color": "#881337",
       "outlineColor": "#fb7185",
