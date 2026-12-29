@@ -334,10 +334,20 @@ export class CombatEngine {
     return { x: worldVec.x, y: worldVec.y, active: true };
   }
 
-  addShake(run, amount) {
+  addShake(run, amount, quality = null) {
     if (!run) return;
+    const mult = quality === "low" ? 0.45 : quality === "high" ? 1.2 : 1.0;
     const maxShake = this.data.vessels.camera?.maxShake ?? 14;
-    run.shakeMag = Math.min(maxShake, Math.max(run.shakeMag || 0, amount));
+    run.shakeMag = Math.min(maxShake, Math.max(run.shakeMag || 0, amount * mult));
+  }
+
+  addHitstop(run, duration, quality = "standard") {
+    if (!run || quality === "low") return;
+    if ((run.hitstopCooldown || 0) > 0) return;
+    const dur = clamp(duration, 0, 0.065);
+    if (dur <= 0) return;
+    run.hitstopTimer = Math.max(run.hitstopTimer || 0, dur);
+    run.hitstopCooldown = 0.28;
   }
 
   _pushText(run, x, y, text, color = "#fde047", isCrit = false) {
@@ -350,16 +360,39 @@ export class CombatEngine {
     const dt = Math.min(rules.maxFrameDt, Math.max(0, rawDt));
     this.ambientTime += dt;
 
-    // Update ambient snow / ember motes even on title screen
+    // 依八大神域類型更新螢幕空間環境粒子物理（雪／餘燼／雷／砂／灰／櫻／硫／星淵）
     const stageRef = appState.run?.stage || appState.data.maps.stages.get(getActiveCharacter(appState.persistent)?.selectedStageId) || appState.data.maps.stageOrder[0];
-    const isEmber = stageRef?.theme?.ambientType === "ember";
+    const ambType = stageRef?.theme?.ambientType || "snow";
     for (const m of this.ambientMotes) {
-      m.y += (isEmber ? -m.speed * 1.1 : m.speed) * dt;
-      m.x += (m.drift + Math.sin(this.ambientTime * 1.3 + m.phase) * 0.012) * dt;
-      if (m.y > 1.04) m.y = -0.04;
-      if (m.y < -0.04) m.y = 1.04;
-      if (m.x > 1.04) m.x = -0.04;
-      if (m.x < -0.04) m.x = 1.04;
+      if (ambType === "ember") {
+        m.y -= m.speed * 1.15 * dt;
+        m.x += (m.drift * 0.8 + Math.sin(this.ambientTime * 2.1 + m.phase) * 0.018) * dt;
+      } else if (ambType === "sulfur") {
+        m.y -= m.speed * 0.65 * dt;
+        m.x += Math.sin(this.ambientTime * 1.4 + m.phase) * 0.016 * dt;
+      } else if (ambType === "void") {
+        m.y -= m.speed * 0.42 * dt;
+        m.x += (m.drift * 0.5 + Math.cos(this.ambientTime * 1.1 + m.phase) * 0.012) * dt;
+      } else if (ambType === "sand") {
+        m.x += (m.speed * 2.25 + 0.06) * dt;
+        m.y += (m.speed * 0.28 + Math.sin(this.ambientTime * 2.4 + m.phase) * 0.01) * dt;
+      } else if (ambType === "lightning") {
+        m.x += (m.speed * 1.55 + 0.04) * dt;
+        m.y += (m.speed * 2.35 + 0.05) * dt;
+      } else if (ambType === "petal") {
+        m.y += m.speed * 0.82 * dt;
+        m.x += (m.drift * 1.1 + Math.sin(this.ambientTime * 1.9 + m.phase) * 0.032) * dt;
+      } else if (ambType === "ash") {
+        m.y += m.speed * 0.58 * dt;
+        m.x += (m.drift * 0.9 + Math.sin(this.ambientTime * 1.5 + m.phase) * 0.022) * dt;
+      } else {
+        m.y += m.speed * dt;
+        m.x += (m.drift + Math.sin(this.ambientTime * 1.3 + m.phase) * 0.012) * dt;
+      }
+      if (m.y > 1.05) m.y = -0.05;
+      if (m.y < -0.05) m.y = 1.05;
+      if (m.x > 1.05) m.x = -0.05;
+      if (m.x < -0.05) m.x = 1.05;
     }
 
     if (appState.state !== "PLAYING" || !appState.run) {
@@ -368,13 +401,21 @@ export class CombatEngine {
 
     const run = appState.run;
     const player = run.player;
-    run.elapsed += dt;
 
-    // 螢幕震動衰減
+    // 螢幕震動與頓幀冷卻持續衰減（頓幀凍結主模擬但維持微震與畫面更新）
     if (run.shakeMag > 0) {
       const decay = appState.data.vessels.camera?.shakeDecay ?? 28;
       run.shakeMag = Math.max(0, run.shakeMag - decay * dt);
     }
+    if (run.hitstopCooldown > 0) {
+      run.hitstopCooldown = Math.max(0, run.hitstopCooldown - dt);
+    }
+    if (run.hitstopTimer > 0) {
+      run.hitstopTimer = Math.max(0, run.hitstopTimer - dt);
+      return;
+    }
+
+    run.elapsed += dt;
 
     // 神龕增益計時 & 寒冰減速計時
     let buffsChanged = false;
@@ -2699,7 +2740,11 @@ export class CombatEngine {
       run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + leech);
     }
     this.audio?.playHit(isCrit);
-    if (isCrit && !fromMerc) this.addShake(run, 2.8);
+    if (isCrit && !fromMerc) {
+      const vfxQ = getVfxProfile(appState, run).quality;
+      this.addShake(run, target.isBoss ? 3.4 : 2.8, vfxQ);
+      if (target.isBoss) this.addHitstop(run, 0.024, vfxQ);
+    }
 
     const kbMult = !fromMerc && isCrit && (heroSe.titanCritShred || 0) > 0 ? 1.65 : 1;
     if (knockback > 0 && !target.isBoss) {
@@ -2828,7 +2873,9 @@ export class CombatEngine {
 
     spawnRingParticles(run, enemy.x, enemy.y, enemy.isBoss ? 34 : enemy.isElite ? 18 : 9, enemy.outlineColor, enemy.isBoss ? 220 : 110, data);
     if (enemy.isBoss) {
-      this.addShake(run, enemy.isMiniBoss ? 10 : 13);
+      const vfxQ = getVfxProfile(appState, run).quality;
+      this.addShake(run, enemy.isMiniBoss ? 10 : 13, vfxQ);
+      this.addHitstop(run, enemy.isMiniBoss ? 0.038 : 0.06, vfxQ);
       pushDecal(run, enemy.x, enemy.y, enemy.isMiniBoss ? 68 : 85, "rgba(250, 204, 21, 0.25)", "crack", data);
     }
 
@@ -3354,7 +3401,8 @@ export class CombatEngine {
       if (!e || e.hp <= 0) continue;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.hitSquash > 0) e.hitSquash = Math.max(0, e.hitSquash - dt * 6.5);
-      e.windupGlow = Boolean(e.isBoss && e.chargeState === "windup");
+      if (e.castWindupTimer > 0) e.castWindupTimer = Math.max(0, e.castWindupTimer - dt);
+      e.windupGlow = Boolean(e.isBoss && (e.chargeState === "windup" || e.castWindupTimer > 0));
       e.walkPhase += dt * (e.isBoss ? 5.5 : 8.5);
       if (e.spriteAnims) {
         e.animTime = (e.animTime || 0) + dt;
@@ -3579,6 +3627,7 @@ export class CombatEngine {
         e.slamTimer -= dt;
         if (e.slamTimer <= 0) {
           e.slamTimer = e.tpl.slamCooldown;
+          e.castWindupTimer = Math.max(e.castWindupTimer || 0, Math.min(0.65, e.tpl.slamWindup || 0.55));
           if (e.spriteAnims?.attack) {
             e.animState = "attack";
             e.animTime = 0;
@@ -3595,6 +3644,7 @@ export class CombatEngine {
               duration: e.tpl.slamWindup + s * 0.16,
               damage: e.tpl.slamDamage * (run.stage.dmgScale || run.stage.enemyScale || 1),
               color: e.outlineColor,
+              isBossSlam: true,
             };
             if (e.tpl.slamSlowPct > 0) {
               tg.slowPct = e.tpl.slamSlowPct;
@@ -3609,6 +3659,7 @@ export class CombatEngine {
         e.novaTimer -= dt;
         if (e.novaTimer <= 0) {
           e.novaTimer = e.tpl.novaCooldown;
+          e.castWindupTimer = Math.max(e.castWindupTimer || 0, 0.36);
           if (e.spriteAnims?.attack) {
             e.animState = "attack";
             e.animTime = 0;
@@ -3625,6 +3676,7 @@ export class CombatEngine {
           e.vortexTimer = (e.vortexTimer ?? e.tpl.vortexCooldown * 0.75) - dt;
           if (e.vortexTimer <= 0) {
             e.vortexTimer = e.tpl.vortexCooldown;
+            e.castWindupTimer = Math.max(e.castWindupTimer || 0, 0.45);
             if (e.spriteAnims?.attack) {
               e.animState = "attack";
               e.animTime = 0;
@@ -3756,7 +3808,9 @@ export class CombatEngine {
       const tg = run.telegraphs[i];
       tg.timer -= dt;
       if (tg.timer <= 0) {
-        this.addShake(run, tg.radius > 100 ? 7.5 : 4.5);
+        const vfxQ = getVfxProfile(appState, run).quality;
+        this.addShake(run, tg.isBossSlam ? 9.0 : tg.radius > 100 ? 7.5 : 4.5, vfxQ);
+        if (tg.isBossSlam || tg.radius >= 120) this.addHitstop(run, 0.036, vfxQ);
         spawnRingParticles(run, tg.x, tg.y, 18, tg.color, tg.radius * 1.4, appState.data);
         pushDecal(run, tg.x, tg.y, tg.radius * 0.65, tg.curseDuration ? "rgba(192, 132, 252, 0.25)" : tg.slowPct ? "rgba(103, 232, 249, 0.25)" : "rgba(244, 63, 94, 0.24)", "frost", appState.data);
         run.effects.push({ type: "burst_ring", x: tg.x, y: tg.y, radius: tg.radius, color: tg.color, secondaryColor: "#fb7185", petals: 0, isEcho: false, life: 0.28, maxLife: 0.28 });
@@ -4081,7 +4135,7 @@ export class CombatEngine {
     }
 
     // 螢幕空間環境飄雪 / 餘燼 / 雷光 / 黃砂 / 灰燼 / 緋霧 / 硫火 / 星淵
-    this._renderAmbientMotes(ctx, w, h, theme.ambientType, isIntenseWave);
+    this._renderAmbientMotes(ctx, w, h, theme.ambientType, isIntenseWave, vfxProfile?.quality || "standard");
 
     // 四周暗角
     const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
@@ -4508,7 +4562,7 @@ export class CombatEngine {
     }
   }
 
-  _renderAmbientMotes(ctx, w, h, ambientType, intense = false) {
+  _renderAmbientMotes(ctx, w, h, ambientType, intense = false, quality = "standard") {
     const colorMap = {
       snow: "#bae6fd",
       ember: "#fb923c",
@@ -4520,13 +4574,153 @@ export class CombatEngine {
       void: "#e879f9",
     };
     const fillCol = colorMap[ambientType] || "#bae6fd";
+    const isLow = quality === "low";
+    const isHigh = quality === "high";
+    const total = this.ambientMotes.length;
+    const step = isLow ? 2 : 1;
+    const t = this.ambientTime || 0;
+
     ctx.save();
-    for (const m of this.ambientMotes) {
-      ctx.globalAlpha = Math.min(0.92, m.alpha * (intense ? 1.35 : 1));
+    for (let i = 0; i < total; i += step) {
+      const m = this.ambientMotes[i];
+      const px = m.x * w;
+      const py = m.y * h;
+      const sz = m.size * (intense ? 1.25 : 1);
+      const baseAlpha = Math.min(0.92, m.alpha * (intense ? 1.35 : 1) * (isLow ? 0.68 : 1));
+      ctx.globalAlpha = baseAlpha;
       ctx.fillStyle = fillCol;
-      ctx.beginPath();
-      ctx.arc(m.x * w, m.y * h, m.size * (intense ? 1.25 : 1), 0, Math.PI * 2);
-      ctx.fill();
+
+      if (isLow) {
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+
+      if (ambientType === "petal") {
+        // 黃泉緋櫻：隨風搖曳旋轉的花瓣
+        const ang = Math.sin(t * 1.8 + m.phase) * 0.85 + m.phase;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = i % 3 === 0 ? "#fb7185" : "#fda4af";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, sz * 1.9, sz * 0.92, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (isHigh) {
+          ctx.fillStyle = "#ffe4e6";
+          ctx.globalAlpha = baseAlpha * 0.55;
+          ctx.beginPath();
+          ctx.ellipse(sz * 0.35, -sz * 0.2, sz * 0.7, sz * 0.3, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (ambientType === "ember") {
+        // 崑崙赤符：上竄餘燼火星與微曳火尾
+        const flicker = 0.72 + Math.sin(t * 9.5 + m.phase) * 0.28;
+        ctx.globalAlpha = Math.min(0.95, baseAlpha * flicker);
+        if (isHigh) {
+          ctx.fillStyle = "rgba(249, 115, 22, 0.35)";
+          ctx.beginPath();
+          ctx.arc(px, py, sz * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = i % 2 === 0 ? "#fb923c" : "#facc15";
+        ctx.lineWidth = Math.max(1.2, sz * 0.7);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(px, py + sz * 2.4);
+        ctx.lineTo(px + m.drift * 16, py - sz * 1.2);
+        ctx.stroke();
+        ctx.fillStyle = "#fef08a";
+        ctx.beginPath();
+        ctx.arc(px + m.drift * 16, py - sz * 1.2, sz * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ambientType === "sand") {
+        // 埃及冥砂：橫掃長尾風沙粒
+        ctx.strokeStyle = i % 3 === 0 ? "#fde68a" : "#d97706";
+        ctx.lineWidth = Math.max(1, sz * 0.55);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(px - sz * 4.2, py - sz * 0.55);
+        ctx.lineTo(px + sz * 2.4, py + sz * 0.35);
+        ctx.stroke();
+      } else if (ambientType === "lightning") {
+        // 希臘雷霆：斜掠紫白風雨絲與微閃雷星
+        const spark = Math.sin(t * 14 + m.phase) > 0.92;
+        ctx.strokeStyle = spark ? "#fef08a" : "#c4b5fd";
+        ctx.globalAlpha = spark ? 0.95 : baseAlpha * 0.78;
+        ctx.lineWidth = spark ? 1.8 : 1.1;
+        ctx.beginPath();
+        ctx.moveTo(px - sz * 1.8, py - sz * 3.0);
+        ctx.lineTo(px + sz * 1.2, py + sz * 2.2);
+        ctx.stroke();
+        if (isHigh && spark) {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(px + sz * 1.2, py + sz * 2.2, sz * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (ambientType === "ash") {
+        // 聖穹焦灼：緩落翻轉的灰炭薄片
+        const tilt = Math.sin(t * 1.6 + m.phase) * 1.1 + m.phase;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(tilt);
+        ctx.fillStyle = i % 3 === 0 ? "#fb923c" : "#94a3b8";
+        ctx.fillRect(-sz * 1.2, -sz * 0.6, sz * 2.4, sz * 1.2);
+        ctx.restore();
+      } else if (ambientType === "sulfur") {
+        // 天竺輪迴：緩升脈動的幽青磷火／煙霧泡
+        const pulse = 0.8 + Math.sin(t * 2.5 + m.phase) * 0.22;
+        ctx.globalAlpha = baseAlpha * 0.48 * pulse;
+        ctx.fillStyle = "#14b8a6";
+        ctx.beginPath();
+        ctx.arc(px, py, sz * (isHigh ? 2.6 : 2.1), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = baseAlpha * 0.9;
+        ctx.fillStyle = "#99f6e4";
+        ctx.beginPath();
+        ctx.arc(px, py, sz * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (ambientType === "void") {
+        // 星淵魔鑰：旋轉紫晶星芒菱粒
+        const rot = t * 0.9 + m.phase;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(rot);
+        ctx.fillStyle = i % 2 === 0 ? "#e879f9" : "#a855f7";
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.65);
+        ctx.lineTo(sz * 1.15, 0);
+        ctx.lineTo(0, sz * 1.65);
+        ctx.lineTo(-sz * 1.15, 0);
+        ctx.closePath();
+        ctx.fill();
+        if (isHigh && i % 2 === 0) {
+          ctx.fillStyle = "#fae8ff";
+          ctx.beginPath();
+          ctx.arc(0, 0, sz * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else {
+        // 北歐霜雪：清脆鑽石霜晶與雪點
+        ctx.fillStyle = i % 2 === 0 ? "#e0f2fe" : "#bae6fd";
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+        if (isHigh && i % 3 === 0) {
+          ctx.strokeStyle = "#f0f9ff";
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.moveTo(px - sz * 1.9, py);
+          ctx.lineTo(px + sz * 1.9, py);
+          ctx.moveTo(px, py - sz * 1.9);
+          ctx.lineTo(px, py + sz * 1.9);
+          ctx.stroke();
+        }
+      }
     }
     ctx.restore();
   }
@@ -4987,11 +5181,17 @@ export class CombatEngine {
 
   _renderTelegraphs(ctx, run) {
     for (const tg of run.telegraphs) {
-      const p = 1 - tg.timer / tg.duration;
+      const p = clamp(1 - tg.timer / Math.max(0.01, tg.duration), 0, 1);
+      const isFlash = p > 0.72;
+      const flashPulse = isFlash ? Math.sin(this.ambientTime * 42) * 0.5 + 0.5 : 0;
       ctx.save();
-      ctx.fillStyle = tg.slowPct ? "rgba(103, 232, 249, 0.16)" : "rgba(244, 63, 94, 0.18)";
-      ctx.strokeStyle = tg.color || "rgba(244, 63, 94, 0.9)";
-      ctx.lineWidth = 2.6;
+      ctx.fillStyle = tg.slowPct
+        ? `rgba(103, 232, 249, ${isFlash ? 0.24 : 0.16})`
+        : `rgba(244, 63, 94, ${isFlash ? 0.28 : 0.18})`;
+      ctx.strokeStyle = isFlash && flashPulse > 0.45
+        ? "#fef9c3"
+        : (tg.color || "rgba(244, 63, 94, 0.9)");
+      ctx.lineWidth = isFlash ? (tg.isBossSlam ? 4.4 : 3.4) : 2.6;
       ctx.beginPath();
       ctx.arc(tg.x, tg.y, tg.radius, 0, Math.PI * 2);
       ctx.fill();
@@ -5000,6 +5200,14 @@ export class CombatEngine {
       ctx.beginPath();
       ctx.arc(tg.x, tg.y, tg.radius * p, 0, Math.PI * 2);
       ctx.fill();
+      if (tg.isBossSlam || isFlash) {
+        ctx.strokeStyle = isFlash ? "#fff7ed" : (tg.color || "#fb923c");
+        ctx.globalAlpha = isFlash ? 0.85 : 0.45;
+        ctx.lineWidth = isFlash ? 2.6 : 1.6;
+        ctx.beginPath();
+        ctx.arc(tg.x, tg.y, tg.radius * p, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
