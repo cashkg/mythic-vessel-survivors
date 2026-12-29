@@ -20,6 +20,13 @@ export function collectAssetPaths(data) {
   }
   for (const e of Object.values(data.realms?.enemies || {})) {
     if (e.sprite) paths.add(e.sprite);
+    if (e.spriteAnims) {
+      for (const clip of Object.values(e.spriteAnims)) {
+        if (clip && typeof clip === "object" && clip.sheet) {
+          paths.add(clip.sheet);
+        }
+      }
+    }
   }
   for (const r of data.realms?.realms || []) {
     if (r.theme?.floorTile) paths.add(r.theme.floorTile);

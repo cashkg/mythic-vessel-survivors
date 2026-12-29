@@ -986,6 +986,9 @@ export class CombatEngine {
       name: isElite ? `${affixLabel}${tpl.name}` : tpl.name,
       ai: tpl.ai,
       sprite: tpl.sprite || null,
+      spriteAnims: tpl.spriteAnims || null,
+      animState: "idle",
+      animTime: randomFloat(0, 0.4),
       tintColor: tpl.tintColor || null,
       x,
       y,
@@ -3353,6 +3356,17 @@ export class CombatEngine {
       if (e.hitSquash > 0) e.hitSquash = Math.max(0, e.hitSquash - dt * 6.5);
       e.windupGlow = Boolean(e.isBoss && e.chargeState === "windup");
       e.walkPhase += dt * (e.isBoss ? 5.5 : 8.5);
+      if (e.spriteAnims) {
+        e.animTime = (e.animTime || 0) + dt;
+        if (e.animState === "attack") {
+          const atkClip = e.spriteAnims.attack;
+          const atkDur = atkClip && atkClip.fps > 0 ? (atkClip.frames || 1) / atkClip.fps : 0.5;
+          if (e.animTime >= atkDur) {
+            e.animState = "idle";
+            e.animTime = 0;
+          }
+        }
+      }
 
       if (e.burnTimer > 0) {
         e.burnTimer -= dt;
@@ -3554,6 +3568,10 @@ export class CombatEngine {
               e.chargeTimer = 0.62;
               e.chargeDirX = nx;
               e.chargeDirY = ny;
+              if (e.spriteAnims?.attack) {
+                e.animState = "attack";
+                e.animTime = 0;
+              }
             }
           }
         }
@@ -3561,6 +3579,10 @@ export class CombatEngine {
         e.slamTimer -= dt;
         if (e.slamTimer <= 0) {
           e.slamTimer = e.tpl.slamCooldown;
+          if (e.spriteAnims?.attack) {
+            e.animState = "attack";
+            e.animTime = 0;
+          }
           const cntSlam = e.tpl.multiSlamCount || 1;
           for (let s = 0; s < cntSlam; s++) {
             const ox = s === 0 ? 0 : randomFloat(-110, 110);
@@ -3587,6 +3609,10 @@ export class CombatEngine {
         e.novaTimer -= dt;
         if (e.novaTimer <= 0) {
           e.novaTimer = e.tpl.novaCooldown;
+          if (e.spriteAnims?.attack) {
+            e.animState = "attack";
+            e.animTime = 0;
+          }
           const cnt = e.tpl.novaCount || 10;
           e.novaSpin = (e.novaSpin || 0) + (e.tpl.spiralNova ? 0.34 : 0);
           const baseAng = Math.atan2(ny, nx) + e.novaSpin;
@@ -3599,6 +3625,10 @@ export class CombatEngine {
           e.vortexTimer = (e.vortexTimer ?? e.tpl.vortexCooldown * 0.75) - dt;
           if (e.vortexTimer <= 0) {
             e.vortexTimer = e.tpl.vortexCooldown;
+            if (e.spriteAnims?.attack) {
+              e.animState = "attack";
+              e.animTime = 0;
+            }
             const vRad = e.tpl.vortexRadius || 260;
             const vStr = e.tpl.vortexStrength || 150;
             run.effects.push({
@@ -5047,7 +5077,13 @@ export class CombatEngine {
     }
 
     const flipX = worldVelToIsoFlipX(e.vx, e.vy);
-    const bob = Math.sin(e.walkPhase || 0) * (e.isBoss ? 3.2 : 2);
+    const activeClip = e.spriteAnims
+      ? ((e.animState === "attack" && e.spriteAnims.attack) ? e.spriteAnims.attack : e.spriteAnims.idle)
+      : null;
+    const animSheet = activeClip?.sheet ? this.assets?.get(activeClip.sheet) : null;
+    const bob = animSheet
+      ? (e.animState === "attack" ? 0 : Math.sin(e.walkPhase || 0) * 1.4)
+      : Math.sin(e.walkPhase || 0) * (e.isBoss ? 3.2 : 2);
     const sq = clamp(e.hitSquash || 0, 0, 1);
     const sx = 1 + 0.18 * sq;
     const sy = 1 - 0.15 * sq;
@@ -5057,12 +5093,24 @@ export class CombatEngine {
 
     ctx.save();
     ctx.translate(jx, jy);
-    if (img) {
+    if (animSheet || img) {
       ctx.imageSmoothingEnabled = false;
       if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
       else if (e.windupGlow || (e.ai === "exploder" && e.explodeState === "windup")) ctx.filter = "brightness(1.8) saturate(1.8)";
       ctx.scale(flipX * sx, sy);
-      ctx.drawImage(img, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
+      if (animSheet && activeClip) {
+        const fw = e.spriteAnims.frameWidth || 224;
+        const fh = e.spriteAnims.frameHeight || 224;
+        const totalFrames = Math.max(1, activeClip.frames || 1);
+        const fps = activeClip.fps || 6;
+        const rawIdx = Math.floor((e.animTime || 0) * fps);
+        const frameIdx = activeClip.loop === false
+          ? Math.min(totalFrames - 1, Math.max(0, rawIdx))
+          : ((rawIdx % totalFrames) + totalFrames) % totalFrames;
+        ctx.drawImage(animSheet, frameIdx * fw, 0, fw, fh, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
+      } else {
+        ctx.drawImage(img, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
+      }
       ctx.filter = "none";
     } else {
       ctx.scale(sx, sy);

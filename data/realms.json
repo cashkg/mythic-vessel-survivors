@@ -1111,7 +1111,23 @@
       "name": "上古凶獸・饕餮",
       "ai": "boss",
       "bossTier": "subboss",
-      "sprite": "./assets/sprites/jotun_brute.png",
+      "sprite": "./assets/sprites/subboss_taotie.png",
+      "spriteAnims": {
+        "frameWidth": 224,
+        "frameHeight": 224,
+        "idle": {
+          "sheet": "./assets/sprites/subboss_taotie_idle.png",
+          "frames": 4,
+          "fps": 5.5,
+          "loop": true
+        },
+        "attack": {
+          "sheet": "./assets/sprites/subboss_taotie_attack.png",
+          "frames": 4,
+          "fps": 7.5,
+          "loop": false
+        }
+      },
       "tintColor": "#f59e0b",
       "color": "#78350f",
       "outlineColor": "#fde047",
