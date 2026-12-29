@@ -40,6 +40,7 @@ import {
   moveItemStashToBag,
   recordStageClearProgress,
   respecDivinityTree,
+  sortAllInventories,
   switchCharacter,
   syncLegacyStageArrays,
   toggleActiveSkillLoadout,
@@ -175,6 +176,7 @@ async function bootstrap() {
       persist();
     } else if (drop.type === "equipment" && drop.item) {
       const outcome = applyLootToInventory(appState.persistent, drop.item, data);
+      if (outcome.action === "skipped") return;
       audio.playLootDrop(drop.item.rarity);
       if (outcome.action === "kept") {
         run.itemsKept += 1;
@@ -244,6 +246,7 @@ async function bootstrap() {
     });
     bot.resetTimers();
     forge.cancelPending();
+    appState.waypointOpen = false;
     transitionState(appState, GAME_STATES.PLAYING);
     persist();
     ui.renderAll(true);
@@ -470,6 +473,7 @@ async function bootstrap() {
           (appState.persistent.shared.stats.itemsIdentified || 0) + 1;
         if (item.mythicId) recordCodexDiscovery(appState.persistent, "mythics", item.mythicId);
         if (item.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", item.setPieceId);
+        sortAllInventories(appState.persistent, data);
         audio.playIdentify();
         persist();
         return true;
@@ -479,16 +483,43 @@ async function bootstrap() {
     onIdentifyAll: () => {
       const char = getActiveCharacter(appState.persistent);
       const list = appState.inventoryMode === "stash" ? appState.persistent.shared.stash : char?.bag || [];
-      const res = identifyAllInList(list, appState.persistent);
+      const res = identifyAllInList(list, appState.persistent, data);
       if (res.count > 0) {
         for (const it of res.items || []) {
           if (it.mythicId) recordCodexDiscovery(appState.persistent, "mythics", it.mythicId);
           if (it.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", it.setPieceId);
         }
+        sortAllInventories(appState.persistent, data);
         audio.playIdentify();
         persist();
       }
       return res;
+    },
+    onIdentifyEverything: () => {
+      const char = getActiveCharacter(appState.persistent);
+      const bagRes = identifyAllInList(char?.bag || [], appState.persistent, data);
+      const stashRes = identifyAllInList(appState.persistent.shared.stash || [], appState.persistent, data);
+      for (const it of [...(bagRes.items || []), ...(stashRes.items || [])]) {
+        if (it.mythicId) recordCodexDiscovery(appState.persistent, "mythics", it.mythicId);
+        if (it.setPieceId) recordCodexDiscovery(appState.persistent, "setPieces", it.setPieceId);
+      }
+      const charmRes = identifyAllCharms(appState.persistent);
+      const gearCount = (bagRes.count || 0) + (stashRes.count || 0);
+      const charmCount = charmRes.count || 0;
+      const totalCount = gearCount + charmCount;
+      if (totalCount > 0) {
+        sortAllInventories(appState.persistent, data);
+        audio.playIdentify();
+        persist();
+      }
+      return { gearCount, charmCount, totalCount };
+    },
+    onSetInventorySortMode: (mode) => {
+      const allowed = new Set(["rarity", "slot", "power"]);
+      if (!allowed.has(mode)) return;
+      appState.persistent.shared.inventorySortMode = mode;
+      sortAllInventories(appState.persistent, data);
+      persist();
     },
     onUpgradeRune: (runeId) => {
       const res = upgradeRune(appState.persistent, runeId, data);
@@ -520,6 +551,7 @@ async function bootstrap() {
         } else {
           audio.playCharmPlace();
         }
+        sortAllInventories(appState.persistent, data);
         recalculateStats();
       }
       return res;

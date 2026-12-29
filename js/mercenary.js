@@ -6,7 +6,7 @@
  * - 經典陣亡退場機制：血量歸零則當局退場並立即撤除光環，回城以金幣修復（支援掛機開局自動修復）
  */
 
-import { getSocketedRuneBonuses, sanitizeItem } from "./loot.js";
+import { getSocketedRuneBonuses, sanitizeItem, sortInventoryItems } from "./loot.js";
 
 export const MERC_SLOTS = Object.freeze(["weapon", "armor", "helm"]);
 
@@ -97,6 +97,7 @@ export function equipItemToMerc(persistent, char, itemId, data) {
   const prev = char.merc.equipped[targetSlot];
   char.merc.equipped[targetSlot] = candidate;
   if (prev) char.bag.unshift(prev);
+  sortInventoryItems(char.bag, persistent?.shared?.inventorySortMode || "rarity", data);
   return { ok: true, slot: targetSlot, item: candidate, previous: prev || null, message: `已為機械傭兵裝備「${candidate.name}」。` };
 }
 
@@ -114,6 +115,7 @@ export function unequipItemFromMerc(persistent, char, slot, data) {
   const prev = char.merc.equipped[slot];
   char.merc.equipped[slot] = null;
   char.bag.unshift(prev);
+  sortInventoryItems(char.bag, persistent?.shared?.inventorySortMode || "rarity", data);
   return { ok: true, slot, item: prev, message: `已卸下傭兵裝備「${prev.name}」。` };
 }
 

@@ -662,5 +662,14 @@
     },
     "fabClickThresholdPx": 6,
     "fabMarginPx": 10
+  },
+  "campAssets": {
+    "campfire": "./assets/props/prop_camp_campfire.png",
+    "waypoint": "./assets/props/prop_camp_waypoint.png",
+    "stash": "./assets/props/prop_camp_stash.png",
+    "anvil": "./assets/props/prop_camp_anvil.png",
+    "sage": "./assets/sprites/npc_oracle_sage.png",
+    "altar": "./assets/sprites/shrine_altar.png",
+    "floor": "./assets/tiles/floor_midgard_entrance.png"
   }
 }

@@ -21,6 +21,7 @@ import {
   isSlotCompatible,
   randomInt,
   rollImplicit,
+  sortInventoryItems,
   weightedPick,
 } from "./loot.js";
 import { getRuneCount } from "./runes.js";
@@ -596,6 +597,7 @@ export function createForgeController() {
       else res = executeClean(located, recipe, data, rng);
 
       const { relocatedToBag } = replaceItemRef(located, res.item);
+      sortInventoryItems(located.owner.bag, shared.inventorySortMode || "rarity", data);
       shared.stats.forgeCount = (shared.stats.forgeCount || 0) + 1;
       if (mode === "hellforge") {
         shared.stats.hellforgeCount = (shared.stats.hellforgeCount || 0) + 1;

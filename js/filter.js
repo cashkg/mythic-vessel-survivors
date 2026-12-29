@@ -1,11 +1,11 @@
 /**
- * 硬派顏色過濾器（v2.0）：
- * - 只過濾裝備品質顏色（白底 / 灰底孔裝與虛質 / 藍裝 / 黃裝），絕不過濾詞綴，
- *   保留「回城一鍵鑑定＋親手掃貨挑極品」的暗黑開獎樂趣。
- * - 高階保障鎖：綠套裝（set）、暗金神話（mythic）、鍛造手工（crafted）永不自動拆解。
+ * 硬派裝備顏色過濾器（v2.1）：
+ * - 支援白底 / 灰底孔裝與虛質 / 藍裝 / 黃裝，並開放綠套裝、凡/靈品暗金、菁英/太古暗金、鍛造手工橙裝、符文之語自由開關（預設全保留）。
+ * - 支援兩種過濾處理模式：自動拆解換材料（salvage）或地上不撿取略過（skip）。
+ * - 絕不過濾詞綴，保留「回城一鍵鑑定＋親手掃貨挑極品」的開獎樂趣。
  */
 
-import { calculateSalvageYield, identifyItem, isGrayBaseItem, isHighTierItem } from "./loot.js";
+import { calculateSalvageYield, identifyItem, isGrayBaseItem, isHighTierItem, sortInventoryItems } from "./loot.js";
 
 function getSharedBucket(persistent) {
   return persistent?.shared || persistent;
@@ -18,39 +18,76 @@ function getActiveBagOwner(persistent) {
   return persistent;
 }
 
-export function evaluateItemFilter(item, filterConfig, data) {
-  const cfg = filterConfig || data.treasure.defaultFilter;
-  if (!item) return { action: "salvage", reason: "無效物品" };
-
-  if (isHighTierItem(item) && cfg.protectHighTier !== false) {
-    const lbl = data.treasure.rarities[item.rarity]?.label || item.rarity;
-    return { action: "keep", reason: `高階保障保留（${lbl}）` };
-  }
+export function shouldFilterOutItem(item, filterConfig, data) {
+  const cfg = filterConfig || data?.treasure?.defaultFilter || {};
+  if (!item) return { filtered: true, reason: "無效物品" };
 
   if (item.rarity === "normal") {
     if (isGrayBaseItem(item)) {
       return cfg.autoSalvageGray
-        ? { action: "salvage", reason: "灰底（有孔/虛質）自動拆解" }
-        : { action: "keep", reason: "保留灰底材" };
+        ? { filtered: true, reason: "灰底（有孔/虛質）" }
+        : { filtered: false, reason: "保留灰底材" };
     }
     return cfg.autoSalvageWhite
-      ? { action: "salvage", reason: "白底自動拆解" }
-      : { action: "keep", reason: "保留白底材" };
+      ? { filtered: true, reason: "白底凡品" }
+      : { filtered: false, reason: "保留白底材" };
   }
 
   if (item.rarity === "magic") {
     return cfg.autoSalvageMagic
-      ? { action: "salvage", reason: "藍裝自動拆解" }
-      : { action: "keep", reason: "保留藍裝（待鑑定）" };
+      ? { filtered: true, reason: "秘法藍裝" }
+      : { filtered: false, reason: "保留藍裝（待鑑定）" };
   }
 
   if (item.rarity === "rare") {
     return cfg.autoSalvageRare
-      ? { action: "salvage", reason: "黃裝自動拆解" }
-      : { action: "keep", reason: "保留黃裝（待鑑定）" };
+      ? { filtered: true, reason: "珍稀黃裝" }
+      : { filtered: false, reason: "保留黃裝（待鑑定）" };
   }
 
-  return { action: "keep", reason: "保留" };
+  if (item.rarity === "set") {
+    return cfg.autoSalvageSet
+      ? { filtered: true, reason: "神系套裝（綠裝）" }
+      : { filtered: false, reason: "保留神系套裝" };
+  }
+
+  if (item.rarity === "mythic") {
+    const tier = item.mythicTier || "exceptional";
+    if (tier === "elite" || tier === "tc87") {
+      return cfg.autoSalvageMythicHigh
+        ? { filtered: true, reason: tier === "tc87" ? "太古暗金（TC87）" : "菁英暗金" }
+        : { filtered: false, reason: "保留高階暗金" };
+    }
+    return cfg.autoSalvageMythicLow
+      ? { filtered: true, reason: tier === "normal" ? "凡品暗金" : "靈品暗金" }
+      : { filtered: false, reason: "保留暗金神話" };
+  }
+
+  if (item.rarity === "crafted") {
+    return cfg.autoSalvageCrafted
+      ? { filtered: true, reason: "鍛造手工橙裝" }
+      : { filtered: false, reason: "保留鍛造手工橙裝" };
+  }
+
+  if (item.rarity === "runeword") {
+    return cfg.autoSalvageRuneword
+      ? { filtered: true, reason: "符文之語" }
+      : { filtered: false, reason: "保留符文之語" };
+  }
+
+  return { filtered: false, reason: "保留" };
+}
+
+export function evaluateItemFilter(item, filterConfig, data) {
+  const cfg = filterConfig || data?.treasure?.defaultFilter || {};
+  const check = shouldFilterOutItem(item, cfg, data);
+  if (!check.filtered) {
+    return { action: "keep", reason: check.reason };
+  }
+  if (cfg.filterAction === "skip") {
+    return { action: "skip", reason: `${check.reason}（地上不撿取略過）` };
+  }
+  return { action: "salvage", reason: `${check.reason}（自動拆解）` };
 }
 
 export function grantCurrency(persistent, currencyId, amount) {
@@ -73,6 +110,12 @@ export function salvageItemIntoPersistent(persistent, item, data) {
 export function applyLootToInventory(persistent, item, data) {
   const bucket = getSharedBucket(persistent);
   const owner = getActiveBagOwner(persistent);
+  const verdict = evaluateItemFilter(item, bucket.filter, data);
+
+  if (verdict.action === "skip") {
+    return { action: "skipped", item, reason: verdict.reason, yields: null };
+  }
+
   if (item.rarity === "mythic") {
     bucket.stats.mythicsFound = (bucket.stats.mythicsFound || 0) + 1;
   }
@@ -80,7 +123,6 @@ export function applyLootToInventory(persistent, item, data) {
     bucket.stats.setsFound = (bucket.stats.setsFound || 0) + 1;
   }
 
-  const verdict = evaluateItemFilter(item, bucket.filter, data);
   const bagCapacity =
     data.vessels.characterProgression?.characterBagCapacity ??
     data.vessels.progression.bagCapacity;
@@ -96,6 +138,7 @@ export function applyLootToInventory(persistent, item, data) {
   }
 
   owner.bag.unshift(item);
+  sortInventoryItems(owner.bag, bucket?.inventorySortMode || "rarity", data);
   bucket.stats.itemsKept = (bucket.stats.itemsKept || 0) + 1;
   return { action: "kept", item, reason: verdict.reason, yields: null };
 }
@@ -108,8 +151,8 @@ export function runFilterOnBag(persistent, data) {
   const totalYields = {};
 
   for (const item of owner.bag) {
-    const verdict = evaluateItemFilter(item, bucket.filter, data);
-    if (verdict.action === "salvage") {
+    const check = shouldFilterOutItem(item, bucket.filter, data);
+    if (check.filtered) {
       const y = salvageItemIntoPersistent(persistent, item, data);
       salvagedCount += 1;
       for (const [cid, amt] of Object.entries(y)) {
@@ -121,10 +164,11 @@ export function runFilterOnBag(persistent, data) {
   }
 
   owner.bag = kept;
+  sortInventoryItems(owner.bag, bucket?.inventorySortMode || "rarity", data);
   return { salvagedCount, keptCount: kept.length, totalYields };
 }
 
-export function identifyAllInList(items, persistent) {
+export function identifyAllInList(items, persistent, data = null) {
   const bucket = getSharedBucket(persistent);
   let count = 0;
   const newlyIdentified = [];
@@ -134,8 +178,11 @@ export function identifyAllInList(items, persistent) {
       newlyIdentified.push(item);
     }
   }
-  if (count > 0 && bucket?.stats) {
-    bucket.stats.itemsIdentified = (bucket.stats.itemsIdentified || 0) + count;
+  if (count > 0) {
+    if (bucket?.stats) {
+      bucket.stats.itemsIdentified = (bucket.stats.itemsIdentified || 0) + count;
+    }
+    sortInventoryItems(items, bucket?.inventorySortMode || "rarity", data);
   }
   return { count, items: newlyIdentified };
 }

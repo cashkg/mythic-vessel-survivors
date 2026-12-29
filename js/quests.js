@@ -7,7 +7,7 @@
 
 import { createSunderCharm } from "./charms.js";
 import { recordCodexDiscovery } from "./codex.js";
-import { createMythicItem, weightedPick } from "./loot.js";
+import { createMythicItem, sortInventoryItems, weightedPick } from "./loot.js";
 import { grantRune } from "./runes.js";
 
 const PANTHEON_PRIMARY_ELEMENT = Object.freeze({
@@ -171,9 +171,11 @@ export function claimQuestReward(persistent, char, questId, data, rng = Math.ran
       const bagCap = data.vessels?.characterProgression?.characterBagCapacity ?? 100;
       if (char.bag.length < bagCap) {
         char.bag.unshift(item);
+        sortInventoryItems(char.bag, shared.inventorySortMode || "rarity", data);
       } else {
         if (!Array.isArray(shared.stash)) shared.stash = [];
         shared.stash.unshift(item);
+        sortInventoryItems(shared.stash, shared.inventorySortMode || "rarity", data);
       }
       recordCodexDiscovery(persistent, "mythics", chosen.id);
       if (shared.stats) shared.stats.mythicsFound = (shared.stats.mythicsFound || 0) + 1;

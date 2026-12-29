@@ -75,8 +75,8 @@
       "id": "mythic",
       "label": "暗金神話",
       "shortLabel": "金",
-      "color": "#d9a441",
-      "bg": "rgba(217, 164, 65, 0.22)",
+      "color": "#f59e0b",
+      "bg": "rgba(245, 158, 11, 0.28)",
       "affixMin": 4,
       "affixMax": 4,
       "maxPrefix": 0,
@@ -89,8 +89,8 @@
       "id": "runeword",
       "label": "符文之語",
       "shortLabel": "語",
-      "color": "#e2b857",
-      "bg": "rgba(226, 184, 87, 0.22)",
+      "color": "#fde68a",
+      "bg": "rgba(253, 230, 138, 0.20)",
       "affixMin": 0,
       "affixMax": 0,
       "maxPrefix": 0,
@@ -887,10 +887,16 @@
     }
   },
   "defaultFilter": {
+    "filterAction": "salvage",
     "autoSalvageWhite": true,
     "autoSalvageGray": false,
     "autoSalvageMagic": false,
     "autoSalvageRare": false,
+    "autoSalvageSet": false,
+    "autoSalvageMythicLow": false,
+    "autoSalvageMythicHigh": false,
+    "autoSalvageCrafted": false,
+    "autoSalvageRuneword": false,
     "protectHighTier": true
   }
 }

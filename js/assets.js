@@ -39,6 +39,11 @@ export function collectAssetPaths(data) {
   }
   if (data.realms?.worldEvents?.shrines?.sprite) paths.add(data.realms.worldEvents.shrines.sprite);
   if (data.realms?.worldEvents?.treasureGoblin?.sprite) paths.add(data.realms.worldEvents.treasureGoblin.sprite);
+  if (data.vessels?.campAssets) {
+    for (const p of Object.values(data.vessels.campAssets)) {
+      if (p) paths.add(p);
+    }
+  }
   return [...paths];
 }
 

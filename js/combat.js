@@ -7,6 +7,7 @@
  */
 
 import { createSunderCharm } from "./charms.js";
+import { evaluateItemFilter } from "./filter.js";
 import {
   applyIsoGroundTransform,
   computeZoneProgress,
@@ -3790,6 +3791,7 @@ export class CombatEngine {
     }
 
     const lootR = rules.lootPickupDistance;
+    const filterCfg = appState.persistent?.shared?.filter;
     for (let i = run.worldDrops.length - 1; i >= 0; i--) {
       const drop = run.worldDrops[i];
       drop.life -= dt;
@@ -3797,6 +3799,14 @@ export class CombatEngine {
       if (drop.life <= 0) {
         run.worldDrops.splice(i, 1);
         continue;
+      }
+      if (drop.type === "equipment" && drop.item) {
+        const verdict = evaluateItemFilter(drop.item, filterCfg, data);
+        drop._filteredSkip = verdict.action === "skip";
+        if (drop._filteredSkip) {
+          if (drop.life > 6) drop.life = 6;
+          continue;
+        }
       }
       const dSq = distSq(drop.x, drop.y, player.x, player.y);
       if (dSq <= pickupR * pickupR * 1.45) {
@@ -5205,14 +5215,15 @@ export class CombatEngine {
       pillarHeight = d.charm?.isSunder ? 168 : 74;
     } else if (d.type === "equipment") {
       color = d.item.mythicTier === "tc87" ? "#e879f9" : (data.treasure.rarities[d.item.rarity]?.color || "#cbd5e1");
-      pillarHeight =
-        d.item.mythicTier === "tc87" ? 196 :
-        d.item.rarity === "mythic" ? 156 :
-        d.item.rarity === "runeword" ? 142 :
-        d.item.rarity === "set" ? 124 :
-        d.item.rarity === "crafted" ? 104 :
-        d.item.rarity === "rare" ? 86 :
-        d.item.rarity === "magic" ? 48 : 24;
+      pillarHeight = d._filteredSkip
+        ? 0
+        : d.item.mythicTier === "tc87" ? 196 :
+          d.item.rarity === "mythic" ? 156 :
+          d.item.rarity === "runeword" ? 142 :
+          d.item.rarity === "set" ? 124 :
+          d.item.rarity === "crafted" ? 104 :
+          d.item.rarity === "rare" ? 86 :
+          d.item.rarity === "magic" ? 48 : 24;
     }
 
     if (pillarHeight > 0) {
@@ -5241,6 +5252,8 @@ export class CombatEngine {
       ctx.restore();
     }
 
+    ctx.save();
+    if (d.type === "equipment" && d._filteredSkip) ctx.globalAlpha = 0.24;
     ctx.fillStyle = color;
     ctx.beginPath();
     if (d.type === "rune") {
@@ -5253,6 +5266,7 @@ export class CombatEngine {
       ctx.arc(off.x, off.y - 4 + bobY, d.type === "equipment" || d.type === "charm" ? 7 : 4.8, 0, Math.PI * 2);
     }
     ctx.fill();
+    ctx.restore();
   }
 
   _renderEdgeMarkers(ctx, w, h, camX, camY, z, yScale, run, data) {
@@ -5310,6 +5324,7 @@ export class CombatEngine {
       if (!sh.used) drawMarker(sh.x, sh.y, sh.color, sh.shortLabel);
     }
     for (const d of run.worldDrops) {
+      if (d._filteredSkip) continue;
       if (d.type === "equipment" && d.item?.mythicTier === "tc87") {
         drawMarker(d.x, d.y, "#e879f9", "太古");
       } else if (d.type === "charm" && d.charm?.isSunder) {

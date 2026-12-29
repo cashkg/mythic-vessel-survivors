@@ -1,12 +1,29 @@
-# 凡人降神倖存者（Mythic Vessel Survivors）v2.0 Phase 5.0
+# 凡人降神倖存者（Mythic Vessel Survivors）v2.0 Phase 5.1
 
 免安裝、純靜態、資料驅動（仿經典 ARPG 資料表架構）的 HTML5 Canvas 類暗黑倖存者網頁遊戲，支援桌機與手機橫置瀏覽器。
 
 - **線上試玩（GitHub Pages）**：https://cashkg.github.io/mythic-vessel-survivors/
 
+## v2.0 Phase 5.1 新增特色（互動式 2.5D 降神營地、自動排序、暗金外框強化、高階過濾開放與崑崙美術批）
+
+- **互動式 2.5D 暗黑風格「降神營地」與獨立界域傳送陣（`js/ui.js`、`js/main.js`、`style.css`）**：
+  - 將原本平鋪 13 顆按鈕與 8 章節牆改版為溫暖營火廣場：**中央聖火營火＋主角立繪**，環繞 **6 大可點擊設施**（`界域傳送陣`、`神格石碑`、`神諭賢者`、`神鑄鐵砧`、`共享寶箱`、`傭兵營帳`），搭配底部精簡快捷指揮列，完美適配桌機 `1280×800` 與手機橫置 `844×390`（無重疊、無水平捲動）。
+  - 新增獨立 **`界域傳送陣`** 彈窗（難度／恐懼領域分頁＋8 神域章節卡片＋`Esc`／遮罩返回營地）。
+  - **`神諭賢者`** 支援營地一鍵免費全鑑定（同步鑑定角色背包 100 格＋共享倉庫 400 格＋共享咒符袋），全鑑定後點擊賢者可直達任務面板。
+- **全背包與 400 格共享倉庫自動排序（`js/loot.js`、`js/state.js`、`js/storage.js`、`js/filter.js`、`js/forge.js`、`js/quests.js`、`js/mercenary.js`）**：
+  - 每次拾取、搬移（背包⇄倉庫）、鑑定、穿卸、重鑄、任務領獎、拆解與存檔載入皆自動執行確定性排序。
+  - 管理殿堂新增三段排序切換（持久化記憶）：**`品質優先`**（太古 TC87 → 菁英 → 靈品 → 凡品暗金 → 符文之語 → 綠套裝 → 手工橙 → 黃 → 藍 → 灰底 → 白底；同品質未鑑定置頂 → 戰力高到低）、**`部位優先`**、**`戰力優先`**。
+- **暗金／太古裝備雙層發光粗框強化（`data/treasure.json`、`js/ui.js`、`style.css`）**：
+  - 調整暗金主色為高辨識度琥珀金 **`#f59e0b`**（與珍稀黃裝 `#facc15` 及符文之語 `#fde68a` 明確區隔），並於背包格、10 格紙娃娃、檢視卡、重鑄／鑲嵌／傭兵介面統一套用雙層發光呼吸邊框與左上角階級角標：**`★暗`**（凡／靈品暗金）、**`★菁`**（菁英暗金熔銅金框）、**`✦太古`**（TC87 紫金稜光雙層框），同時強化綠套裝與符文之語外框且維持選取白框最高優先。
+- **過濾條件開放綠裝以上與「拆解／地上不撿」雙模式（`data/treasure.json`、`js/filter.js`、`js/combat.js`、`js/storage.js`）**：
+  - 解除原本硬性鎖定，開放 **神系套裝（綠裝）**、**凡品／靈品暗金**、**菁英／太古暗金（含 TC87）**、**鍛造手工橙裝**、**符文之語** 獨立開關（預設皆保留，舊存檔 100% 相容）。
+  - 新增處理模式切換：**`自動拆解換材料`**（`salvage`）或 **`地上不撿取略過`**（`skip`，高對比 crimson 啟動色：關閉掉落光柱與邊緣箭頭、不磁吸不撿取並於 6 秒後淡出）。
+- **營地與第 2 章崑崙 HD-2D 美術資源（總計 `61` 張 PNG，新增 `12` 張）**：
+  - AI 精靈去背：`assets/props/prop_camp_{campfire,waypoint,stash}.png`；高精像素合成（因圖片配額冷卻）：`assets/props/prop_camp_anvil.png`、`assets/sprites/npc_oracle_sage.png` 與崑崙場景物件 `assets/props/prop_kunlun_{pillar,censer,pine,altar}.png`；無縫衍生 3 張崑崙分區地板 `assets/tiles/floor_kunlun_{entrance,altar,throne}.png`。（註：`subboss_taotie` 保留既有怪物精靈圖，待後續配額恢復補齊專屬立繪。）
+
 ## v2.0 Phase 5.0 新增特色（第 1 章米德加爾特 HD-2D 真等角實機樣板）
 
-- **標準 HD-2D 32-bit 暗黑像素風樣板（第 1 章米德加爾特，總計 `49` 張 PNG）**：
+- **標準 HD-2D 32-bit 暗黑像素風樣板（第 1 章米德加爾特，當時總計 `49` 張 PNG）**：
   - 升級主角與北歐怪物精靈圖（`hero_conduit`、`frost_thrall`、`draugr_archer`、`berserker_charger`、`jotun_brute`、`boss_ymir_echo`），並新增 **`subboss_fenrir`** 專屬副王貼圖（1-1 滅世魔狼・芬里爾）。
   - 新增 4 張 2.5D 透明背景等角場景物件（`assets/props/prop_midgard_{runestone,brazier,pine,throne}.png`）與 3 張無縫分區石磚地板（`assets/tiles/floor_midgard_{entrance,altar,throne}.png`），啟用 `imageSmoothingEnabled = false` 保留銳利像素邊緣並疊加動態暖冷光暈與第 4 波／首領極光氛圍強化。
 - **經典 45° 2:1 真等角投影與嚴格圖層紀律（`js/iso.js`、`js/combat.js`、`js/vfx.js`）**：

@@ -879,3 +879,100 @@ export function sanitizeItem(rawItem, data) {
   item.powerScore = computeItemPower(item, data);
   return item;
 }
+
+export const INVENTORY_SORT_MODES = Object.freeze(["rarity", "slot", "power"]);
+
+const DEFAULT_SLOT_ORDER = [
+  "weapon",
+  "offhand",
+  "helm",
+  "armor",
+  "gloves",
+  "boots",
+  "belt",
+  "amulet",
+  "ring",
+  "ring1",
+  "ring2",
+];
+
+export function getItemQualityRank(item) {
+  if (!item) return -1;
+  if (item.rarity === "mythic") {
+    const tier = item.mythicTier || "exceptional";
+    if (tier === "tc87") return 10;
+    if (tier === "elite") return 9;
+    if (tier === "normal") return 7;
+    return 8; // exceptional or default
+  }
+  if (item.rarity === "runeword") return 6;
+  if (item.rarity === "set") return 5;
+  if (item.rarity === "crafted") return 4;
+  if (item.rarity === "rare") return 3;
+  if (item.rarity === "magic") return 2;
+  if (item.rarity === "normal") {
+    return isGrayBaseItem(item) ? 1 : 0;
+  }
+  return 0;
+}
+
+export function getItemSlotOrder(slot, data = null) {
+  const norm = slot === "ring1" || slot === "ring2" ? "ring" : slot;
+  const slots = data?.vessels?.equipmentSlots;
+  if (Array.isArray(slots) && slots.length > 0) {
+    const idx = slots.findIndex((s) => s.id === norm || (norm === "ring" && s.id === "ring1"));
+    if (idx !== -1) return idx;
+  }
+  const fbIdx = DEFAULT_SLOT_ORDER.indexOf(norm);
+  return fbIdx !== -1 ? fbIdx : 99;
+}
+
+export function sortInventoryItems(items, mode = "rarity", data = null) {
+  if (!Array.isArray(items)) return items;
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (!items[i]) items.splice(i, 1);
+  }
+  const safeMode = INVENTORY_SORT_MODES.includes(mode) ? mode : "rarity";
+
+  const tieBreak = (a, b) => {
+    const ilvlDiff = (b.ilvl || 0) - (a.ilvl || 0);
+    if (ilvlDiff !== 0) return ilvlDiff;
+    const slotDiff = getItemSlotOrder(a.slot, data) - getItemSlotOrder(b.slot, data);
+    if (slotDiff !== 0) return slotDiff;
+    const nameDiff = String(a.name || a.baseName || "").localeCompare(String(b.name || b.baseName || ""));
+    if (nameDiff !== 0) return nameDiff;
+    return String(a.id || "").localeCompare(String(b.id || ""));
+  };
+
+  items.sort((a, b) => {
+    const unidA = a.identified === false ? 0 : 1;
+    const unidB = b.identified === false ? 0 : 1;
+    const qDiff = getItemQualityRank(b) - getItemQualityRank(a);
+    const pDiff = (b.powerScore || 0) - (a.powerScore || 0);
+
+    if (safeMode === "slot") {
+      const sDiff = getItemSlotOrder(a.slot, data) - getItemSlotOrder(b.slot, data);
+      if (sDiff !== 0) return sDiff;
+      if (qDiff !== 0) return qDiff;
+      if (unidA !== unidB) return unidA - unidB;
+      if (pDiff !== 0) return pDiff;
+      return tieBreak(a, b);
+    }
+
+    if (safeMode === "power") {
+      if (unidA !== unidB) return unidA - unidB;
+      if (pDiff !== 0) return pDiff;
+      if (qDiff !== 0) return qDiff;
+      return tieBreak(a, b);
+    }
+
+    // Default: "rarity"
+    if (qDiff !== 0) return qDiff;
+    if (unidA !== unidB) return unidA - unidB;
+    if (pDiff !== 0) return pDiff;
+    return tieBreak(a, b);
+  });
+
+  return items;
+}
+

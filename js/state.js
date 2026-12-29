@@ -16,6 +16,7 @@ import {
   getSocketedRuneBonuses,
   isSlotCompatible,
   randomInt,
+  sortInventoryItems,
 } from "./loot.js";
 import { collectMercAuraBonuses, computeMercStats, createDefaultMercState } from "./mercenary.js";
 import { getCoreStatModifiers, initPantheonCore } from "./pantheonCore.js";
@@ -89,6 +90,7 @@ export function createCharacter(bloodlineId, customName, data) {
     }
     bag.push(item);
   }
+  sortInventoryItems(bag, "rarity", data);
 
   const starterSkillId = pantheon.starterSkillId;
   const treeRanks = {};
@@ -158,6 +160,7 @@ export function createInitialSharedState(data) {
   return {
     currencies,
     stash: [],
+    inventorySortMode: "rarity",
     runes,
     charmBag,
     codex: {
@@ -249,6 +252,21 @@ export function deleteCharacter(persistent, charId) {
   return { ok: true, removed, message: `已刪除角色「${removed.name}」。` };
 }
 
+export function sortAllInventories(persistent, data) {
+  if (!persistent) return;
+  const mode = persistent.shared?.inventorySortMode || "rarity";
+  if (Array.isArray(persistent.shared?.stash)) {
+    sortInventoryItems(persistent.shared.stash, mode, data);
+  }
+  if (Array.isArray(persistent.characters)) {
+    for (const c of persistent.characters) {
+      if (Array.isArray(c?.bag)) {
+        sortInventoryItems(c.bag, mode, data);
+      }
+    }
+  }
+}
+
 export function moveItemBagToStash(persistent, itemId, data) {
   const char = getActiveCharacter(persistent);
   if (!char) return { ok: false, message: "找不到目前角色。" };
@@ -260,6 +278,7 @@ export function moveItemBagToStash(persistent, itemId, data) {
   if (idx === -1) return { ok: false, message: "背包中找不到該裝備。" };
   const [item] = char.bag.splice(idx, 1);
   persistent.shared.stash.unshift(item);
+  sortInventoryItems(persistent.shared.stash, persistent.shared.inventorySortMode || "rarity", data);
   return { ok: true, item, message: `已將「${item.name}」存入共享倉庫。` };
 }
 
@@ -274,6 +293,7 @@ export function moveItemStashToBag(persistent, itemId, data) {
   if (idx === -1) return { ok: false, message: "共享倉庫中找不到該裝備。" };
   const [item] = persistent.shared.stash.splice(idx, 1);
   char.bag.unshift(item);
+  sortInventoryItems(char.bag, persistent.shared.inventorySortMode || "rarity", data);
   return { ok: true, item, message: `已將「${item.name}」取出至角色背包。` };
 }
 
@@ -1797,6 +1817,7 @@ export function createAppState(persistent, data) {
     drawerTab: "tree",
     selectedTreeBranchIdx: 0,
     townMode: "campaign",
+    waypointOpen: false,
     inventoryMode: "bag",
     stashPage: 0,
     selectedGearItemId: null,
@@ -1923,6 +1944,9 @@ export function autoEquipBestFromBag(persistent, data) {
       if (prev) char.bag.push(prev);
       swappedSlots.push({ slot: slotDef.id, name: chosen.name });
     }
+  }
+  if (swappedSlots.length > 0) {
+    sortInventoryItems(char.bag, persistent?.shared?.inventorySortMode || "rarity", data);
   }
   return { changedCount: swappedSlots.length, swappedSlots };
 }

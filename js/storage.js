@@ -8,10 +8,10 @@
 
 import { canPlaceCharmInBox, sanitizeCharm } from "./charms.js";
 import { backfillCodexFromState, ensureCodex } from "./codex.js";
-import { isSlotCompatible, sanitizeItem } from "./loot.js";
+import { INVENTORY_SORT_MODES, isSlotCompatible, sanitizeItem, sortInventoryItems } from "./loot.js";
 import { sanitizeMercState } from "./mercenary.js";
 import { getCharacterBonusSkillPoints } from "./quests.js";
-import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState } from "./state.js";
+import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState, sortAllInventories } from "./state.js";
 
 export const SAVE_KEY = "mvs_save_v2";
 export const LEGACY_SAVE_KEY = "mvs_save_v1";
@@ -29,7 +29,17 @@ function getSafeStorage(storageObj) {
 function sanitizeColorFilter(rawFilter, data) {
   const defaults = data.treasure.defaultFilter;
   const f = rawFilter && typeof rawFilter === "object" ? rawFilter : {};
+  const autoSalvageSet = typeof f.autoSalvageSet === "boolean" ? f.autoSalvageSet : Boolean(defaults.autoSalvageSet);
+  const autoSalvageMythicLow =
+    typeof f.autoSalvageMythicLow === "boolean" ? f.autoSalvageMythicLow : Boolean(defaults.autoSalvageMythicLow);
+  const autoSalvageMythicHigh =
+    typeof f.autoSalvageMythicHigh === "boolean" ? f.autoSalvageMythicHigh : Boolean(defaults.autoSalvageMythicHigh);
+  const autoSalvageCrafted =
+    typeof f.autoSalvageCrafted === "boolean" ? f.autoSalvageCrafted : Boolean(defaults.autoSalvageCrafted);
+  const autoSalvageRuneword =
+    typeof f.autoSalvageRuneword === "boolean" ? f.autoSalvageRuneword : Boolean(defaults.autoSalvageRuneword);
   return {
+    filterAction: f.filterAction === "skip" ? "skip" : "salvage",
     autoSalvageWhite:
       typeof f.autoSalvageWhite === "boolean"
         ? f.autoSalvageWhite
@@ -44,8 +54,19 @@ function sanitizeColorFilter(rawFilter, data) {
         : typeof f.autoSalvageUnmatchedRare === "boolean"
         ? f.autoSalvageUnmatchedRare
         : defaults.autoSalvageRare,
-    // 高階保障（綠套裝/暗金神話/鍛造手工/符文之語）硬性鎖定開啟
-    protectHighTier: true,
+    autoSalvageSet,
+    autoSalvageMythicLow,
+    autoSalvageMythicHigh,
+    autoSalvageCrafted,
+    autoSalvageRuneword,
+    // 相容舊版檢查：未開啟任何高階過濾開關時為 true，一旦開放過濾即轉為 false
+    protectHighTier: !(
+      autoSalvageSet ||
+      autoSalvageMythicLow ||
+      autoSalvageMythicHigh ||
+      autoSalvageCrafted ||
+      autoSalvageRuneword
+    ),
   };
 }
 
@@ -165,9 +186,15 @@ function sanitizeShared(rawShared, data, usedIds) {
     }
   }
 
+  const inventorySortMode = INVENTORY_SORT_MODES.includes(rawShared.inventorySortMode)
+    ? rawShared.inventorySortMode
+    : "rarity";
+  sortInventoryItems(stash, inventorySortMode, data);
+
   return {
     currencies,
     stash,
+    inventorySortMode,
     runes,
     charmBag,
     codex,
@@ -540,6 +567,7 @@ export function sanitizePersistentState(raw, data) {
   };
   if (migratedTreeV2) result.migratedTreeV2 = true;
   backfillCodexFromState(result);
+  sortAllInventories(result, data);
   return result;
 }
 

@@ -11,7 +11,7 @@ import { canPlaceCharmInBox, collectActiveCharmStats, collectActiveSunderMap } f
 import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from "./codex.js";
 import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
 import { getZoneLabel } from "./iso.js";
-import { formatStatValue, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible } from "./loot.js";
+import { formatStatValue, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
 import {
   MERC_SLOTS,
   collectMercAuraBonuses,
@@ -331,7 +331,27 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   function getItemRarityColor(item) {
     if (!item) return "#cbd5e1";
     if (isGrayBaseItem(item)) return "#9ca3af";
+    if (item.rarity === "mythic" && item.mythicTier === "tc87") return "#e879f9";
     return appState.data.treasure.rarities[item.rarity]?.color || "#cbd5e1";
+  }
+
+  function getItemCardClasses(item, extra = []) {
+    const out = [...extra];
+    if (!item) return out.filter(Boolean).join(" ");
+    out.push(`rarity-${item.rarity || "normal"}`);
+    if (item.rarity === "mythic") {
+      out.push("is-mythic", `mythic-tier-${item.mythicTier || "exceptional"}`);
+    }
+    if (item.ethereal) out.push("is-ethereal");
+    return out.filter(Boolean).join(" ");
+  }
+
+  function mythicCellBadgeHtml(item) {
+    if (!item || item.rarity !== "mythic") return "";
+    const tier = item.mythicTier || "exceptional";
+    if (tier === "tc87") return `<span class="mythic-cell-tag tier-tc87">✦太古</span>`;
+    if (tier === "elite") return `<span class="mythic-cell-tag tier-elite">★菁</span>`;
+    return `<span class="mythic-cell-tag tier-mythic">★暗</span>`;
   }
 
   function itemIconHtml(item, sizeClass = "") {
@@ -640,6 +660,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const frCfg = data.realms.fearRealm || {};
     const fear = char.fearRealm || { unlocked: false, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
     const isFearMode = appState.townMode === "fear";
+    const totalAllUnid = totalUnid + unidCharmCount;
+    const claimableQuestsCount = getClaimableQuests(char, data).length;
+    const campAssets = data.vessels?.campAssets || {};
+    const campFloor = campAssets.floor || "./assets/tiles/floor_midgard_entrance.png";
 
     const diffButtons = (data.maps.difficultyOrder || [])
       .map((d) => {
@@ -746,9 +770,6 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             </div>
             <div class="section-title" style="margin:2px 0 0">隨機詞綴池（6 種）</div>
             <div class="fear-affix-grid">${allAffixesHtml}</div>
-            <div>
-              <button class="btn btn-primary" data-action="start-fear-run">⚔ 進入恐懼領域 第 ${selTier} 層</button>
-            </div>
           </div>
         `;
       }
@@ -802,75 +823,192 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     }
 
     const selectedStage = data.maps.stages.get(char.selectedStageId) || data.maps.stageOrder[0];
+    const fearSelTier = Math.max(1, Math.min(Math.max(1, (fear.highestClearedTier || 0) + 1), fear.selectedTier || 1));
+    const destLabel = isFearMode
+      ? fear.unlocked
+        ? `恐懼領域 T${fearSelTier}`
+        : "恐懼領域（未解鎖）"
+      : `${diff.shortName}・${selectedStage?.name || ""}`;
+
     const primaryCtaHtml = isFearMode
       ? fear.unlocked
-        ? `<button class="btn btn-primary" data-action="start-fear-run">🔥 進入恐懼領域 第 ${Math.max(1, Math.min(Math.max(1, (fear.highestClearedTier || 0) + 1), fear.selectedTier || 1))} 層</button>`
-        : `<button class="btn btn-primary" disabled>🔒 尚未解鎖恐懼領域</button>`
-      : `<button class="btn btn-primary" data-action="start-run">⚔ 出擊：${escapeHtml(diff.shortName)}・${escapeHtml(selectedStage?.name || "")}</button>`;
+        ? `<button class="btn btn-primary camp-launch-btn" data-action="start-fear-run">🔥 出擊：恐懼領域 第 ${fearSelTier} 層</button>`
+        : `<button class="btn btn-primary camp-launch-btn" disabled>🔒 尚未解鎖恐懼領域</button>`
+      : `<button class="btn btn-primary camp-launch-btn" data-action="start-run">⚔ 出擊：${escapeHtml(destLabel)}</button>`;
 
-    const claimableQuestsCount = getClaimableQuests(char, data).length;
+    const sageSub =
+      totalAllUnid > 0
+        ? "✦ 點擊一鍵全鑑定"
+        : claimableQuestsCount > 0
+        ? "📜 點擊領取任務獎勵"
+        : "神諭手冊・任務";
+    const sageBadge =
+      totalAllUnid > 0
+        ? `<span class="camp-badge badge-unid">?${totalAllUnid}</span>`
+        : claimableQuestsCount > 0
+        ? `<span class="camp-badge badge-dot">${claimableQuestsCount}</span>`
+        : "";
+
+    const waypointModalHtml = appState.waypointOpen
+      ? `
+        <div class="waypoint-backdrop" role="dialog" aria-modal="true" aria-label="界域傳送陣選關視窗" data-action="close-waypoint-backdrop">
+          <div class="waypoint-modal bevel-panel">
+            <header class="waypoint-head">
+              <div>
+                <h3>🌀 界域傳送陣</h3>
+                <div class="muted-sm">選擇難度、八大神域章節或恐懼領域後立即啟程</div>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" data-action="close-waypoint">✕ 返回營地</button>
+            </header>
+            <div class="waypoint-body">
+              <div class="diff-bar" role="tablist" aria-label="難度與恐懼領域選擇">
+                ${diffButtons}
+                ${fearBtn}
+              </div>
+              ${mainAreaHtml}
+            </div>
+            <footer class="waypoint-foot">
+              <div class="waypoint-dest muted-sm">目前目的地：<strong style="color:${diff.color}">${escapeHtml(destLabel)}</strong></div>
+              <div class="waypoint-foot-actions">
+                <button type="button" class="btn btn-sm btn-secondary" data-action="close-waypoint">返回營地</button>
+                ${primaryCtaHtml}
+              </div>
+            </footer>
+          </div>
+        </div>
+      `
+      : "";
 
     townOverlay.innerHTML = `
-      <div class="town-shell bevel-panel">
-        <header class="town-header">
+      <div class="town-shell camp-shell bevel-panel">
+        <header class="camp-topbar">
           <div class="town-hero-mini">
-            <img class="town-portrait" style="border-color:${bl?.haloColor || "#d9a441"}" src="${escapeHtml(bl?.sprite || data.vessels.protagonist.sprite || "")}" alt="${escapeHtml(char.name)}">
-            <div>
+            <img class="town-portrait" style="border-color:${bl?.haloColor || "#f59e0b"}" src="${escapeHtml(bl?.sprite || data.vessels.protagonist.sprite || "")}" alt="${escapeHtml(char.name)}">
+            <div class="camp-hero-info">
               <h2>
                 ${escapeHtml(char.name)}
                 <span class="town-bl-tag" style="color:${pDef?.color || "#fde68a"}">${escapeHtml(bl?.name || "")} · ${escapeHtml(pDef?.shortName || "")}</span>
               </h2>
               <div class="town-xp-row">
-                <span class="lv-pill-sm">角色 Lv.${char.level}</span>
+                <span class="lv-pill-sm">Lv.${char.level}</span>
                 <div class="town-xp-track"><div class="town-xp-fill" style="width:${charXpPct}%"></div></div>
-                <span class="muted-sm">${char.xp || 0} / ${charXpNext}</span>
+                <span class="muted-sm">${char.xp || 0}/${charXpNext}</span>
                 ${
                   char.unspentPoints > 0
                     ? `<button class="pts-glow-btn" data-action="open-drawer" data-tab="tree">+${char.unspentPoints} 神格點</button>`
                     : ""
                 }
               </div>
-              <div class="muted-sm">
-                HP ${stats.maxHp} · 護甲 ${stats.armor} · 傷害 ${formatStatValue("damagePct", stats.damagePct, data)} · 暴擊 ${formatStatValue("critChance", stats.critChance, data)} · 汲血 ${formatStatValue("lifeLeechPct", stats.lifeLeechPct, data)} · 擊回 ${Math.round(stats.lifeOnKill)} · MF ${formatStatValue("magicFind", stats.magicFind, data)}
+              <div class="camp-hero-stats muted-sm">
+                HP ${stats.maxHp} · 護甲 ${stats.armor} · 傷害 ${formatStatValue("damagePct", stats.damagePct, data)} · 暴擊 ${formatStatValue("critChance", stats.critChance, data)} · MF ${formatStatValue("magicFind", stats.magicFind, data)}
               </div>
             </div>
           </div>
-          <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
+          <div class="camp-topbar-right">
+            <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
+            <div class="camp-util-btns">
+              <button type="button" class="btn btn-sm btn-ghost" data-action="open-drawer" data-tab="filter" title="掉落過濾與音效設定">⚙ 過濾/音效</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-action="open-save-modal">💾 存檔</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-action="toggle-fullscreen">⛶ 全螢幕</button>
+              <button type="button" class="btn btn-sm btn-ghost" data-action="back-title">👥 角色</button>
+            </div>
+          </div>
         </header>
-        <div class="town-toolbar">
-          ${primaryCtaHtml}
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="tree">
-            神格樹${char.unspentPoints > 0 ? ` <span class="badge-dot">+${char.unspentPoints}</span>` : ""}
+
+        <section class="camp-scene" aria-label="降神營地互動場景" style="--camp-floor:url('${escapeHtml(campFloor)}')">
+          <div class="camp-vignette"></div>
+          <div class="camp-hearth-glow"></div>
+          <div class="camp-embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <img class="camp-decor decor-pine-tl" src="./assets/props/prop_midgard_pine.png" alt="" aria-hidden="true">
+          <img class="camp-decor decor-pine-tr" src="./assets/props/prop_midgard_pine.png" alt="" aria-hidden="true">
+          <img class="camp-decor decor-brazier-bl" src="./assets/props/prop_midgard_brazier.png" alt="" aria-hidden="true">
+          <img class="camp-decor decor-brazier-br" src="./assets/props/prop_midgard_brazier.png" alt="" aria-hidden="true">
+
+          <div class="camp-center-hearth" aria-hidden="true">
+            <img class="camp-campfire-img" src="${escapeHtml(campAssets.campfire || "")}" alt="">
+            <img class="camp-hero-sprite" style="filter:drop-shadow(0 0 10px ${bl?.haloColor || "#38bdf8"}99)" src="${escapeHtml(bl?.sprite || data.vessels.protagonist.sprite || "")}" alt="">
+          </div>
+
+          <button type="button" class="camp-station st-waypoint" data-action="open-waypoint">
+            <span class="st-halo halo-cyan"></span>
+            <img class="st-img" src="${escapeHtml(campAssets.waypoint || "")}" alt="">
+            <span class="camp-plate">
+              <strong>🌀 界域傳送陣</strong>
+              <small>${escapeHtml(destLabel)}</small>
+            </span>
           </button>
-          <button class="btn btn-secondary" data-action="open-quests">
-            📜 任務${claimableQuestsCount > 0 ? ` <span class="badge-dot">${claimableQuestsCount}</span>` : ""}
+
+          <button type="button" class="camp-station st-altar" data-action="open-drawer" data-tab="tree">
+            <span class="st-halo halo-gold"></span>
+            <img class="st-img" src="${escapeHtml(campAssets.altar || "./assets/sprites/shrine_altar.png")}" alt="">
+            <span class="camp-plate">
+              <strong>✨ 神格石碑</strong>
+              <small>神格樹・共享祭壇</small>
+            </span>
+            ${char.unspentPoints > 0 ? `<span class="camp-badge badge-dot">+${char.unspentPoints}</span>` : ""}
           </button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="gear">
-            10格裝備/倉庫 (${char.bag.length}/${bagCap}｜倉${shared.stash.length}/${stashCap})${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}
+
+          <button type="button" class="camp-station st-sage ${totalAllUnid > 0 ? "is-alert" : ""}" data-action="camp-sage-interact">
+            <span class="st-halo halo-amber"></span>
+            <img class="st-img" src="${escapeHtml(campAssets.sage || "")}" alt="">
+            <span class="camp-plate">
+              <strong>📜 神諭賢者</strong>
+              <small>${escapeHtml(sageSub)}</small>
+            </span>
+            ${sageBadge}
           </button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="merc">
-            機械傭兵（${escapeHtml(mercModel?.shortName || "盾衛")}）${mercDead ? ` <span class="badge-danger">破損</span>` : ""}
+
+          <button type="button" class="camp-station st-forge" data-action="open-drawer" data-tab="forge">
+            <span class="st-halo halo-orange"></span>
+            <img class="st-img" src="${escapeHtml(campAssets.anvil || "")}" alt="">
+            <span class="camp-plate">
+              <strong>⚒ 神鑄鐵砧</strong>
+              <small>重鑄・32符文 (${totalRunes})</small>
+            </span>
           </button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="charms">
-            4×4 咒符 (${charmBoxCount})${unidCharmCount > 0 ? ` <span class="badge-unid">?${unidCharmCount}</span>` : ""}
+
+          <button type="button" class="camp-station st-stash ${totalUnid > 0 ? "is-alert" : ""}" data-action="open-drawer" data-tab="gear">
+            <span class="st-halo halo-gold"></span>
+            <img class="st-img" src="${escapeHtml(campAssets.stash || "")}" alt="">
+            <span class="camp-plate">
+              <strong>📦 共享寶箱</strong>
+              <small>背${char.bag.length}/${bagCap} · 倉${shared.stash.length}/${stashCap}</small>
+            </span>
+            ${totalUnid > 0 ? `<span class="camp-badge badge-unid">?${totalUnid}</span>` : ""}
           </button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="runes">
-            32 符文/鑲嵌 (${totalRunes})
+
+          <button type="button" class="camp-station st-merc ${mercDead ? "is-danger" : ""}" data-action="open-drawer" data-tab="merc">
+            <span class="st-halo halo-cyan"></span>
+            <img class="st-img" src="${escapeHtml(mercModel?.sprite || "./assets/sprites/merc_aegis.png")}" alt="">
+            <span class="camp-plate">
+              <strong>🛡 傭兵營帳</strong>
+              <small>${escapeHtml(mercModel?.shortName || "盾衛")}</small>
+            </span>
+            ${mercDead ? `<span class="camp-badge badge-danger">破損</span>` : ""}
           </button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="forge">重鑄 (10配方)</button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="altar">共享祭壇</button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="codex">手冊/檔位</button>
-          <button class="btn btn-secondary" data-action="open-drawer" data-tab="filter">過濾/音效</button>
-          <button class="btn btn-ghost" data-action="open-save-modal">存檔</button>
-          <button class="btn btn-ghost" data-action="toggle-fullscreen">⛶ 全螢幕</button>
-          <button class="btn btn-ghost" data-action="back-title">切換角色</button>
-        </div>
-        <div class="diff-bar" role="tablist" aria-label="難度與恐懼領域選擇">
-          ${diffButtons}
-          ${fearBtn}
-        </div>
-        ${mainAreaHtml}
+        </section>
+
+        <footer class="camp-dock">
+          <div class="camp-dock-primary">
+            ${primaryCtaHtml}
+            <button type="button" class="btn btn-secondary" data-action="open-waypoint">🌀 傳送陣選關</button>
+            <button type="button" class="btn ${totalAllUnid > 0 ? "btn-identify-glow" : "btn-ghost"}" data-action="camp-identify-everything">
+              ✦ 全鑑定 (${totalAllUnid})
+            </button>
+          </div>
+          <nav class="camp-dock-tabs" aria-label="營地快速設施列">
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="tree">神格樹${char.unspentPoints > 0 ? ` <span class="badge-dot">+${char.unspentPoints}</span>` : ""}</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="gear">裝備/倉${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="charms">咒符 (${charmBoxCount})${unidCharmCount > 0 ? ` <span class="badge-unid">?${unidCharmCount}</span>` : ""}</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="runes">符文 (${totalRunes})</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="forge">重鑄</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="altar">祭壇</button>
+            <button type="button" class="dock-pill" data-action="open-quests">任務${claimableQuestsCount > 0 ? ` <span class="badge-dot">${claimableQuestsCount}</span>` : ""}</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="codex">手冊</button>
+          </nav>
+        </footer>
       </div>
+      ${waypointModalHtml}
     `;
     updateFullscreenButtons();
   }
@@ -1381,9 +1519,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           </div>
         `;
       }
-      const rColor = data.affixes?.rarityMeta?.[item.rarity]?.color || "#cbd5e1";
+      const rColor = getItemRarityColor(item);
       return `
-        <div class="item-card" style="--ic:${rColor}">
+        <div class="${getItemCardClasses(item, ["item-card"])}" style="--ic:${rColor}; --rc:${rColor}">
           <div class="item-head">
             <strong style="color:${rColor}">${escapeHtml(item.name)}</strong>
             <button class="btn btn-sm btn-ghost" data-action="unequip-merc" data-slot="${escapeHtml(slot)}">卸下</button>
@@ -1402,10 +1540,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         ? `<div class="info-card muted-sm">背包中目前沒有已鑑定的「武器／法衣／頭冠」可供傭兵穿戴。</div>`
         : compatibleBag
             .map((item) => {
-              const rColor = data.affixes?.rarityMeta?.[item.rarity]?.color || "#cbd5e1";
+              const rColor = getItemRarityColor(item);
               const sName = data.maps.slots.get(item.slot)?.name || slotLabels[item.slot] || item.slot;
               return `
-                <div class="item-card" style="--ic:${rColor}">
+                <div class="${getItemCardClasses(item, ["item-card"])}" style="--ic:${rColor}; --rc:${rColor}">
                   <div class="item-head">
                     <strong style="color:${rColor}">${escapeHtml(item.name)}</strong>
                     <button class="btn btn-sm btn-primary" data-action="equip-merc" data-item-id="${escapeHtml(item.id)}">給傭兵穿戴</button>
@@ -1716,6 +1854,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const stats = computeHeroStats(persistent, appState.run, data);
 
     const activeList = appState.inventoryMode === "stash" ? shared.stash : char.bag;
+    const curSortMode = shared.inventorySortMode || "rarity";
+    sortInventoryItems(activeList, curSortMode, data);
     const bagCap = data.vessels.characterProgression?.characterBagCapacity ?? data.vessels.progression.bagCapacity;
     const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
     const STASH_PAGE_SIZE = 100;
@@ -1743,15 +1883,11 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       }
       const rc = getItemRarityColor(item);
       const isSel = appState.selectedGearItemId === item.id;
-      const cls = [
-        "pd-slot",
-        "filled",
-        isSel ? "sel" : "",
-        item.ethereal ? "is-ethereal" : "",
-      ].filter(Boolean).join(" ");
+      const cls = getItemCardClasses(item, ["pd-slot", "filled", isSel ? "sel" : ""]);
       return `
         <button class="${cls}" style="--rc:${rc}" data-action="inspect-item" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(getItemDisplayName(item))}">
           ${itemIconHtml(item, "pd-png")}
+          ${mythicCellBadgeHtml(item)}
           ${socketPipsHtml(item.sockets)}
           <span class="pd-ilvl">${item.ilvl}</span>
           ${item.corrupted ? `<span class="pd-lock">🔒</span>` : ""}
@@ -1848,9 +1984,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       }
 
       inspectHtml = `
-        <div class="item-card inspect-card ${item.ethereal ? "is-ethereal" : ""} ${isUnid ? "is-unid-card" : ""}" style="--rc:${rc}; --rbg:${rbg}">
+        <div class="${getItemCardClasses(item, ["item-card", "inspect-card", isUnid ? "is-unid-card" : ""])}" style="--rc:${rc}; --rbg:${rbg}">
           <div class="inspect-top">
-            <div class="inspect-icon-frame" style="--rc:${rc}">${itemIconHtml(item, "inspect-png")}</div>
+            <div class="${getItemCardClasses(item, ["inspect-icon-frame"])}" style="--rc:${rc}">${itemIconHtml(item, "inspect-png")}${mythicCellBadgeHtml(item)}</div>
             <div class="inspect-meta">
               <div class="item-head">
                 <strong style="color:${rc}">${escapeHtml(getItemDisplayName(item))} ${item.corrupted ? "🔒" : ""}</strong>
@@ -1882,6 +2018,22 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       ).join("")}</div>`;
     }
 
+    const sortBarHtml = `
+      <div class="inv-sort-bar" role="group" aria-label="自動排序模式">
+        <span class="muted-sm">自動排序：</span>
+        ${[
+          { id: "rarity", label: "品質優先" },
+          { id: "slot", label: "部位優先" },
+          { id: "power", label: "戰力優先" },
+        ]
+          .map(
+            (opt) =>
+              `<button type="button" class="sort-pill ${curSortMode === opt.id ? "active" : ""}" data-action="set-sort-mode" data-sort-mode="${opt.id}">${opt.label}</button>`
+          )
+          .join("")}
+      </div>
+    `;
+
     const emptyMsg =
       appState.inventoryMode === "stash"
         ? activeList.length > 0
@@ -1902,15 +2054,11 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                 isUpgrade = slots.some((s) => (item.powerScore || 0) > (char.equipped[s.id]?.powerScore ?? -1));
               }
               const isSel = appState.selectedGearItemId === item.id;
-              const cls = [
-                "bag-cell",
-                isSel ? "sel" : "",
-                isUnid ? "is-unid" : "",
-                item.ethereal ? "is-ethereal" : "",
-              ].filter(Boolean).join(" ");
+              const cls = getItemCardClasses(item, ["bag-cell", isSel ? "sel" : "", isUnid ? "is-unid" : ""]);
               return `
                 <button class="${cls}" style="--rc:${rc}" data-action="inspect-item" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(getItemDisplayName(item))}">
                   ${itemIconHtml(item, "bag-png")}
+                  ${mythicCellBadgeHtml(item)}
                   ${socketPipsHtml(item.sockets)}
                   <span class="bag-pwr">${isUnid ? "？" : item.powerScore}</span>
                   ${isUnid ? `<span class="bag-unid-badge">?</span>` : isUpgrade ? `<span class="bag-up">▲</span>` : ""}
@@ -1943,6 +2091,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             : `<span class="muted-sm">所有分身皆可存取 · ${stashPageCount} 倉頁</span>`
         }
       </div>
+      ${sortBarHtml}
       ${stashPageBarHtml}
       ${gridHtml}
     `;
@@ -1953,6 +2102,23 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const shared = getShared();
     const f = shared.filter;
     const b = shared.bot;
+    const isSkip = f.filterAction === "skip";
+    const activeActionLabel = isSkip ? "略過不撿" : "自動拆解";
+    const renderFilterRow = (key, labelHtml, extraHint = "", warnHigh = false) => {
+      const checked = Boolean(f[key]);
+      const pillCls = checked ? (isSkip ? "skip" : "salvage") : "keep";
+      const pillTxt = checked ? activeActionLabel : "保留撿取";
+      const warnTag = warnHigh && checked ? `<span class="filter-warn-pill">⚠ 含太古</span>` : "";
+      return `
+        <label class="toggle-row filter-row-ext">
+          <span class="filter-row-main">
+            <input type="checkbox" data-filter-key="${key}" ${checked ? "checked" : ""}>
+            <span>${labelHtml}${extraHint ? ` <small class="muted-sm">${extraHint}</small>` : ""}</span>
+          </span>
+          <span class="filter-row-tags">${warnTag}<span class="filter-status-pill ${pillCls}">${pillTxt}</span></span>
+        </label>
+      `;
+    };
 
     drawerBody.innerHTML = `
       <div class="section-title">音效設定 (Web Audio)</div>
@@ -1983,22 +2149,43 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         </div>
       </div>
 
-      <div class="section-title">硬派純顏色過濾器（帳號共享）</div>
+      <div class="section-title">裝備顏色過濾器（已開放綠裝以上・帳號共享）</div>
       <div class="info-card">
-        <div class="toggle-list">
-          <label class="toggle-row"><input type="checkbox" data-filter-key="autoSalvageWhite" ${f.autoSalvageWhite ? "checked" : ""}> <span style="color:#cbd5e1">白底凡品</span> 自動拆解</label>
-          <label class="toggle-row"><input type="checkbox" data-filter-key="autoSalvageGray" ${f.autoSalvageGray ? "checked" : ""}> <span style="color:#9ca3af">灰底（有孔 / 虛質底材）</span> 自動拆解</label>
-          <label class="toggle-row"><input type="checkbox" data-filter-key="autoSalvageMagic" ${f.autoSalvageMagic ? "checked" : ""}> <span style="color:#60a5fa">秘法藍裝</span> 自動拆解</label>
-          <label class="toggle-row"><input type="checkbox" data-filter-key="autoSalvageRare" ${f.autoSalvageRare ? "checked" : ""}> <span style="color:#facc15">珍稀黃裝</span> 自動拆解</label>
+        <div class="muted-sm" style="margin-bottom:6px">被勾選的品質，拾取或掉落時要如何處理：</div>
+        <div class="filter-action-bar" role="group" aria-label="過濾處理模式">
+          <button type="button" class="btn btn-sm ${!isSkip ? "btn-primary" : "btn-ghost"}" data-action="set-filter-action" data-filter-action="salvage" aria-pressed="${!isSkip ? "true" : "false"}">⚒ 自動拆解換材料</button>
+          <button type="button" class="btn btn-sm ${isSkip ? "btn-primary" : "btn-ghost"}" data-action="set-filter-action" data-filter-action="skip" aria-pressed="${isSkip ? "true" : "false"}">🚫 地上不撿取略過</button>
         </div>
-        <div class="locked-protection-box">
-          🔒 <strong>高階保障（永久鎖定開啟）</strong>
-          <div class="muted-sm">綠套裝（神系套裝）、暗金神話、鍛造手工橙裝、符文之語永不自動拆解。</div>
+        <div class="muted-sm" style="margin:6px 0 8px">
+          ${
+            isSkip
+              ? "地上掉落符合勾選條件時：關閉光柱與方向箭頭、不磁吸也不撿取（數秒後淡出）。"
+              : "撿取符合勾選條件時：自動拆解為通貨材料，不佔用背包空間。"
+          }
+        </div>
+        <div class="toggle-list">
+          ${renderFilterRow("autoSalvageWhite", `<span style="color:#cbd5e1">白底凡品</span>`)}
+          ${renderFilterRow("autoSalvageGray", `<span style="color:#9ca3af">灰底（有孔 / 虛質底材）</span>`)}
+          ${renderFilterRow("autoSalvageMagic", `<span style="color:#60a5fa">秘法藍裝</span>`)}
+          ${renderFilterRow("autoSalvageRare", `<span style="color:#facc15">珍稀黃裝</span>`)}
+        </div>
+        <div class="high-tier-filter-box">
+          <div class="high-tier-head">✨ 高階裝備自由過濾（預設全保留）</div>
+          <div class="toggle-list" style="margin-bottom:0">
+            ${renderFilterRow("autoSalvageSet", `<span style="color:#4ade80">神系套裝（綠裝）</span>`)}
+            ${renderFilterRow("autoSalvageMythicLow", `<span style="color:#fbbf24">凡品／靈品暗金</span>`, "(後期刷圖可濾)")}
+            ${renderFilterRow("autoSalvageMythicHigh", `<span style="color:#e879f9">菁英／太古暗金（含 TC87）</span>`, "", true)}
+            ${renderFilterRow("autoSalvageCrafted", `<span style="color:#fb923c">鍛造手工橙裝</span>`)}
+            ${renderFilterRow("autoSalvageRuneword", `<span style="color:#fde68a">符文之語</span>`)}
+          </div>
         </div>
         <p class="filter-philosophy muted-sm">
-          設計原則：本過濾器<strong>不提供詞綴或神系技能白名單過濾</strong>，以保留回城「神諭鑑定」後親手掃貨挑極品藍裝／黃裝的開獎樂趣。
+          設計原則：本過濾器<strong>不提供詞綴或神系技能白名單過濾</strong>，以保留回城「神諭鑑定」後親手掃貨挑極品藍裝／黃裝與暗金完美度 Roll 的樂趣。
         </p>
-        <button class="btn btn-sm btn-primary" style="margin-top:8px" data-action="run-bag-filter">立即依顏色規則清理角色背包</button>
+        <div class="item-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-action="run-bag-filter">立即依勾選項目拆解清理背包</button>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="reset-filter-defaults">恢復預設（高階全保留）</button>
+        </div>
       </div>
 
       <div class="section-title">原生掛機設定（帳號共享）</div>
@@ -2282,7 +2469,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                   const used = (item.socketedRunes || []).length;
                   const rc = getItemRarityColor(item);
                   return `
-                    <button type="button" class="picker-chip ${isSel ? "selected" : ""}" style="--rc:${rc}" data-action="select-socket-item" data-item-id="${escapeHtml(item.id)}">
+                    <button type="button" class="${getItemCardClasses(item, ["picker-chip", isSel ? "selected" : ""])}" style="--rc:${rc}" data-action="select-socket-item" data-item-id="${escapeHtml(item.id)}">
                       <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span></span>
                       <small>${escapeHtml(tag)} · ${used}/${item.sockets}孔${item.ethereal ? " · 虛質" : ""}</small>
                     </button>
@@ -2819,7 +3006,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               const isSel = item.id === appState.selectedForgeItemId;
               const isUnid = item.identified === false;
               return `
-                <button class="picker-chip ${isSel ? "selected" : ""} ${isUnid ? "is-unid" : ""}" style="--rc:${rc}" data-action="forge-select" data-item-id="${escapeHtml(item.id)}">
+                <button class="${getItemCardClasses(item, ["picker-chip", isSel ? "selected" : "", isUnid ? "is-unid" : ""])}" style="--rc:${rc}" data-action="forge-select" data-item-id="${escapeHtml(item.id)}">
                   <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span></span>
                   <small>${escapeHtml(tag)} · iLvl ${item.ilvl}${item.sockets ? ` · ${item.sockets}孔` : ""}${item.ethereal ? " · 虛質" : ""}${item.corrupted ? " 🔒" : ""}${isUnid ? " · 未鑑定" : ""}</small>
                 </button>
@@ -3049,9 +3236,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       ${pickerHtml}
       ${
         selected
-          ? `<div class="item-card inspect-card ${selected.ethereal ? "is-ethereal" : ""}" style="--rc:${getItemRarityColor(selected)}; --rbg:${data.treasure.rarities[selected.rarity].bg}">
+          ? `<div class="${getItemCardClasses(selected, ["item-card", "inspect-card"])}" style="--rc:${getItemRarityColor(selected)}; --rbg:${data.treasure.rarities[selected.rarity].bg}">
               <div class="inspect-top">
-                <div class="inspect-icon-frame" style="--rc:${getItemRarityColor(selected)}">${itemIconHtml(selected, "inspect-png")}</div>
+                <div class="${getItemCardClasses(selected, ["inspect-icon-frame"])}" style="--rc:${getItemRarityColor(selected)}">${itemIconHtml(selected, "inspect-png")}${mythicCellBadgeHtml(selected)}</div>
                 <div class="inspect-meta">
                   <div class="item-head"><strong style="color:${getItemRarityColor(selected)}">${escapeHtml(getItemDisplayName(selected))} ${selected.corrupted ? "🔒" : ""}</strong><span>戰力 ${selected.identified === false ? "？" : selected.powerScore}</span></div>
                   <div class="muted-sm">iLvl ${selected.ilvl} · ${escapeHtml(selected.tierLabel || "凡品")} · ${escapeHtml(data.treasure.rarities[selected.rarity].label)}</div>
@@ -3197,13 +3384,79 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
       if (action === "start-run") {
         appState.drawerOpen = false;
+        appState.waypointOpen = false;
         handlers.onStartRun?.();
       } else if (action === "open-town" || action === "go-town") {
         appState.drawerOpen = false;
+        appState.waypointOpen = false;
         handlers.onGoTown?.();
       } else if (action === "back-title") {
         appState.drawerOpen = false;
+        appState.waypointOpen = false;
         handlers.onBackTitle?.();
+      } else if (action === "open-waypoint") {
+        appState.waypointOpen = true;
+        renderTownView();
+      } else if (action === "close-waypoint") {
+        appState.waypointOpen = false;
+        renderTownView();
+      } else if (action === "close-waypoint-backdrop") {
+        if (ev.target !== btn) return;
+        appState.waypointOpen = false;
+        renderTownView();
+      } else if (action === "camp-identify-everything") {
+        const res = handlers.onIdentifyEverything?.();
+        if (res?.totalCount > 0) {
+          const parts = [];
+          if (res.gearCount > 0) parts.push(`${res.gearCount} 件裝備`);
+          if (res.charmCount > 0) parts.push(`${res.charmCount} 枚咒符`);
+          showToast(`神諭賢者一鍵鑑定完成：揭曉 ${parts.join("、")}！`, "mythic");
+        } else {
+          showToast("所有裝備與咒符皆已鑑定完畢。", "info");
+        }
+        if (appState.state === "TOWN") renderTownView();
+        if (appState.drawerOpen) renderDrawer();
+      } else if (action === "camp-sage-interact") {
+        const char = getChar();
+        const shared = getShared();
+        const unidCount =
+          (char?.bag || []).filter((i) => i && i.identified === false).length +
+          (shared?.stash || []).filter((i) => i && i.identified === false).length +
+          (shared?.charmBag || []).filter((c) => c && c.identified === false).length;
+        if (unidCount > 0) {
+          const res = handlers.onIdentifyEverything?.();
+          if (res?.totalCount > 0) {
+            const parts = [];
+            if (res.gearCount > 0) parts.push(`${res.gearCount} 件裝備`);
+            if (res.charmCount > 0) parts.push(`${res.charmCount} 枚咒符`);
+            showToast(`神諭賢者一鍵鑑定完成：揭曉 ${parts.join("、")}！`, "mythic");
+          }
+          if (appState.state === "TOWN") renderTownView();
+          if (appState.drawerOpen) renderDrawer();
+        } else {
+          appState.waypointOpen = false;
+          appState.drawerTab = "codex";
+          appState.codexSubTab = "quests";
+          appState.drawerOpen = true;
+          renderDrawer();
+        }
+      } else if (action === "set-sort-mode") {
+        const mode = btn.dataset.sortMode;
+        const labels = { rarity: "品質優先", slot: "部位優先", power: "戰力優先" };
+        handlers.onSetInventorySortMode?.(mode);
+        showToast(`背包與倉庫已切換為「${labels[mode] || mode}」自動排序。`, "info");
+        renderGearTab();
+      } else if (action === "set-filter-action") {
+        const shared = getShared();
+        shared.filter.filterAction = btn.dataset.filterAction === "skip" ? "skip" : "salvage";
+        handlers.onSave?.();
+        renderFilterTab();
+      } else if (action === "reset-filter-defaults") {
+        const shared = getShared();
+        shared.filter = JSON.parse(JSON.stringify(appState.data.treasure.defaultFilter));
+        handlers.onSave?.();
+        showToast("過濾規則已恢復預設（高階裝備全保留）。", "info");
+        renderFilterTab();
       } else if (action === "toggle-fullscreen") {
         toggleFullscreen();
       } else if (action === "enter-landscape-fs") {
@@ -3293,6 +3546,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           return;
         }
         appState.drawerOpen = false;
+        appState.waypointOpen = false;
         handlers.onStartFearRun?.(char.fearRealm.selectedTier || 1);
       } else if (action === "switch-merc-model") {
         const res = handlers.onSwitchMercModel?.(btn.dataset.modelId);
@@ -3343,6 +3597,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       } else if (action === "restart-stage") {
         handlers.onRestartStage?.();
       } else if (action === "open-drawer") {
+        appState.waypointOpen = false;
         appState.drawerTab = btn.dataset.tab || appState.drawerTab;
         if (appState.drawerTab === "skills") appState.drawerTab = "tree";
         appState.drawerOpen = true;
@@ -3351,6 +3606,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         if (appState.state === "STAGE_CLEAR" || appState.state === "GAME_OVER" || appState.state === "PLAYING") {
           handlers.onGoTown?.();
         }
+        appState.waypointOpen = false;
         appState.drawerTab = "codex";
         appState.codexSubTab = "quests";
         appState.drawerOpen = true;
@@ -3441,6 +3697,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         const prev = char.equipped[targetSlot];
         char.equipped[targetSlot] = candidate;
         if (prev) char.bag.unshift(prev);
+        sortInventoryItems(char.bag, getShared().inventorySortMode || "rarity", appState.data);
         appState.selectedGearItemId = candidate.id;
         handlers.onStatsChanged?.();
         showToast(`已穿戴「${candidate.name}」。`, "info");
@@ -3454,6 +3711,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         if (prev) {
           char.equipped[slot] = null;
           char.bag.unshift(prev);
+          sortInventoryItems(char.bag, getShared().inventorySortMode || "rarity", appState.data);
           appState.selectedGearItemId = prev.id;
           handlers.onStatsChanged?.();
           if (appState.state === "TOWN") renderTownView();
@@ -3495,6 +3753,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         if (idx !== -1) {
           const item = list.splice(idx, 1)[0];
           salvageItemIntoPersistent(appState.persistent, item, appState.data);
+          sortInventoryItems(list, getShared().inventorySortMode || "rarity", appState.data);
           handlers.onSave?.();
           showToast(`已拆解「${getItemDisplayName(item)}」。`, "info");
           if (appState.state === "TOWN") renderTownView();
@@ -3762,9 +4021,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const target = ev.target;
       const shared = getShared();
       if (target.dataset.filterKey) {
-        if (target.dataset.filterKey === "protectHighTier") return;
-        shared.filter[target.dataset.filterKey] = target.checked;
+        const key = target.dataset.filterKey;
+        if (key === "protectHighTier") return;
+        shared.filter[key] = target.checked;
+        shared.filter.protectHighTier = !(
+          shared.filter.autoSalvageSet ||
+          shared.filter.autoSalvageMythicLow ||
+          shared.filter.autoSalvageMythicHigh ||
+          shared.filter.autoSalvageCrafted ||
+          shared.filter.autoSalvageRuneword
+        );
         handlers.onSave?.();
+        renderFilterTab();
       } else if (target.dataset.botKey) {
         shared.bot[target.dataset.botKey] = target.checked;
         handlers.onSave?.();
@@ -3811,6 +4079,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         handlers.onSetVolume?.(Number(target.value) / 100);
         const labelStrong = target.parentElement?.querySelector("strong");
         if (labelStrong) labelStrong.textContent = `${target.value}%`;
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && appState.waypointOpen) {
+        appState.waypointOpen = false;
+        renderTownView();
       }
     });
   }

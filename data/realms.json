@@ -3268,7 +3268,18 @@
         "wallSideColor": "#1c0d10",
         "wallAccentColor": "#f59e0b",
         "lightColor": "#fbbf24",
-        "brazierGlow": "#f97316"
+        "brazierGlow": "#f97316",
+        "zoneFloors": {
+          "entrance": "./assets/tiles/floor_kunlun_entrance.png",
+          "altar": "./assets/tiles/floor_kunlun_altar.png",
+          "throne": "./assets/tiles/floor_kunlun_throne.png"
+        },
+        "propSprites": {
+          "runestone": "./assets/props/prop_kunlun_pillar.png",
+          "brazier": "./assets/props/prop_kunlun_censer.png",
+          "pine": "./assets/props/prop_kunlun_pine.png",
+          "throne": "./assets/props/prop_kunlun_altar.png"
+        }
       },
       "stages": [
         {

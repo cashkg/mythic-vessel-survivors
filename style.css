@@ -2700,3 +2700,849 @@ html, body {
   }
 }
 
+/* ============================================================
+   Phase 5.1: 強化暗金/太古雙層發光框、自動排序列、高階過濾器、
+              互動式 2.5D 降神營地與界域傳送陣選關視窗
+   ============================================================ */
+
+@keyframes mythicFrameBreathe {
+  0%, 100% {
+    filter: brightness(1);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(254, 240, 138, 0.58),
+      inset 0 0 14px rgba(245, 158, 11, 0.52),
+      0 0 11px rgba(245, 158, 11, 0.72),
+      0 0 22px rgba(217, 119, 6, 0.34);
+  }
+  50% {
+    filter: brightness(1.06);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(254, 249, 195, 0.85),
+      inset 0 0 18px rgba(251, 191, 36, 0.68),
+      0 0 16px rgba(251, 191, 36, 0.9),
+      0 0 28px rgba(217, 119, 6, 0.48);
+  }
+}
+
+@keyframes tc87FrameBreathe {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(232, 121, 249, 0.82),
+      inset 0 0 16px rgba(192, 132, 252, 0.58),
+      0 0 13px rgba(250, 204, 21, 0.82),
+      0 0 24px rgba(192, 132, 252, 0.6);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(253, 224, 71, 0.92),
+      inset 0 0 20px rgba(216, 180, 254, 0.72),
+      0 0 18px rgba(253, 224, 71, 0.96),
+      0 0 32px rgba(217, 70, 239, 0.76);
+  }
+}
+
+/* 暗金神話（vivid amber-gold double border, sharply distinct from yellow rare） */
+.bag-cell.is-mythic,
+.pd-slot.is-mythic,
+.inspect-icon-frame.is-mythic {
+  position: relative;
+  border: 2.5px solid #fbbf24 !important;
+  background: radial-gradient(
+    circle at 50% 35%,
+    rgba(251, 191, 36, 0.34),
+    rgba(146, 64, 14, 0.46) 58%,
+    rgba(18, 9, 4, 0.96)
+  ) !important;
+  animation: mythicFrameBreathe 2.8s ease-in-out infinite;
+}
+
+.bag-cell.is-mythic::before,
+.pd-slot.is-mythic::before,
+.inspect-icon-frame.is-mythic::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.32) 0%, transparent 44%, rgba(245, 158, 11, 0.14) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 菁英暗金（deeper molten copper-amber outer aura） */
+.bag-cell.mythic-tier-elite,
+.pd-slot.mythic-tier-elite,
+.inspect-icon-frame.mythic-tier-elite {
+  border-color: #fdba74 !important;
+  background: radial-gradient(
+    circle at 50% 34%,
+    rgba(253, 186, 116, 0.38),
+    rgba(194, 65, 12, 0.5) 58%,
+    rgba(26, 8, 3, 0.97)
+  ) !important;
+}
+
+/* 太古暗金 TC87（prismatic purple-gold relic double frame） */
+.bag-cell.mythic-tier-tc87,
+.pd-slot.mythic-tier-tc87,
+.inspect-icon-frame.mythic-tier-tc87 {
+  border: 2.5px solid #fde047 !important;
+  background: radial-gradient(
+    circle at 50% 30%,
+    rgba(216, 180, 254, 0.42),
+    rgba(161, 98, 7, 0.46) 56%,
+    rgba(24, 9, 40, 0.97)
+  ) !important;
+  animation: tc87FrameBreathe 2.3s ease-in-out infinite;
+}
+
+.inspect-icon-frame {
+  position: relative;
+}
+
+.inspect-card.is-mythic,
+.item-card.is-mythic {
+  border: 2px solid #f59e0b !important;
+  background: linear-gradient(155deg, rgba(120, 53, 15, 0.44), rgba(24, 14, 7, 0.95) 62%) !important;
+  box-shadow: inset 0 0 0 1px rgba(254, 240, 138, 0.32), 0 0 18px rgba(245, 158, 11, 0.34);
+}
+
+.inspect-card.mythic-tier-tc87,
+.item-card.mythic-tier-tc87 {
+  border: 2px solid #fde047 !important;
+  background: linear-gradient(155deg, rgba(88, 28, 135, 0.5), rgba(113, 63, 18, 0.34) 48%, rgba(16, 8, 28, 0.96)) !important;
+  box-shadow: inset 0 0 0 1px rgba(232, 121, 249, 0.48), 0 0 22px rgba(192, 132, 252, 0.42), 0 0 12px rgba(250, 204, 21, 0.32);
+}
+
+.picker-chip.is-mythic {
+  border: 2px solid #f59e0b !important;
+  background: linear-gradient(135deg, rgba(146, 64, 14, 0.42), rgba(20, 12, 6, 0.94)) !important;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.36);
+}
+.picker-chip.mythic-tier-tc87 {
+  border: 2px solid #fde047 !important;
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.5), rgba(146, 64, 14, 0.36)) !important;
+  box-shadow: 0 0 12px rgba(232, 121, 249, 0.42);
+}
+
+/* 綠套裝與符文之語識別邊框 */
+.bag-cell.rarity-set,
+.pd-slot.rarity-set {
+  border: 2px solid #22c55e;
+  background: radial-gradient(circle at 50% 38%, rgba(34, 197, 94, 0.24), rgba(6, 40, 24, 0.94));
+  box-shadow: inset 0 0 8px rgba(74, 222, 128, 0.28);
+}
+.bag-cell.rarity-runeword,
+.pd-slot.rarity-runeword {
+  border: 2px solid #fde68a;
+  background: radial-gradient(circle at 50% 38%, rgba(253, 230, 138, 0.22), rgba(14, 28, 42, 0.95));
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.5), 0 0 10px rgba(253, 230, 138, 0.36);
+}
+
+/* 保持選取白框最高優先 */
+.bag-cell.sel,
+.pd-slot.sel {
+  box-shadow: 0 0 0 2.5px #ffffff, 0 0 18px var(--rc, #fbbf24) !important;
+}
+
+/* 暗金階級角標（左上角，避開右上 ▲/? 與左下戰力） */
+.mythic-cell-tag {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  z-index: 3;
+  font-size: 0.54rem;
+  font-weight: 900;
+  line-height: 1.25;
+  padding: 0 3px;
+  border-radius: 4px;
+  letter-spacing: -0.02em;
+  pointer-events: none;
+  text-shadow: 0 1px 2px #000;
+}
+.mythic-cell-tag.tier-mythic {
+  color: #fef3c7;
+  background: linear-gradient(90deg, rgba(180, 83, 9, 0.95), rgba(217, 119, 6, 0.95));
+  border: 1px solid #fde68a;
+}
+.mythic-cell-tag.tier-elite {
+  color: #ffedd5;
+  background: linear-gradient(90deg, rgba(154, 52, 18, 0.96), rgba(234, 88, 12, 0.96));
+  border: 1px solid #fdba74;
+}
+.mythic-cell-tag.tier-tc87 {
+  color: #fef08a;
+  background: linear-gradient(90deg, rgba(126, 34, 206, 0.96), rgba(180, 83, 9, 0.96));
+  border: 1px solid #f0abfc;
+}
+
+/* 避免暗金角標與腐化鎖圖示重疊 */
+.bag-cell.is-mythic .bag-lock,
+.pd-slot.is-mythic .pd-lock {
+  left: auto;
+  right: 2px;
+  top: auto;
+  bottom: 14px;
+}
+
+/* 自動排序切換列 */
+.inv-sort-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 8px;
+}
+.sort-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: rgba(10, 15, 28, 0.85);
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.sort-pill:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+.sort-pill.active {
+  border-color: #fbbf24;
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.72), rgba(146, 64, 14, 0.78));
+  color: #fef9c3;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.36);
+}
+
+/* 開放綠裝以上過濾器 */
+.filter-action-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.filter-action-bar .btn {
+  white-space: nowrap;
+  font-size: 0.74rem;
+  padding: 6px 8px;
+}
+.filter-action-bar .btn[data-filter-action="skip"].btn-primary {
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  color: #fef2f2;
+  border-color: #fca5a5;
+  box-shadow: 0 4px 12px rgba(185, 28, 28, 0.42);
+}
+.filter-row-ext {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+.filter-row-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.filter-row-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.filter-status-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.filter-status-pill.keep {
+  color: #4ade80;
+  background: rgba(20, 83, 45, 0.36);
+}
+.filter-status-pill.salvage {
+  color: #fbbf24;
+  background: rgba(146, 64, 14, 0.42);
+}
+.filter-status-pill.skip {
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.45);
+}
+.filter-warn-pill {
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #fef08a;
+  background: rgba(185, 28, 28, 0.56);
+  border: 1px solid #fca5a5;
+  padding: 1px 5px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.high-tier-filter-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(69, 26, 3, 0.36), rgba(15, 23, 42, 0.72));
+  border: 1px solid rgba(245, 158, 11, 0.45);
+}
+.high-tier-head {
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #fde68a;
+  margin-bottom: 6px;
+}
+
+/* ============================================================
+   互動式 2.5D 暗黑風格營地（降神營地）與界域傳送陣
+   ============================================================ */
+@keyframes campPulseGlow {
+  0%, 100% { opacity: 0.78; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+@keyframes campEmberRise {
+  0% { transform: translateY(0) translateX(0) scale(1); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translateY(-96px) translateX(var(--ex, 12px)) scale(0.35); opacity: 0; }
+}
+
+@keyframes campBadgeBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes identifyBtnPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.48); }
+  50% { box-shadow: 0 0 20px rgba(251, 191, 36, 0.85); }
+}
+
+.camp-shell {
+  width: min(1120px, 100%);
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.camp-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
+.camp-hero-info h2 {
+  margin: 0 0 2px;
+  font-size: 1.12rem;
+  color: var(--gold-bright);
+  line-height: 1.2;
+}
+.camp-hero-stats {
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.camp-topbar-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  min-width: 0;
+}
+.camp-util-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: flex-end;
+}
+.camp-util-btns .btn {
+  padding: 4px 8px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* 互動式營火廣場 */
+.camp-scene {
+  position: relative;
+  width: 100%;
+  height: clamp(320px, 56vh, 456px);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(212, 168, 72, 0.55);
+  background-color: #0b101b;
+  background-image: var(--camp-floor);
+  background-size: 192px 192px;
+  box-shadow: inset 0 0 64px rgba(2, 6, 16, 0.92), 0 10px 30px rgba(0, 0, 0, 0.55);
+  image-rendering: pixelated;
+}
+
+.camp-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 52%, rgba(16, 22, 34, 0.14) 0%, rgba(5, 8, 16, 0.72) 66%, rgba(2, 4, 10, 0.94) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.camp-hearth-glow {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: min(560px, 74%);
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.3) 0%, rgba(180, 83, 9, 0.14) 38%, rgba(0, 0, 0, 0) 74%);
+  filter: blur(18px);
+  pointer-events: none;
+  z-index: 2;
+  animation: campPulseGlow 3.2s ease-in-out infinite;
+}
+
+.camp-embers {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 80px;
+  height: 1px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 5;
+}
+.camp-embers i {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 6px #fb923c;
+  animation: campEmberRise 2.6s linear infinite;
+}
+.camp-embers i:nth-child(1) { left: 10px; --ex: -16px; animation-delay: 0s; }
+.camp-embers i:nth-child(2) { left: 26px; --ex: 10px; animation-delay: 0.5s; }
+.camp-embers i:nth-child(3) { left: 42px; --ex: -8px; animation-delay: 1.0s; }
+.camp-embers i:nth-child(4) { left: 56px; --ex: 20px; animation-delay: 1.5s; }
+.camp-embers i:nth-child(5) { left: 32px; --ex: -22px; animation-delay: 2.0s; }
+.camp-embers i:nth-child(6) { left: 48px; --ex: 14px; animation-delay: 2.3s; }
+
+/* 周邊氛圍裝飾道具 */
+.camp-decor {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  image-rendering: pixelated;
+  opacity: 0.85;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.72));
+}
+.decor-pine-tl { left: 1%; top: 1%; width: 78px; }
+.decor-pine-tr { right: 1%; top: 1%; width: 78px; transform: scaleX(-1); }
+.decor-brazier-bl { left: 43%; bottom: 4%; width: 44px; }
+.decor-brazier-br { right: 43%; bottom: 4%; width: 44px; }
+
+/* 中央營火與主角 */
+.camp-center-hearth {
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.camp-campfire-img {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.82)) drop-shadow(0 0 18px rgba(249, 115, 22, 0.55));
+}
+.camp-hero-sprite {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  margin-left: -26px;
+  margin-bottom: 16px;
+}
+
+/* 六大可點擊營地設施 */
+.camp-station {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  z-index: 6;
+  color: var(--text-main);
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.camp-station:hover,
+.camp-station:focus-visible {
+  transform: translate(-50%, -54%) scale(1.05);
+  outline: none;
+  z-index: 10;
+}
+.camp-station:hover .camp-plate,
+.camp-station:focus-visible .camp-plate {
+  border-color: #fbbf24;
+  background: rgba(24, 18, 10, 0.96);
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+}
+.st-img {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.86));
+  z-index: 2;
+}
+.st-waypoint .st-img {
+  width: 96px;
+  height: 96px;
+}
+.st-halo {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 96px;
+  height: 46px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.72;
+}
+.halo-cyan { background: radial-gradient(circle, rgba(56, 189, 248, 0.55), transparent 72%); }
+.halo-gold { background: radial-gradient(circle, rgba(251, 191, 36, 0.52), transparent 72%); }
+.halo-amber { background: radial-gradient(circle, rgba(245, 158, 11, 0.55), transparent 72%); }
+.halo-orange { background: radial-gradient(circle, rgba(249, 115, 22, 0.58), transparent 72%); }
+
+.camp-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(212, 168, 72, 0.48);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+  z-index: 3;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+.camp-plate strong {
+  font-size: 0.78rem;
+  color: #fef3c7;
+  line-height: 1.25;
+}
+.camp-plate small {
+  font-size: 0.65rem;
+  color: #cbd5e1;
+  line-height: 1.2;
+}
+.camp-station.is-alert .camp-plate {
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+}
+.camp-station.is-danger .camp-plate {
+  border-color: #fb7185;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+}
+.camp-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 4;
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  animation: campBadgeBob 1.8s ease-in-out infinite;
+}
+
+/* 六大設施對稱環營火佈局 */
+.st-waypoint { left: 50%; top: 20%; }
+.st-altar { left: 19%; top: 27%; }
+.st-sage { left: 81%; top: 28%; }
+.st-forge { left: 14%; top: 68%; }
+.st-stash { left: 32%; top: 77%; }
+.st-merc { left: 81%; top: 72%; }
+
+/* 營地底部快捷指揮列 */
+.camp-dock {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(212, 168, 72, 0.36);
+}
+.camp-dock-primary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.camp-launch-btn {
+  font-weight: 900;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.btn-identify-glow {
+  border: 1.5px solid #fbbf24;
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.9), rgba(217, 119, 6, 0.92));
+  color: #fef9c3;
+  font-weight: 800;
+  animation: identifyBtnPulse 2.2s ease-in-out infinite;
+}
+.camp-dock-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.dock-pill {
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.dock-pill:hover {
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+  background: rgba(30, 41, 59, 0.92);
+}
+
+/* 獨立界域傳送陣選關視窗 */
+.waypoint-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(3, 6, 14, 0.82);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+}
+.waypoint-modal {
+  width: min(980px, 100%);
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-color: rgba(56, 189, 248, 0.52);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.78), 0 0 28px rgba(56, 189, 248, 0.18);
+}
+.waypoint-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, rgba(12, 22, 42, 0.98), rgba(18, 28, 52, 0.96));
+  border-bottom: 1px solid rgba(212, 168, 72, 0.34);
+  flex-shrink: 0;
+}
+.waypoint-head h3 {
+  margin: 0 0 2px;
+  color: #bae6fd;
+  font-size: 1.05rem;
+}
+.waypoint-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 16px;
+}
+.waypoint-modal .realm-grid {
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+.waypoint-modal .stage-chip {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+}
+.waypoint-modal .stage-meta {
+  font-size: 0.71rem;
+  line-height: 1.3;
+}
+.waypoint-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: rgba(8, 12, 22, 0.96);
+  border-top: 1px solid rgba(212, 168, 72, 0.32);
+  flex-shrink: 0;
+}
+.waypoint-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 手機橫置 (844x390) 緊湊營地調校 */
+@media (max-height: 500px), (max-width: 900px) {
+  .camp-shell {
+    gap: 6px;
+    padding: 8px 10px;
+    max-height: calc(100dvh - 10px);
+  }
+  .camp-topbar {
+    gap: 4px 8px;
+    flex-wrap: nowrap;
+  }
+  .camp-topbar .town-portrait {
+    width: 38px;
+    height: 38px;
+  }
+  .camp-hero-info h2 {
+    font-size: 0.9rem;
+  }
+  .camp-hero-stats {
+    display: none;
+  }
+  .camp-topbar-right {
+    gap: 3px;
+  }
+  .camp-topbar .currency-bar {
+    gap: 3px;
+  }
+  .camp-topbar .currency-pill {
+    font-size: 0.62rem;
+    padding: 1px 4px;
+  }
+  .camp-util-btns .btn {
+    padding: 2px 6px;
+    font-size: 0.64rem;
+  }
+  .camp-scene {
+    height: clamp(188px, 53dvh, 228px);
+    background-size: 128px 128px;
+  }
+  .camp-decor {
+    opacity: 0.6;
+  }
+  .decor-pine-tl,
+  .decor-pine-tr {
+    width: 44px;
+  }
+  .decor-brazier-bl,
+  .decor-brazier-br {
+    display: none;
+  }
+  .camp-center-hearth {
+    top: 56%;
+  }
+  .camp-campfire-img {
+    width: 68px;
+    height: 68px;
+  }
+  .camp-hero-sprite {
+    width: 46px;
+    height: 46px;
+    margin-left: -18px;
+    margin-bottom: 10px;
+  }
+  .st-img {
+    width: 46px;
+    height: 46px;
+  }
+  .st-waypoint .st-img {
+    width: 54px;
+    height: 54px;
+  }
+  .st-halo {
+    width: 58px;
+    height: 28px;
+  }
+  .camp-plate {
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .camp-plate strong {
+    font-size: 0.66rem;
+  }
+  .camp-plate small {
+    font-size: 0.56rem;
+  }
+  .camp-badge {
+    font-size: 0.56rem;
+    padding: 0 4px;
+  }
+  .st-waypoint { left: 50%; top: 23%; }
+  .st-altar { left: 16%; top: 28%; }
+  .st-sage { left: 84%; top: 28%; }
+  .st-forge { left: 11%; top: 73%; }
+  .st-stash { left: 31%; top: 77%; }
+  .st-merc { left: 83%; top: 73%; }
+
+  .camp-dock {
+    padding: 5px 8px;
+    gap: 5px 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .camp-dock-primary,
+  .camp-dock-tabs {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+  .camp-launch-btn {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+  }
+  .camp-dock .btn {
+    padding: 5px 8px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .dock-pill {
+    padding: 4px 7px;
+    font-size: 0.66rem;
+  }
+  .waypoint-backdrop {
+    padding: 8px;
+  }
+  .waypoint-modal {
+    max-height: calc(100dvh - 16px);
+  }
+  .waypoint-head {
+    padding: 8px 12px;
+  }
+  .waypoint-body {
+    padding: 8px 12px;
+  }
+  .waypoint-foot {
+    padding: 7px 12px;
+  }
+}
+
+
