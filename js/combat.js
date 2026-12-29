@@ -4160,7 +4160,7 @@ export class CombatEngine {
     const zoneDefs = [
       { key: "entrance", t0: -0.05, t1: 0.34, tint: "rgba(186, 230, 253, 0.06)" },
       { key: "altar", t0: 0.34, t1: 0.66, tint: "rgba(56, 189, 248, 0.03)" },
-      { key: "throne", t0: 0.66, t1: 1.05, tint: "rgba(2, 6, 23, 0.24)" },
+      { key: "throne", t0: 0.66, t1: 1.05, tint: "rgba(2, 6, 23, 0.16)" },
     ];
     const spanPad = halfLat * 1.45;
 
@@ -4214,12 +4214,19 @@ export class CombatEngine {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // 羅盤推進石道與柔和區間門檻線（t = 0.34 / 0.66）
-    const r0 = pt(0.08, -116);
-    const r1 = pt(0.88, -116);
-    const r2 = pt(0.88, 116);
-    const r3 = pt(0.08, 116);
-    ctx.fillStyle = "rgba(8, 14, 24, 0.22)";
+    // 羅盤推進石道（羽化漸層帶）與柔和區間門檻（t = 0.34 / 0.66）
+    const r0 = pt(0.08, -148);
+    const r1 = pt(0.88, -148);
+    const r2 = pt(0.88, 148);
+    const r3 = pt(0.08, 148);
+    const roadG0 = pt(0.5, -148);
+    const roadG1 = pt(0.5, 148);
+    const roadGrad = ctx.createLinearGradient(roadG0.x, roadG0.y, roadG1.x, roadG1.y);
+    roadGrad.addColorStop(0, "rgba(8, 14, 24, 0)");
+    roadGrad.addColorStop(0.28, "rgba(8, 14, 24, 0.15)");
+    roadGrad.addColorStop(0.72, "rgba(8, 14, 24, 0.15)");
+    roadGrad.addColorStop(1, "rgba(8, 14, 24, 0)");
+    ctx.fillStyle = roadGrad;
     ctx.beginPath();
     ctx.moveTo(r0.x, r0.y);
     ctx.lineTo(r1.x, r1.y);
@@ -4228,7 +4235,7 @@ export class CombatEngine {
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = wallAccent;
-    ctx.globalAlpha = 0.1;
+    ctx.globalAlpha = 0.08;
     ctx.lineWidth = 2;
     ctx.setLineDash([16, 18]);
     ctx.beginPath();
@@ -4241,17 +4248,30 @@ export class CombatEngine {
     ctx.globalAlpha = 1;
 
     for (const boundT of [0.34, 0.66]) {
+      const z0 = pt(boundT - 0.032, -spanPad);
+      const z1 = pt(boundT + 0.032, -spanPad);
+      const z2 = pt(boundT + 0.032, spanPad);
+      const z3 = pt(boundT - 0.032, spanPad);
+      const zg0 = pt(boundT - 0.032, 0);
+      const zg1 = pt(boundT + 0.032, 0);
+      const seamGrad = ctx.createLinearGradient(zg0.x, zg0.y, zg1.x, zg1.y);
+      seamGrad.addColorStop(0, "rgba(2, 6, 23, 0)");
+      seamGrad.addColorStop(0.5, "rgba(2, 6, 23, 0.15)");
+      seamGrad.addColorStop(1, "rgba(2, 6, 23, 0)");
+      ctx.fillStyle = seamGrad;
+      ctx.beginPath();
+      ctx.moveTo(z0.x, z0.y);
+      ctx.lineTo(z1.x, z1.y);
+      ctx.lineTo(z2.x, z2.y);
+      ctx.lineTo(z3.x, z3.y);
+      ctx.closePath();
+      ctx.fill();
+
       const b0 = pt(boundT, -spanPad);
       const b1 = pt(boundT, spanPad);
-      ctx.strokeStyle = "rgba(2, 6, 23, 0.42)";
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(b0.x, b0.y);
-      ctx.lineTo(b1.x, b1.y);
-      ctx.stroke();
       ctx.strokeStyle = boundT === 0.66 ? wallAccent : theme.runeColor;
-      ctx.globalAlpha = boundT === 0.66 ? 0.24 : 0.18;
-      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 1.6;
       ctx.setLineDash([14, 22]);
       ctx.beginPath();
       ctx.moveTo(b0.x, b0.y);
@@ -5091,9 +5111,16 @@ export class CombatEngine {
     const jy = e.windupGlow ? Math.cos(this.ambientTime * 48) * 1.6 : 0;
     const spriteTopY = -drawSize * 0.86 + bob;
 
+    const isDedicatedSprite = Boolean(
+      animSheet || (e.sprite && e.templateId && e.sprite.endsWith(`/${e.templateId}.png`))
+    );
+    const drawImg = (!isDedicatedSprite && e.tintColor && this.assets?.getTinted)
+      ? (this.assets.getTinted(e.sprite, e.tintColor) || img)
+      : img;
+
     ctx.save();
     ctx.translate(jx, jy);
-    if (animSheet || img) {
+    if (animSheet || drawImg) {
       ctx.imageSmoothingEnabled = false;
       if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
       else if (e.windupGlow || (e.ai === "exploder" && e.explodeState === "windup")) ctx.filter = "brightness(1.8) saturate(1.8)";
@@ -5109,7 +5136,7 @@ export class CombatEngine {
           : ((rawIdx % totalFrames) + totalFrames) % totalFrames;
         ctx.drawImage(animSheet, frameIdx * fw, 0, fw, fh, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
       } else {
-        ctx.drawImage(img, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
+        ctx.drawImage(drawImg, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
       }
       ctx.filter = "none";
     } else {
