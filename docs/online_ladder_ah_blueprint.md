@@ -155,7 +155,7 @@ stateDiagram-v2
 | 符文、一般咒符／破免咒符 | 是 | 可依種類／等階（`sunderTier`）篩選 |
 | 任務獎勵（`socketPunches` 打孔鑿、免費洗點） | 否（綁定） | 綁定角色進度 |
 | 已交易過之裝備（`tradeCount >= maxTrades`） | 否（綁定） | 防止黃牛轉手炒作 |
-| `corrupted: true` 神火淬鍊裝備 | 待拍板 | 見第八節待決策清單 |
+| `corrupted: true` 神火淬鍊裝備 | 待拍板 | 見第九節待決策清單 |
 
 ### 4. 多詞綴搜尋索引設計
 主體存 `JSONB` 保持彈性的同時，額外維護反正規化索引表 `item_affix_index(item_uid, stat_key, stat_value)`，支援玩家像《流亡黯道 PoE》一樣進行複合區間篩選（例：`slot = 'ring' AND rarity = 'mythic' AND perfectionPct >= 85 AND sockets >= 2` 搭配詞綴 `critChance >= 0.08` 並依價格由低到高排序）。
@@ -169,12 +169,12 @@ stateDiagram-v2
 | `accounts` | `account_id` | `auth_uid` (Unique), `display_name`, `role`, `status`, `created_at` | 對應 Firebase Auth / 外部 JWT 身分。 |
 | `seasons` | `season_id` | `name`, `mode`, `starts_at`, `ends_at`, `is_active` | 控制賽季開放與自動歸併永恆服。 |
 | `characters` | `char_id` | `account_id`, `season_id`, `mode`, `name`, `bloodline_id`, `pantheon_id`, `level`, `xp`, `tree_ranks_json`, `equipped_json`, `progress_json`, `socket_punches`, `version` | `UNIQUE(account_id, season_id, name)`；更新時檢查 `version`。 |
-| `items` | `item_uid` | `season_id`, `owner_account_id`, `location` (`bag`\|`stash`\|`equipped`\|`escrow`\|`mail`), `char_id`, `slot`, `rarity`, `base_id`, `ilvl`, `sockets`, `ethereal`, `corrupted`, `mythic_id`, `perfection_pct`, `origin`, `origin_run_id`, `trade_count`, `max_trades`, `bound_account_id`, `escrow_listing_id`, `payload_jsonb`, `version` | `(owner_account_id, season_id, location)`；高風險異動必加 `FOR UPDATE`。 |
+| `items` | `item_uid` | `season_id`, `owner_account_id`, `location` (`bag`\|`stash`\|`equipped`\|`escrow`\|`mail`), `char_id`, `slot`, `rarity`, `base_id`, `ilvl`, `sockets`, `ethereal`, `corrupted`, `mythic_id`, `perfection_pct`, `origin`, `origin_run_id`, `trade_count`, `max_trades`, `bound_account_id`, `escrow_listing_id`, `schema_version`, `payload_jsonb`, `version` | `(owner_account_id, season_id, location)`；高風險異動必加 `FOR UPDATE`；`schema_version` 用於舊裝相容遷移。 |
 | `item_affix_index` | `(item_uid, stat_key)` | `stat_value` (`double precision`), `is_implicit`, `is_corruption` | `(stat_key, stat_value DESC)`；加速拍賣場多詞綴範圍查詢。 |
 | `currency_wallets` | `(account_id, season_id, currency_id)` | `balance` (`bigint CHECK >= 0`), `version` | `currency_id` 對應 `gold`、`essence`、`chaosOrb`、`hellfireShard` 與各符文；原子扣款防負數。 |
-| `runs` | `run_id` | `account_id`, `char_id`, `season_id`, `mode`, `stage_id`, `difficulty_id`, `fear_tier`, `seed`, `build_snapshot_jsonb`, `telemetry_jsonb`, `bot_used`, `status` (`STARTED`\|`CLEARED`\|`FAILED`\|`REJECTED`\|`FLAGGED`), `clear_time_ms`, `started_at`, `finished_at` | `run_id` 兼任結算冪等鍵；`FLAGGED` 進入稽核佇列。 |
+| `runs` | `run_id` | `account_id`, `char_id`, `season_id`, `mode`, `stage_id`, `difficulty_id`, `fear_tier`, `seed`, `rules_version`, `build_snapshot_jsonb`, `telemetry_jsonb`, `bot_used`, `status` (`STARTED`\|`CLEARED`\|`FAILED`\|`REJECTED`\|`FLAGGED`), `clear_time_ms`, `started_at`, `finished_at` | `run_id` 兼任結算冪等鍵；開局鎖定 `rules_version` 防止跨版熱修誤判；`FLAGGED` 進入稽核佇列。 |
 | `leaderboard_entries` | `(season_id, board_key, char_id)` | `run_id`, `account_id`, `pantheon_id`, `fear_tier`, `clear_time_ms`, `achieved_at`, `build_snapshot_jsonb` | `(season_id, board_key, fear_tier DESC, clear_time_ms ASC, achieved_at ASC)`。 |
-| `auction_listings` | `listing_id` | `season_id`, `item_uid` (Unique while active), `seller_account_id`, `currency_id`, `start_price`, `buyout_price`, `current_bid`, `high_bidder_account_id`, `deposit_fee`, `status`, `expires_at`, `version` | Partial Unique Index `WHERE status = 'ACTIVE'` 鎖定單件唯一上架；搜尋複合索引 `(season_id, status, expires_at)`。 |
+| `auction_listings` | `listing_id` | `season_id`, `item_uid` (Unique while active), `seller_account_id`, `currency_id`, `start_price`, `buyout_price`, `current_bid`, `high_bidder_account_id`, `deposit_fee`, `status`, `expires_at`, `frozen_duration_sec`, `version` | Partial Unique Index `WHERE status = 'ACTIVE'` 鎖定單件唯一上架；搜尋複合索引 `(season_id, status, expires_at)`；停機維護期間累計 `frozen_duration_sec` 並同步順延 `expires_at`。 |
 | `auction_bids` | `bid_id` | `listing_id`, `bidder_account_id`, `amount`, `created_at` | `(listing_id, amount DESC)`；追蹤競標退幣紀錄。 |
 | `mail_deliveries` | `mail_id` | `account_id`, `season_id`, `kind` (`AH_PAYOUT`\|`AH_ITEM`\|`AH_REFUND`), `item_uid`, `currency_id`, `amount`, `claimed_at`, `idempotency_key` | `(account_id, claimed_at)`；未領信箱查詢。 |
 | `economy_ledger` | `ledger_id` | `season_id`, `idempotency_key` (Unique), `actor_account_id`, `event_type`, `item_uid`, `currency_id`, `delta`, `ref_id`, `created_at` | Append-Only 帳本，嚴禁 `UPDATE`/`DELETE`。 |
@@ -210,7 +210,50 @@ stateDiagram-v2
 
 ---
 
-## 八、開工前待拍板決策清單（5 項關鍵規則）
+## 八、遊戲維護、安全熱修與版本演進規範（Live-Ops & Maintenance SOP）
+
+上線後**嚴禁直接覆蓋熱修（Direct Hotfix）**，以避免以下 4 類致命營運事故：
+
+1. **前後端版本不同步**：玩家瀏覽器未重整仍跑舊公式，後端卻已切換新數值，導致正常通關結算遭驗算誤殺。
+2. **交易／結算半途硬切斷**：停機或重啟瞬間切斷神火淬鍊、直購結算或拍賣倒數，造成超時白打或停機撿漏。
+3. **賽季中亂改數值毀掉天梯**：賽季半途削弱神系或強化怪物，造成前半季頂榜紀錄永遠無法超越。
+4. **舊裝備欄位爆裂**：直接刪除或更名資料庫／詞綴欄位，導致既有玩家舊裝解析失敗、帳號卡死。
+
+### 三級更新策略矩陣
+
+| 更新層級 | 適用情境 | 是否停機 | 執行標準 |
+| :--- | :--- | :---: | :--- |
+| **1. 安全熱修（Safe Hotfix）** | 明確 Bug、漏洞修補、首領新圖／UI 修正、僅新增欄位 | **免停機** | 採滾動部署（舊連線處理完再下線舊實例）；資料庫遵循 **Expand & Contract**（先只加新欄、不直接刪改舊欄）；透過 API 回傳 `minClientVersion`，**僅在玩家回營地準備開新局前温和提示重整**，絕不強踢戰鬥中玩家。 |
+| **2. 預告停機維護（Maintenance）** | 資料庫大改表、拍賣核心規則異動、大型功能上線 | **15–60 分鐘** | 嚴格執行下方「零掉裝五步維護 SOP」。 |
+| **3. 換季大改版（Season Rollover）** | 八大神系平衡調整、掉率／難度公式重算、經濟重整 | **換季維護** | 賽季中原則上凍結平衡數值（毀滅性漏洞除外）；大改動集中換季一次釋出，舊角色與舊裝備透過 `schema_version` 標記為 Legacy 歸併進永恆服（`eternal`）。 |
+
+### 零掉裝五步停機維護 SOP
+
+```mermaid
+flowchart LR
+  T30["T-30 全服預告 (頂部跑馬燈)"] --> T15["T-15 排空模式 (禁開新局與出價 / 拍賣凍時)"]
+  T15 --> T0["T-0 維護鎖定 (HTTP 503 + DB 快照備份)"]
+  T0 --> Stage["Staging 預演 (先跑遷移腳本驗證)"]
+  Stage --> Prod["正式更新 + 開機冒煙測試 (全綠才開放)"]
+  Prod -.->|"若驗證異常"| Rollback["立即回滾舊映像與 DB 快照"]
+```
+
+1. **T-30 分鐘（全服預告）**：遊戲內頂部跑馬燈提醒預計維護時段，提醒玩家勿再開長局。
+2. **T-15 分鐘（排空模式 Drain）**：關閉開新關（`/runs/start`）與拍賣場新上架／出價，並自動凍結進行中拍賣倒數；**已進關玩家仍可正常打完並透過 `/runs/{runId}/finish` 領完戰利品與寫入天梯**，零白打。
+3. **T-0（鎖定寫入＋資料庫快照）**：對外回傳維護公告（HTTP `503`），先行製作 PostgreSQL 完整快照備份，確保任何異常可在數分鐘內回滾復原。
+4. **Staging 測試服預演**：所有後端映像與資料庫遷移腳本必先在獨立 Staging 環境實跑驗證，嚴禁直接對正式服試刀。
+5. **開機冒煙檢查（Smoke Test）**：以內部測試帳號實跑一輪「進關 → 結算 → 重鑄 → 拍賣查詢」，全數通過並依 `frozen_duration_sec` 順延拍賣 `expires_at` 後才正式開門。
+
+### 四項零事故護欄
+
+- **開局規則釘選（`rules_version` Pinning）**：每筆 `runs` 開局即寫入當下 `rules_version`，結算時依該場版本規則驗算，確保跨版熱修不誤傷進行中場次。
+- **無干擾前端更新提示**：新版靜態檔上線後不強制自動重整頁面；偵測到 `minClientVersion` 落後時，僅於營地畫面與開新局前提示更新。
+- **拍賣場停機自動凍時（Timer Freeze）**：排空與停機總時長自動累加至進行中拍賣的 `frozen_duration_sec` 並順延 `expires_at`，徹底杜絕停機撿漏爭議。
+- **Staging / Production 雙環境＋即時回滾**：任何重大異動皆須先於 Staging 通過驗證，並保留上一版後端映像與 DB 快照供秒級退版。
+
+---
+
+## 九、開工前待拍板決策清單（5 項關鍵規則）
 
 在正式啟動 Phase 0 / Phase 1 實作前，建議先拍板以下 5 項設計規則：
 
