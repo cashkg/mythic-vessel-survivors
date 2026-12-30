@@ -1,40 +1,491 @@
 {
   "schemaVersion": 2,
   "bases": [
-    { "id": "vessel_blade", "name": "導神符刃", "slot": "weapon", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 3, "reqLevel": 1, "icon": "⚔", "sprite": "./assets/icons/icon_vessel_blade.png", "minIlvl": 1, "implicit": { "stat": "damagePct", "min": 0.08, "max": 0.14, "perIlvl": 0.006 } },
-    { "id": "spirit_blade", "name": "靈紋聖刃", "slot": "weapon", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 4, "reqLevel": 6, "icon": "⚔", "sprite": "./assets/icons/icon_vessel_blade.png", "minIlvl": 6, "implicit": { "stat": "damagePct", "min": 0.14, "max": 0.22, "perIlvl": 0.008 } },
-    { "id": "sacred_blade", "name": "太古神鋒", "slot": "weapon", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 6, "reqLevel": 11, "icon": "⚔", "sprite": "./assets/icons/icon_vessel_blade.png", "minIlvl": 11, "implicit": { "stat": "damagePct", "min": 0.22, "max": 0.32, "perIlvl": 0.01 } },
-
-    { "id": "aegis_talisman", "name": "鎮靈符印", "slot": "offhand", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 2, "reqLevel": 1, "icon": "◈", "sprite": "./assets/icons/icon_aegis_talisman.png", "minIlvl": 1, "implicit": { "stat": "cooldownReduction", "min": 0.04, "max": 0.08, "perIlvl": 0.003 } },
-    { "id": "spirit_talisman", "name": "玄機靈印", "slot": "offhand", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 3, "reqLevel": 6, "icon": "◈", "sprite": "./assets/icons/icon_aegis_talisman.png", "minIlvl": 6, "implicit": { "stat": "cooldownReduction", "min": 0.07, "max": 0.11, "perIlvl": 0.003 } },
-    { "id": "sacred_talisman", "name": "萬象星盤", "slot": "offhand", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 4, "reqLevel": 11, "icon": "◈", "sprite": "./assets/icons/icon_aegis_talisman.png", "minIlvl": 11, "implicit": { "stat": "cooldownReduction", "min": 0.1, "max": 0.15, "perIlvl": 0.004 } },
-
-    { "id": "crown_circlet", "name": "承神冕冠", "slot": "helm", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 2, "reqLevel": 1, "icon": "♛", "sprite": "./assets/icons/icon_crown_circlet.png", "minIlvl": 1, "implicit": { "stat": "maxHp", "min": 22, "max": 36, "perIlvl": 3.5 } },
-    { "id": "spirit_circlet", "name": "曜靈頭冠", "slot": "helm", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 2, "reqLevel": 6, "icon": "♛", "sprite": "./assets/icons/icon_crown_circlet.png", "minIlvl": 6, "implicit": { "stat": "maxHp", "min": 42, "max": 66, "perIlvl": 4.2 } },
-    { "id": "sacred_circlet", "name": "天樞權冠", "slot": "helm", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 3, "reqLevel": 11, "icon": "♛", "sprite": "./assets/icons/icon_crown_circlet.png", "minIlvl": 11, "implicit": { "stat": "maxHp", "min": 72, "max": 108, "perIlvl": 5.2 } },
-
-    { "id": "shroud_vestment", "name": "星紋法衣", "slot": "armor", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 2, "reqLevel": 1, "icon": "⛨", "sprite": "./assets/icons/icon_shroud_vestment.png", "minIlvl": 1, "implicit": { "stat": "armor", "min": 8, "max": 14, "perIlvl": 1.3 } },
-    { "id": "spirit_vestment", "name": "玄甲戰袍", "slot": "armor", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 3, "reqLevel": 6, "icon": "⛨", "sprite": "./assets/icons/icon_shroud_vestment.png", "minIlvl": 6, "implicit": { "stat": "armor", "min": 16, "max": 26, "perIlvl": 1.8 } },
-    { "id": "sacred_vestment", "name": "聖域御鎧", "slot": "armor", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 4, "reqLevel": 11, "icon": "⛨", "sprite": "./assets/icons/icon_shroud_vestment.png", "minIlvl": 11, "implicit": { "stat": "armor", "min": 28, "max": 42, "perIlvl": 2.4 } },
-
-    { "id": "conduit_gloves", "name": "導靈護手", "slot": "gloves", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 0, "reqLevel": 1, "icon": "✦", "sprite": null, "minIlvl": 1, "implicit": { "stat": "attackSpeedPct", "min": 0.04, "max": 0.08, "perIlvl": 0.003 } },
-    { "id": "spirit_gloves", "name": "疾雷手套", "slot": "gloves", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 0, "reqLevel": 6, "icon": "✦", "sprite": null, "minIlvl": 6, "implicit": { "stat": "attackSpeedPct", "min": 0.07, "max": 0.13, "perIlvl": 0.004 } },
-    { "id": "sacred_gloves", "name": "神馭戰手", "slot": "gloves", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 0, "reqLevel": 11, "icon": "✦", "sprite": null, "minIlvl": 11, "implicit": { "stat": "attackSpeedPct", "min": 0.11, "max": 0.18, "perIlvl": 0.005 } },
-
-    { "id": "conduit_belt", "name": "束魂腰帶", "slot": "belt", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 0, "reqLevel": 1, "icon": "▬", "sprite": null, "minIlvl": 1, "implicit": { "stat": "maxHp", "min": 18, "max": 30, "perIlvl": 2.6 } },
-    { "id": "spirit_belt", "name": "金剛戰帶", "slot": "belt", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 0, "reqLevel": 6, "icon": "▬", "sprite": null, "minIlvl": 6, "implicit": { "stat": "maxHp", "min": 36, "max": 58, "perIlvl": 3.4 } },
-    { "id": "sacred_belt", "name": "乾坤鎮帶", "slot": "belt", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 0, "reqLevel": 11, "icon": "▬", "sprite": null, "minIlvl": 11, "implicit": { "stat": "maxHp", "min": 60, "max": 92, "perIlvl": 4.4 } },
-
-    { "id": "stride_greaves", "name": "馭風戰靴", "slot": "boots", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 0, "reqLevel": 1, "icon": "➶", "sprite": "./assets/icons/icon_stride_greaves.png", "minIlvl": 1, "implicit": { "stat": "moveSpeed", "min": 14, "max": 24, "perIlvl": 1.1 } },
-    { "id": "spirit_greaves", "name": "凌虛靈靴", "slot": "boots", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 0, "reqLevel": 6, "icon": "➶", "sprite": "./assets/icons/icon_stride_greaves.png", "minIlvl": 6, "implicit": { "stat": "moveSpeed", "min": 22, "max": 34, "perIlvl": 1.4 } },
-    { "id": "sacred_greaves", "name": "踏雲神脛", "slot": "boots", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 0, "reqLevel": 11, "icon": "➶", "sprite": "./assets/icons/icon_stride_greaves.png", "minIlvl": 11, "implicit": { "stat": "moveSpeed", "min": 32, "max": 48, "perIlvl": 1.6 } },
-
-    { "id": "divine_amulet", "name": "祝禱護符", "slot": "amulet", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 0, "reqLevel": 1, "icon": "❖", "sprite": null, "minIlvl": 1, "implicit": { "stat": "areaPct", "min": 0.05, "max": 0.09, "perIlvl": 0.003 } },
-    { "id": "spirit_amulet", "name": "靈樞墜飾", "slot": "amulet", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 0, "reqLevel": 6, "icon": "❖", "sprite": null, "minIlvl": 6, "implicit": { "stat": "areaPct", "min": 0.09, "max": 0.14, "perIlvl": 0.004 } },
-    { "id": "sacred_amulet", "name": "神諭聖墜", "slot": "amulet", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 0, "reqLevel": 11, "icon": "❖", "sprite": null, "minIlvl": 11, "implicit": { "stat": "areaPct", "min": 0.13, "max": 0.2, "perIlvl": 0.005 } },
-
-    { "id": "conduit_signet", "name": "導體指環", "slot": "ring", "baseTier": "normal", "tierLabel": "凡品", "maxSockets": 0, "reqLevel": 1, "icon": "◎", "sprite": "./assets/icons/icon_conduit_signet.png", "minIlvl": 1, "implicit": { "stat": "critChance", "min": 0.03, "max": 0.06, "perIlvl": 0.002 } },
-    { "id": "spirit_signet", "name": "玄曜寶戒", "slot": "ring", "baseTier": "exceptional", "tierLabel": "靈品", "maxSockets": 0, "reqLevel": 6, "icon": "◎", "sprite": "./assets/icons/icon_conduit_signet.png", "minIlvl": 6, "implicit": { "stat": "critChance", "min": 0.05, "max": 0.09, "perIlvl": 0.003 } },
-    { "id": "sacred_signet", "name": "太初神環", "slot": "ring", "baseTier": "elite", "tierLabel": "聖品", "maxSockets": 0, "reqLevel": 11, "icon": "◎", "sprite": "./assets/icons/icon_conduit_signet.png", "minIlvl": 11, "implicit": { "stat": "critChance", "min": 0.08, "max": 0.13, "perIlvl": 0.004 } }
+    {
+      "id": "vessel_blade",
+      "name": "導神符刃",
+      "slot": "weapon",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 3,
+      "reqLevel": 1,
+      "icon": "⚔",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.08,
+        "max": 0.14,
+        "perIlvl": 0.006
+      }
+    },
+    {
+      "id": "spirit_blade",
+      "name": "靈紋聖刃",
+      "slot": "weapon",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 4,
+      "reqLevel": 6,
+      "icon": "⚔",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.14,
+        "max": 0.22,
+        "perIlvl": 0.008
+      }
+    },
+    {
+      "id": "sacred_blade",
+      "name": "太古神鋒",
+      "slot": "weapon",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 6,
+      "reqLevel": 11,
+      "icon": "⚔",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.22,
+        "max": 0.32,
+        "perIlvl": 0.01
+      }
+    },
+    {
+      "id": "aegis_talisman",
+      "name": "鎮靈符印",
+      "slot": "offhand",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 2,
+      "reqLevel": 1,
+      "icon": "◈",
+      "sprite": "./assets/icons/icon_aegis_talisman.png",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "cooldownReduction",
+        "min": 0.04,
+        "max": 0.08,
+        "perIlvl": 0.003
+      }
+    },
+    {
+      "id": "spirit_talisman",
+      "name": "玄機靈印",
+      "slot": "offhand",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 3,
+      "reqLevel": 6,
+      "icon": "◈",
+      "sprite": "./assets/icons/icon_aegis_talisman.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "cooldownReduction",
+        "min": 0.07,
+        "max": 0.11,
+        "perIlvl": 0.003
+      }
+    },
+    {
+      "id": "sacred_talisman",
+      "name": "萬象星盤",
+      "slot": "offhand",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 4,
+      "reqLevel": 11,
+      "icon": "◈",
+      "sprite": "./assets/icons/icon_aegis_talisman.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "cooldownReduction",
+        "min": 0.1,
+        "max": 0.15,
+        "perIlvl": 0.004
+      }
+    },
+    {
+      "id": "crown_circlet",
+      "name": "承神冕冠",
+      "slot": "helm",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 2,
+      "reqLevel": 1,
+      "icon": "♛",
+      "sprite": "./assets/icons/icon_crown_circlet.png",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 22,
+        "max": 36,
+        "perIlvl": 3.5
+      }
+    },
+    {
+      "id": "spirit_circlet",
+      "name": "曜靈頭冠",
+      "slot": "helm",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 2,
+      "reqLevel": 6,
+      "icon": "♛",
+      "sprite": "./assets/icons/icon_crown_circlet.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 42,
+        "max": 66,
+        "perIlvl": 4.2
+      }
+    },
+    {
+      "id": "sacred_circlet",
+      "name": "天樞權冠",
+      "slot": "helm",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 3,
+      "reqLevel": 11,
+      "icon": "♛",
+      "sprite": "./assets/icons/icon_crown_circlet.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 72,
+        "max": 108,
+        "perIlvl": 5.2
+      }
+    },
+    {
+      "id": "shroud_vestment",
+      "name": "星紋法衣",
+      "slot": "armor",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 2,
+      "reqLevel": 1,
+      "icon": "⛨",
+      "sprite": "./assets/icons/icon_shroud_vestment.png",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "armor",
+        "min": 8,
+        "max": 14,
+        "perIlvl": 1.3
+      }
+    },
+    {
+      "id": "spirit_vestment",
+      "name": "玄甲戰袍",
+      "slot": "armor",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 3,
+      "reqLevel": 6,
+      "icon": "⛨",
+      "sprite": "./assets/icons/icon_shroud_vestment.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "armor",
+        "min": 16,
+        "max": 26,
+        "perIlvl": 1.8
+      }
+    },
+    {
+      "id": "sacred_vestment",
+      "name": "聖域御鎧",
+      "slot": "armor",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 4,
+      "reqLevel": 11,
+      "icon": "⛨",
+      "sprite": "./assets/icons/icon_shroud_vestment.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "armor",
+        "min": 28,
+        "max": 42,
+        "perIlvl": 2.4
+      }
+    },
+    {
+      "id": "conduit_gloves",
+      "name": "導靈護手",
+      "slot": "gloves",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 0,
+      "reqLevel": 1,
+      "icon": "✦",
+      "sprite": null,
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "attackSpeedPct",
+        "min": 0.04,
+        "max": 0.08,
+        "perIlvl": 0.003
+      }
+    },
+    {
+      "id": "spirit_gloves",
+      "name": "疾雷手套",
+      "slot": "gloves",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 0,
+      "reqLevel": 6,
+      "icon": "✦",
+      "sprite": null,
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "attackSpeedPct",
+        "min": 0.07,
+        "max": 0.13,
+        "perIlvl": 0.004
+      }
+    },
+    {
+      "id": "sacred_gloves",
+      "name": "神馭戰手",
+      "slot": "gloves",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 0,
+      "reqLevel": 11,
+      "icon": "✦",
+      "sprite": null,
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "attackSpeedPct",
+        "min": 0.11,
+        "max": 0.18,
+        "perIlvl": 0.005
+      }
+    },
+    {
+      "id": "conduit_belt",
+      "name": "束魂腰帶",
+      "slot": "belt",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 0,
+      "reqLevel": 1,
+      "icon": "▬",
+      "sprite": null,
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 18,
+        "max": 30,
+        "perIlvl": 2.6
+      }
+    },
+    {
+      "id": "spirit_belt",
+      "name": "金剛戰帶",
+      "slot": "belt",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 0,
+      "reqLevel": 6,
+      "icon": "▬",
+      "sprite": null,
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 36,
+        "max": 58,
+        "perIlvl": 3.4
+      }
+    },
+    {
+      "id": "sacred_belt",
+      "name": "乾坤鎮帶",
+      "slot": "belt",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 0,
+      "reqLevel": 11,
+      "icon": "▬",
+      "sprite": null,
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "maxHp",
+        "min": 60,
+        "max": 92,
+        "perIlvl": 4.4
+      }
+    },
+    {
+      "id": "stride_greaves",
+      "name": "馭風戰靴",
+      "slot": "boots",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 0,
+      "reqLevel": 1,
+      "icon": "➶",
+      "sprite": "./assets/icons/icon_stride_greaves.png",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "moveSpeed",
+        "min": 14,
+        "max": 24,
+        "perIlvl": 1.1
+      }
+    },
+    {
+      "id": "spirit_greaves",
+      "name": "凌虛靈靴",
+      "slot": "boots",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 0,
+      "reqLevel": 6,
+      "icon": "➶",
+      "sprite": "./assets/icons/icon_stride_greaves.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "moveSpeed",
+        "min": 22,
+        "max": 34,
+        "perIlvl": 1.4
+      }
+    },
+    {
+      "id": "sacred_greaves",
+      "name": "踏雲神脛",
+      "slot": "boots",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 0,
+      "reqLevel": 11,
+      "icon": "➶",
+      "sprite": "./assets/icons/icon_stride_greaves.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "moveSpeed",
+        "min": 32,
+        "max": 48,
+        "perIlvl": 1.6
+      }
+    },
+    {
+      "id": "divine_amulet",
+      "name": "祝禱護符",
+      "slot": "amulet",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 0,
+      "reqLevel": 1,
+      "icon": "❖",
+      "sprite": null,
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "areaPct",
+        "min": 0.05,
+        "max": 0.09,
+        "perIlvl": 0.003
+      }
+    },
+    {
+      "id": "spirit_amulet",
+      "name": "靈樞墜飾",
+      "slot": "amulet",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 0,
+      "reqLevel": 6,
+      "icon": "❖",
+      "sprite": null,
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "areaPct",
+        "min": 0.09,
+        "max": 0.14,
+        "perIlvl": 0.004
+      }
+    },
+    {
+      "id": "sacred_amulet",
+      "name": "神諭聖墜",
+      "slot": "amulet",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 0,
+      "reqLevel": 11,
+      "icon": "❖",
+      "sprite": null,
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "areaPct",
+        "min": 0.13,
+        "max": 0.2,
+        "perIlvl": 0.005
+      }
+    },
+    {
+      "id": "conduit_signet",
+      "name": "導體指環",
+      "slot": "ring",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 0,
+      "reqLevel": 1,
+      "icon": "◎",
+      "sprite": "./assets/icons/icon_conduit_signet.png",
+      "minIlvl": 1,
+      "implicit": {
+        "stat": "critChance",
+        "min": 0.03,
+        "max": 0.06,
+        "perIlvl": 0.002
+      }
+    },
+    {
+      "id": "spirit_signet",
+      "name": "玄曜寶戒",
+      "slot": "ring",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 0,
+      "reqLevel": 6,
+      "icon": "◎",
+      "sprite": "./assets/icons/icon_conduit_signet.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "critChance",
+        "min": 0.05,
+        "max": 0.09,
+        "perIlvl": 0.003
+      }
+    },
+    {
+      "id": "sacred_signet",
+      "name": "太初神環",
+      "slot": "ring",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 0,
+      "reqLevel": 11,
+      "icon": "◎",
+      "sprite": "./assets/icons/icon_conduit_signet.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "critChance",
+        "min": 0.08,
+        "max": 0.13,
+        "perIlvl": 0.004
+      }
+    }
   ]
 }

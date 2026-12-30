@@ -1022,7 +1022,7 @@ export class CombatEngine {
     const affixLabel = affixes.length > 0 ? `[${affixes.map((a) => a.label).join("・")}${immMeta ? `・${immMeta.immuneLabel}` : ""}] ` : "精英・";
 
     const resolvedTcId = isMiniBoss
-      ? (run.stage.eliteTcId || tpl.tcId)
+      ? (run.stage.miniBossTcId || `tc_miniboss_t${run.stage.tier || 1}`)
       : isBoss
       ? (run.stage.bossTcId || tpl.tcId)
       : isElite
@@ -3588,10 +3588,21 @@ export class CombatEngine {
     callbacks.onEventNotice?.("擊殺寶藏哥布林！財寶噴發！", "mythic");
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
+    const gbActNum = run.stage.actNum || (() => {
+      const order = ["midgard", "kunlun", "olympus", "duat", "empyrean", "yomi", "naraka", "abyss"];
+      return order.indexOf(String(run.stage?.realmId || "")) + 1;
+    })();
     const drops = rollTreasureClass(gb.tcId, {
-      ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId,
-      difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+      ilvl: Math.min(99, (run.stage.ilvl || 1) + 2),
+      magicFind: effMf,
+      pantheonId: run.pantheonId,
+      difficultyId: run.difficultyId,
+      mode: run.mode,
+      fearTier: run.fearTier,
       runId: run.runId,
+      actNum: gbActNum,
+      monsterRank: "goblin",
+      allowCampaignTc87: run.mode === "campaign" && run.difficultyId === "judgment" && gbActNum >= 7,
     }, data);
     for (const drop of drops) {
       const ang = randomFloat(0, Math.PI * 2);
@@ -3651,16 +3662,31 @@ export class CombatEngine {
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
     const waveCfg = data.realms.waveConfig || {};
+    const actNum = run.stage.actNum || (() => {
+      const order = ["midgard", "kunlun", "olympus", "duat", "empyrean", "yomi", "naraka", "abyss"];
+      return order.indexOf(String(run.stage?.realmId || "")) + 1;
+    })();
+    const monsterRank = enemy.isBoss ? "boss" : enemy.isMiniBoss ? "miniboss" : enemy.isElite ? "elite" : "trash";
+    const mlvlOffset = enemy.isBoss ? 4 : enemy.isMiniBoss ? 3 : enemy.isElite ? 2 : 0;
+    const mlvl = Math.min(99, (run.stage.ilvl || 1) + mlvlOffset);
     const dropCtx = {
-      ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId,
-      difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+      ilvl: mlvl,
+      magicFind: effMf,
+      pantheonId: run.pantheonId,
+      difficultyId: run.difficultyId,
+      mode: run.mode,
+      fearTier: run.fearTier,
       runId: run.runId,
+      actNum,
+      monsterRank,
+      allowCampaignTc87: run.mode === "campaign" && run.difficultyId === "judgment" && actNum >= 7 && monsterRank !== "trash",
+      isQuestDrop: Boolean(enemy.isBoss && run.isQuestDrop),
     };
     const drops = [];
     if (enemy.isMiniBoss) {
-      const rolls = waveCfg.miniBossLootRolls ?? 2;
+      const rolls = waveCfg.miniBossLootRolls ?? 1;
       for (let r = 0; r < rolls; r++) {
-        drops.push(...rollTreasureClass(enemy.tcId, { ...dropCtx, ilvl: run.stage.ilvl + 1 }, data));
+        drops.push(...rollTreasureClass(enemy.tcId, dropCtx, data));
       }
       const tier = run.stage.tier || 1;
       drops.push({ type: "gold", amount: randomInt(25 * tier, 50 * tier) });

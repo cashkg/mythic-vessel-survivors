@@ -11,7 +11,7 @@ import { canPlaceCharmInBox, collectActiveCharmStats, collectActiveSunderMap } f
 import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from "./codex.js";
 import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
 import { getZoneLabel } from "./iso.js";
-import { formatStatValue, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
+import { formatStatValue, getD2rMfSummary, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
 import {
   MERC_SLOTS,
   collectMercAuraBonuses,
@@ -437,9 +437,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     }
     if (item.implicit) {
       const ethTag = item.ethereal ? ` <span class="eth-inline">虛質×1.5</span>` : "";
+      const supTag = item.superior && (item.superiorPct || 0) > 0 ? ` <span class="soc-pill">超強 +${Math.round(item.superiorPct * 100)}%</span>` : "";
       lines.push(
-        `<div class="stat-implicit">固有：${escapeHtml(getStatLabel(item.implicit.stat, data))} ${escapeHtml(formatStatValue(item.implicit.stat, item.implicit.value, data))}${ethTag}</div>`
+        `<div class="stat-implicit">固有：${escapeHtml(getStatLabel(item.implicit.stat, data))} ${escapeHtml(formatStatValue(item.implicit.stat, item.implicit.value, data))}${ethTag}${supTag}</div>`
       );
+    }
+    if (item.failedUnique) {
+      lines.push(`<div class="stat-socket" style="color:#fde68a">✦ 凝輝失敗品（暗金檢定降級・前 30% 高數值珍稀）</div>`);
     }
     if ((item.sockets || 0) > 0) {
       const filled = Array.isArray(item.socketedRunes) ? item.socketedRunes.length : 0;
@@ -1945,6 +1949,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <span>擊回 <b>${Math.round(stats.lifeOnKill)}</b></span>
             ${stats.allSkillLevel > 0 ? `<span class="all-sk-mini">全技 <b>+${stats.allSkillLevel}</b></span>` : ""}
           </div>
+          ${(() => {
+            const mf = getD2rMfSummary(stats.magicFind, data);
+            return `<div class="muted-sm" style="margin-top:4px;font-size:11px;line-height:1.35">MF ${mf.rawPct}% 實效：藍 ×${mf.magic.toFixed(2)} · 黃 ×${mf.rare.toFixed(2)} · 綠 ×${mf.set.toFixed(2)} · 暗金 ×${mf.mythic.toFixed(2)}（符文／底材不受影響）</div>`;
+          })()}
           ${activeSetsMini ? `<div class="pd-set-strip">${activeSetsMini}</div>` : ""}
         </div>
         <div class="pd-col">${rightSlots.map(buildSlotCell).join("")}</div>
@@ -2023,6 +2031,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               <div class="muted-sm">
                 <span class="tier-pill">${escapeHtml(item.tierLabel || "凡品")}</span>
                 ${item.ethereal ? `<span class="eth-pill">虛質</span>` : ""}
+                ${item.superior ? `<span class="soc-pill">超強+${Math.round((item.superiorPct || 0) * 100)}%</span>` : ""}
                 ${(item.sockets || 0) > 0 ? `<span class="soc-pill">${item.sockets}孔</span>` : ""}
                 ${escapeHtml(slotName)} · iLvl ${item.ilvl} · 需 Lv.${item.reqLevel || 1} · 戰力 <b>${isUnid ? "？" : item.powerScore}</b>${equipped ? " · 已穿戴" : inStash ? " · 共享倉" : ""}
               </div>
@@ -2193,7 +2202,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         </div>
         <div class="toggle-list">
           ${renderFilterRow("autoSalvageWhite", `<span style="color:#cbd5e1">白底凡品</span>`)}
-          ${renderFilterRow("autoSalvageGray", `<span style="color:#9ca3af">灰底（有孔 / 虛質底材）</span>`)}
+          ${renderFilterRow("autoSalvageGray", `<span style="color:#9ca3af">灰底（有孔 / 虛質 / 超強底材）</span>`)}
           ${renderFilterRow("autoSalvageMagic", `<span style="color:#60a5fa">秘法藍裝</span>`)}
           ${renderFilterRow("autoSalvageRare", `<span style="color:#facc15">珍稀黃裝</span>`)}
         </div>
@@ -3076,13 +3085,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="section-title">角色實戰檔位與收益監控 <span class="mini-tag">基準：${escapeHtml(report.difficultyLabel || activeDiff?.name || "凡塵")}</span></div>
         ${bpRows}
         <div class="info-card">
-          <div class="card-head"><strong>尋寶率 (MF) 邊際遞減實算</strong><span class="mini-tag">面板 ${mf.rawPct}%</span></div>
+          <div class="card-head"><strong>尋寶率 (MF) 四曲線實算（D2R 制度）</strong><span class="mini-tag">面板 ${mf.rawPct}%</span></div>
           <div class="mf-grid">
-            <div><span>藍裝倍率</span><strong>×${mf.magic.toFixed(2)}</strong></div>
-            <div><span>黃裝倍率</span><strong>×${mf.rare.toFixed(2)}</strong></div>
-            <div><span>綠套裝倍率</span><strong>×${mf.set.toFixed(2)}</strong></div>
-            <div><span>暗金神話倍率</span><strong>×${mf.mythic.toFixed(2)}</strong></div>
+            <div><span>藍裝（線性）</span><strong>×${mf.magic.toFixed(2)}</strong></div>
+            <div><span>黃裝（C=600）</span><strong>×${mf.rare.toFixed(2)}</strong></div>
+            <div><span>綠套裝（C=500）</span><strong>×${mf.set.toFixed(2)}</strong></div>
+            <div><span>暗金神話（C=250）</span><strong>×${mf.mythic.toFixed(2)}</strong></div>
           </div>
+          <div class="muted-sm" style="margin-top:6px;font-size:11px">※ 嚴格暗黑鐵則：符文、通貨、金幣、孔數與虛質完全不受 MF 影響</div>
         </div>
       `;
     }

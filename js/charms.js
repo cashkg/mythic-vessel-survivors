@@ -54,9 +54,13 @@ function computeCharmPower(charm, data) {
   return Math.max(0, Math.round(score));
 }
 
-function rollCharmAffixes(shape, ilvl, data, rng) {
+function rollCharmAffixes(shape, ilvl, data, rng, magicFind = 0) {
   const safeIlvl = Math.max(1, Math.round(ilvl || 1));
-  const isRare = shape.id === "square_2x2" ? true : rng() < (safeIlvl >= 6 ? 0.35 : 0.16);
+  const mfPct = Math.max(0, (Number(magicFind) || 0) * 100);
+  const mfCap = data?.treasure?.magicFindFormula?.charmRareCap ?? 600;
+  const mfMult = mfPct > 0 ? 1 + Math.floor((mfPct * mfCap) / (mfPct + mfCap)) / 100 : 1;
+  const baseRare = safeIlvl >= 55 ? 0.28 : safeIlvl >= 25 ? 0.20 : 0.12;
+  const isRare = shape.id === "square_2x2" ? true : rng() < Math.min(0.75, baseRare * mfMult);
   const count = isRare ? localRandomInt(2, 3, rng) : localRandomInt(1, 2, rng);
   const scale = (shape.scale || 1.0) * (1 + Math.max(0, safeIlvl - 1) * 0.045);
 
@@ -114,7 +118,7 @@ export function createCharmDrop(ilvl, data, options = {}) {
     : localWeightedPick(eligible.length > 0 ? eligible : shapes, (s) => s.weight || 1, rng);
   if (!shape) return null;
 
-  const rolled = rollCharmAffixes(shape, safeIlvl, data, rng);
+  const rolled = rollCharmAffixes(shape, safeIlvl, data, rng, options.magicFind || 0);
   const id = options.preserveId || generateCharmUid();
   const charm = {
     id,

@@ -2,6 +2,8 @@
  * 神諭手冊（圖鑑收藏追蹤）與實戰檔位表（Breakpoints）計算器（v2.0 Phase 2）。
  */
 
+import { getD2rMfSummary } from "./loot.js";
+
 export function ensureCodex(shared) {
   if (!shared.codex || typeof shared.codex !== "object") {
     shared.codex = { runes: [], runewords: [], setPieces: [], mythics: [], bosses: [] };
@@ -68,14 +70,7 @@ function nextBreakpoint(current, tiers) {
 
 export function computeBreakpointsReport(heroStats, data, difficulty = null) {
   const rules = data.vessels.combatRules;
-  const mfFormula = data.treasure.magicFindFormula;
   const mfBonus = Math.max(0, Number(difficulty?.mfBonus) || 0);
-  const mfPct = Math.max(0, ((heroStats.magicFind || 0) + mfBonus) * 100);
-  const mfMult = (factor) => {
-    const eff = mfPct * factor;
-    if (eff <= 0) return 1;
-    return 1 + (eff * mfFormula.multiplier) / (eff + mfFormula.offset) / 100;
-  };
 
   const cdr = heroStats.cooldownReduction || 0;
   const aspd = Math.max(0, heroStats.attackSpeedPct || 0);
@@ -152,12 +147,6 @@ export function computeBreakpointsReport(heroStats, data, difficulty = null) {
         scale: 100,
       },
     ],
-    mfSummary: {
-      rawPct: Math.round(mfPct),
-      magic: mfMult(mfFormula.magicFactor),
-      rare: mfMult(mfFormula.rareFactor),
-      set: mfMult(mfFormula.setFactor ?? 0.78),
-      mythic: mfMult(mfFormula.mythicFactor),
-    },
+    mfSummary: getD2rMfSummary((heroStats.magicFind || 0) + mfBonus, data),
   };
 }

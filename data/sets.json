@@ -298,7 +298,7 @@
           "name": "極北霜衛握鐵",
           "baseId": "conduit_gloves",
           "slot": "gloves",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "寒鐵護掌刻有雷荷導紋，握持神鎚更形穩固。",
           "fixedAffixes": [
@@ -330,7 +330,7 @@
           "name": "極北霜衛鐵束",
           "baseId": "conduit_belt",
           "slot": "belt",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "符刻霜盾的腰束，令凡體在亂戰中穩如礁岩。",
           "fixedAffixes": [
@@ -387,7 +387,7 @@
           "name": "阿薩終戰盔冠",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "翼角鐫刻終戰符文，戴上即聽見遠雷奔騰。",
           "fixedAffixes": [
@@ -419,7 +419,7 @@
           "name": "阿薩終戰戰鎧",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "層疊雷鋼鍛鑄的胸鎧，將雷霆之力導入四肢。",
           "fixedAffixes": [
@@ -451,7 +451,7 @@
           "name": "阿薩終戰雷靴",
           "baseId": "spirit_greaves",
           "slot": "boots",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "靴底跳躍著藍白電弧，奔襲如雙羊曳車。",
           "fixedAffixes": [
@@ -483,7 +483,7 @@
           "name": "阿薩終戰金戒",
           "baseId": "sacred_signet",
           "slot": "ring",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "誓約指環呼應諸神號角，強化每次雷鎚反彈。",
           "fixedAffixes": [
@@ -561,7 +561,7 @@
           "name": "青雲玉墜",
           "baseId": "divine_amulet",
           "slot": "amulet",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "溫潤仙玉凝聚雲氣，使神通範圍與施展皆快一線。",
           "fixedAffixes": [
@@ -593,7 +593,7 @@
           "name": "步虛雲履",
           "baseId": "stride_greaves",
           "slot": "boots",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "履底暗藏遁紋，踏雪無痕且身法飄忽。",
           "fixedAffixes": [
@@ -648,7 +648,7 @@
           "name": "太上封神道冠",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "紫金道冠束髮，額前銘刻五行相生古篆。",
           "fixedAffixes": [
@@ -680,7 +680,7 @@
           "name": "太上封神法袍",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "星辰錦緞織就八卦紋，渡劫天雷難以傷其分毫。",
           "fixedAffixes": [
@@ -712,7 +712,7 @@
           "name": "太上封神符璽",
           "baseId": "sacred_talisman",
           "slot": "offhand",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "敕令萬法之印璽，引動八卦丹爐雙丹齊發。",
           "fixedAffixes": [
@@ -744,7 +744,7 @@
           "name": "太上封神玉帶",
           "baseId": "spirit_belt",
           "slot": "belt",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "五色靈玉嵌於腰間，令靈氣循經絡循環不息。",
           "fixedAffixes": [
@@ -821,7 +821,7 @@
           "name": "愛琴獵影挽手",
           "baseId": "conduit_gloves",
           "slot": "gloves",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "緊扣弓弦的青銅護手，箭發如日輪流光。",
           "fixedAffixes": [
@@ -853,7 +853,7 @@
           "name": "愛琴獵影飛履",
           "baseId": "stride_greaves",
           "slot": "boots",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "嵌有微羽飾扣的皮靴，疾行時不絕桂冠餘熱。",
           "fixedAffixes": [
@@ -908,7 +908,7 @@
           "name": "天穹桂冠鐵盔",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "以星金桂枝環繞的古希臘戰盔。",
           "fixedAffixes": [
@@ -940,7 +940,7 @@
           "name": "天穹青銅神鎧",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "精雕星穹星座的厚重胸甲，將反震雷光推至極限。",
           "fixedAffixes": [
@@ -972,7 +972,7 @@
           "name": "天穹命運星墜",
           "baseId": "sacred_amulet",
           "slot": "amulet",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "金絲盤繞水晶，令命運共享比例大幅攀升。",
           "fixedAffixes": [
@@ -1004,7 +1004,7 @@
           "name": "天穹日輪腰束",
           "baseId": "spirit_belt",
           "slot": "belt",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "束帶扣如日晷，維繫英雄桂冠攻速奔馳。",
           "fixedAffixes": [
@@ -1083,7 +1083,7 @@
           "name": "冥砂守陵印牌",
           "baseId": "aegis_talisman",
           "slot": "offhand",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "刻繪黃金沙漏的護印，喚起沙海靈兵堅守陣線。",
           "fixedAffixes": [
@@ -1115,7 +1115,7 @@
           "name": "冥砂守陵束帶",
           "baseId": "conduit_belt",
           "slot": "belt",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "織入金箔麻帶的腰束，令兵將無懼毒砂侵蝕。",
           "fixedAffixes": [
@@ -1170,7 +1170,7 @@
           "name": "法老永生金冕",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "雙蛇俯首的黃金法老冕，統率陵墓大軍威震八方。",
           "fixedAffixes": [
@@ -1202,7 +1202,7 @@
           "name": "法老永生金甲",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "聖甲蟲羽翼鑲嵌的黃金重甲，守護不滅肉身。",
           "fixedAffixes": [
@@ -1234,7 +1234,7 @@
           "name": "法老永生權手",
           "baseId": "spirit_gloves",
           "slot": "gloves",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "揮動權杖召喚方尖碑與滾日巨球。",
           "fixedAffixes": [
@@ -1266,7 +1266,7 @@
           "name": "法老永生沙靴",
           "baseId": "sacred_greaves",
           "slot": "boots",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "踏過冥河金砂不染塵埃。",
           "fixedAffixes": [
@@ -1341,7 +1341,7 @@
           "name": "曦光見習聖典",
           "baseId": "aegis_talisman",
           "slot": "offhand",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "裝幀素淨的白金經卷，記載初階天界戒律。",
           "fixedAffixes": [
@@ -1373,7 +1373,7 @@
           "name": "曦光見習手甲",
           "baseId": "conduit_gloves",
           "slot": "gloves",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "鍍有微光的細鏈護手，庇護凡人施展律法。",
           "fixedAffixes": [
@@ -1428,7 +1428,7 @@
           "name": "六翼裁決聖冕",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "三對白金羽翼環抱額前，令律法威嚴覆蓋全場。",
           "fixedAffixes": [
@@ -1460,7 +1460,7 @@
           "name": "六翼裁決輝鎧",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "潔白無瑕的幾何胸鎧，與共生夥伴同擔重創。",
           "fixedAffixes": [
@@ -1492,7 +1492,7 @@
           "name": "六翼裁決金束",
           "baseId": "spirit_belt",
           "slot": "belt",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "銘刻裁定銘文的寬幅腰甲，安定陣腳。",
           "fixedAffixes": [
@@ -1524,7 +1524,7 @@
           "name": "六翼裁決星徽",
           "baseId": "sacred_amulet",
           "slot": "amulet",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "懸於胸前的六角聖徽，同時維持多重天界敕令。",
           "fixedAffixes": [
@@ -1602,7 +1602,7 @@
           "name": "葦原墨符紙匣",
           "baseId": "aegis_talisman",
           "slot": "offhand",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "封存朱砂墨符的漆盒，隨念飛出驅策式神。",
           "fixedAffixes": [
@@ -1634,7 +1634,7 @@
           "name": "葦原墨符木屐",
           "baseId": "stride_greaves",
           "slot": "boots",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "刻有鳥居紋路的輕木屐，踏地留墨如居合。",
           "fixedAffixes": [
@@ -1691,7 +1691,7 @@
           "name": "神代百鬼冠面",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "半面朱漆狐紋冠面，令百鬼聞令俯首。",
           "fixedAffixes": [
@@ -1723,7 +1723,7 @@
           "name": "神代百鬼狩衣",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "墨繪百鬼夜行的緋紅狩衣，蘊含澎湃荒神威壓。",
           "fixedAffixes": [
@@ -1755,7 +1755,7 @@
           "name": "神代百鬼籠手",
           "baseId": "spirit_gloves",
           "slot": "gloves",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "墨線纏繞護臂，拔刀斬擊無影無形。",
           "fixedAffixes": [
@@ -1787,7 +1787,7 @@
           "name": "神代百鬼勾戒",
           "baseId": "sacred_signet",
           "slot": "ring",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "勾玉嵌環，延長荒神降靈並放大丑時草人咒殺。",
           "fixedAffixes": [
@@ -1862,7 +1862,7 @@
           "name": "梵林行腳禪帶",
           "baseId": "conduit_belt",
           "slot": "belt",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "素麻與銅環編織的禪帶，鎖住下丹田氣息。",
           "fixedAffixes": [
@@ -1894,7 +1894,7 @@
           "name": "梵林行腳草履",
           "baseId": "stride_greaves",
           "slot": "boots",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "行遍恆河梵林的輕履，每步皆與天地輪脈共振。",
           "fixedAffixes": [
@@ -1951,7 +1951,7 @@
           "name": "須彌三摩地蓮冠",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "千瓣青玉蓮冠，令心識常駐清淨三摩地。",
           "fixedAffixes": [
@@ -1983,7 +1983,7 @@
           "name": "須彌三摩地袈裟",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "織滿曼荼羅彩紋的金邊袈裟，兼具柔軟與金剛護力。",
           "fixedAffixes": [
@@ -2015,7 +2015,7 @@
           "name": "須彌三摩地寶珠",
           "baseId": "sacred_amulet",
           "slot": "amulet",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "三界輪轉的翡翠寶珠，切態時瞬發四臂神兵。",
           "fixedAffixes": [
@@ -2047,7 +2047,7 @@
           "name": "須彌三摩地印手",
           "baseId": "spirit_gloves",
           "slot": "gloves",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "結印如電，揮舞曼荼羅神兵橫掃群魔。",
           "fixedAffixes": [
@@ -2122,7 +2122,7 @@
           "name": "星盤學徒儀盤",
           "baseId": "aegis_talisman",
           "slot": "offhand",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "刻滿黃道十二宮刻度的袖珍星盤。",
           "fixedAffixes": [
@@ -2154,7 +2154,7 @@
           "name": "星盤學徒銅戒",
           "baseId": "conduit_signet",
           "slot": "ring",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "嵌著微型紫晶的煉金銅戒。",
           "fixedAffixes": [
@@ -2209,7 +2209,7 @@
           "name": "所羅門星鑰金冠",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "鑲嵌七枚行星寶石的密儀星冠。",
           "fixedAffixes": [
@@ -2241,7 +2241,7 @@
           "name": "所羅門星鑰法衣",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "深紫織錦繡滿幾何魔陣，將時空裂隙收束於胸前。",
           "fixedAffixes": [
@@ -2273,7 +2273,7 @@
           "name": "所羅門星鑰魔墜",
           "baseId": "sacred_amulet",
           "slot": "amulet",
-          "minIlvl": 9,
+          "minIlvl": 58,
           "weight": 34,
           "flavor": "封存三原質真火的六芒墜飾。",
           "fixedAffixes": [
@@ -2305,7 +2305,7 @@
           "name": "所羅門星鑰銅束",
           "baseId": "spirit_belt",
           "slot": "belt",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 42,
           "flavor": "懸掛微縮黃銅沙漏的秘法腰束。",
           "fixedAffixes": [
@@ -2382,7 +2382,7 @@
           "name": "行者星戒",
           "baseId": "conduit_signet",
           "slot": "ring",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 60,
           "flavor": "環內刻滿古星軌，總能指引藏寶處。",
           "fixedAffixes": [
@@ -2414,7 +2414,7 @@
           "name": "行者觀星冕",
           "baseId": "crown_circlet",
           "slot": "helm",
-          "minIlvl": 1,
+          "minIlvl": 4,
           "weight": 56,
           "flavor": "歷經八界風霜的寬簷冕冠。",
           "fixedAffixes": [
@@ -2468,7 +2468,7 @@
           "name": "星鐵堅壁盔",
           "baseId": "spirit_circlet",
           "slot": "helm",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 44,
           "flavor": "隕鐵鍛打的厚重戰盔，穩固神識與防線。",
           "fixedAffixes": [
@@ -2500,7 +2500,7 @@
           "name": "星鐵堅壁鎧",
           "baseId": "sacred_vestment",
           "slot": "armor",
-          "minIlvl": 8,
+          "minIlvl": 34,
           "weight": 38,
           "flavor": "厚逾半寸的星隕護甲，硬抗高難壓制而不潰。",
           "fixedAffixes": [
@@ -2532,7 +2532,7 @@
           "name": "星鐵堅壁帶",
           "baseId": "spirit_belt",
           "slot": "belt",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 44,
           "flavor": "鎖扣由冷鍛星鋼製成，回氣穩健。",
           "fixedAffixes": [
@@ -2595,7 +2595,7 @@
           "name": "秘法流轉墜",
           "baseId": "spirit_amulet",
           "slot": "amulet",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 44,
           "flavor": "雙環交旋的秘銀護符，導引八系魔流順暢運轉。",
           "fixedAffixes": [
@@ -2627,7 +2627,7 @@
           "name": "秘法流轉戒",
           "baseId": "spirit_signet",
           "slot": "ring",
-          "minIlvl": 5,
+          "minIlvl": 16,
           "weight": 44,
           "flavor": "不息旋轉的奧術微環，穩固施法節奏。",
           "fixedAffixes": [
@@ -2659,7 +2659,7 @@
           "name": "秘法流轉手",
           "baseId": "sacred_gloves",
           "slot": "gloves",
-          "minIlvl": 8,
+          "minIlvl": 34,
           "weight": 38,
           "flavor": "指尖繪滿導能微陣，令全系神技皆增威勢。",
           "fixedAffixes": [
@@ -2723,7 +2723,7 @@
           "name": "天災獵人斷刃",
           "baseId": "sacred_blade",
           "slot": "weapon",
-          "minIlvl": 8,
+          "minIlvl": 34,
           "weight": 36,
           "flavor": "專為裂解首領護盾而鍛造的狩王長刃。",
           "fixedAffixes": [
@@ -2755,7 +2755,7 @@
           "name": "天災獵人追靴",
           "baseId": "spirit_greaves",
           "slot": "boots",
-          "minIlvl": 8,
+          "minIlvl": 34,
           "weight": 38,
           "flavor": "馳騁恐懼領域的獸革戰靴。",
           "fixedAffixes": [
@@ -2787,7 +2787,7 @@
           "name": "天災獵人徽戒",
           "baseId": "sacred_signet",
           "slot": "ring",
-          "minIlvl": 8,
+          "minIlvl": 34,
           "weight": 36,
           "flavor": "紀錄八十尊首領討伐印記的暗金徽戒。",
           "fixedAffixes": [

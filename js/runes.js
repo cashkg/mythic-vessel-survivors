@@ -76,13 +76,28 @@ export function grantRune(persistent, runeId, amount = 1) {
   return pouch[runeId];
 }
 
-export function rollRuneDrop(ilvl, data, rng = Math.random) {
+export function rollRuneDrop(ilvl, data, rng = Math.random, context = {}) {
   const list = data.runes?.runes || [];
   if (list.length === 0) return null;
   const safeIlvl = Math.max(1, Math.round(ilvl || 1));
-  const eligible = list.filter((r) => (r.minIlvl || 1) <= safeIlvl);
+  const mode = context?.mode || "";
+  const actNum = Number(context?.actNum) || 0;
+  const fearTier = Number(context?.fearTier) || 0;
+  const eligible = list.filter((r) => {
+    if ((r.minIlvl || 1) > safeIlvl) return false;
+    if (r.tier >= 4 && mode === "campaign" && actNum > 0 && actNum < 7) return false;
+    return true;
+  });
   const pool = eligible.length > 0 ? eligible : list.filter((r) => r.tier === 1);
-  const picked = localWeightedPick(pool, (r) => r.weight || 1, rng);
+  const fearT4Mult = mode === "fear" ? 1 + Math.min(0.65, Math.max(0, fearTier - 1) * 0.07) : 1;
+  const picked = localWeightedPick(
+    pool,
+    (r) => {
+      const baseW = Number(r.weight) || 1;
+      return r.tier >= 4 ? baseW * fearT4Mult : baseW;
+    },
+    rng
+  );
   return picked ? picked.id : pool[0]?.id || null;
 }
 

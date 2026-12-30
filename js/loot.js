@@ -52,7 +52,7 @@ export function isSlotCompatible(itemSlot, equipSlotId) {
 }
 
 export function isGrayBaseItem(item) {
-  return Boolean(item && item.rarity === "normal" && ((item.sockets || 0) > 0 || item.ethereal));
+  return Boolean(item && item.rarity === "normal" && ((item.sockets || 0) > 0 || item.ethereal || item.superior));
 }
 
 export function isHighTierItem(item) {
@@ -162,12 +162,13 @@ export function rollBaseSockets(base, ilvl, ethereal, data, rng = Math.random) {
   return randomInt(1, maxSock, rng);
 }
 
-export function rollImplicit(base, ilvl, ilvlScale, etherealMult, data, rng = Math.random) {
+export function rollImplicit(base, ilvl, ilvlScale, etherealMult, data, rng = Math.random, superiorPct = 0) {
   const imp = base.implicit;
   const raw = randomFloat(imp.min, imp.max, rng) + (imp.perIlvl || 0) * Math.max(0, ilvl - 1);
+  const supMult = 1 + Math.max(0, Number(superiorPct) || 0);
   return {
     stat: imp.stat,
-    value: roundStatValue(imp.stat, raw * ilvlScale * etherealMult, data),
+    value: roundStatValue(imp.stat, raw * ilvlScale * etherealMult * supMult, data),
   };
 }
 
@@ -185,8 +186,9 @@ function pickAffixFromPool(pool, slot, effectiveIlvl, usedGroups, rarity, rng) {
   return weightedPick(eligible, (a) => a.weight, rng);
 }
 
-function buildAffixInstance(def, kind, ilvlScale, data, rng) {
-  const raw = randomFloat(def.min, def.max, rng) * ilvlScale;
+function buildAffixInstance(def, kind, ilvlScale, data, rng, rollFloorRatio = 0) {
+  const lo = rollFloorRatio > 0 ? def.min + (def.max - def.min) * Math.min(0.99, rollFloorRatio) : def.min;
+  const raw = randomFloat(lo, def.max, rng) * ilvlScale;
   const inst = {
     id: def.id,
     name: def.name,
@@ -219,6 +221,14 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
   const etherealMult = ethereal ? ethCfg.implicitMultiplier : 1.0;
   const reqLevel = Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0));
 
+  const supCfg = data.treasure.superiorConfig || { minBonusPct: 0.05, maxBonusPct: 0.15, label: "超強" };
+  const superior = rarityDef.id === "normal" && Boolean(options.superior);
+  const superiorPct = superior
+    ? options.superiorPct !== undefined
+      ? Math.max(0, Math.min(supCfg.maxBonusPct ?? 0.15, Number(options.superiorPct) || 0))
+      : Math.round(randomFloat(supCfg.minBonusPct ?? 0.05, supCfg.maxBonusPct ?? 0.15, rng) * 100) / 100
+    : 0;
+
   const maxSockets = Math.max(0, Math.round(base.maxSockets || 0));
   let sockets = 0;
   if (options.sockets !== undefined) {
@@ -228,8 +238,14 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
   }
   const canSocketCube = options.canSocketCube !== undefined ? Boolean(options.canSocketCube) : rarityDef.id === "normal" && !ethereal && sockets === 0 && maxSockets > 0;
 
-  const minAffixes = options.minAffixCount ?? rarityDef.affixMin;
-  const maxAffixes = Math.max(minAffixes, options.maxAffixCount ?? rarityDef.affixMax);
+  const failCfg = data.treasure.failedUniqueConfig || { minAffixes: 4, maxAffixes: 6, rollFloorRatio: 0.7, tagLabel: "凝輝失敗品" };
+  const failedUnique = rarityDef.id === "rare" && Boolean(options.failedUnique);
+  const rollFloorRatio = failedUnique ? (failCfg.rollFloorRatio ?? 0.7) : (options.rollFloorRatio || 0);
+
+  const minAffixes = failedUnique ? (failCfg.minAffixes ?? 4) : (options.minAffixCount ?? rarityDef.affixMin);
+  const maxAffixes = failedUnique
+    ? Math.max(minAffixes, failCfg.maxAffixes ?? 6)
+    : Math.max(minAffixes, options.maxAffixCount ?? rarityDef.affixMax);
   const affixTarget = maxAffixes <= 0 ? 0 : randomInt(minAffixes, maxAffixes, rng);
 
   const effectiveIlvl = safeIlvl + (options.tierFloorBonus || 0);
@@ -267,11 +283,13 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     usedGroups.add(picked.group);
     if (chosenKind === "prefix") prefixCount += 1;
     else suffixCount += 1;
-    affixes.push(buildAffixInstance(picked, chosenKind, 1, data, rng));
+    affixes.push(buildAffixInstance(picked, chosenKind, 1, data, rng, rollFloorRatio));
   }
 
   let name = base.name;
-  if (rarityDef.id === "magic") {
+  if (superior) {
+    name = `${supCfg.label || "超強"}・${base.name}`;
+  } else if (rarityDef.id === "magic") {
     const pre = affixes.find((a) => a.kind === "prefix");
     const suf = affixes.find((a) => a.kind === "suffix");
     name = `${pre ? pre.name + "之" : ""}${base.name}${suf ? "・" + suf.name : ""}`;
@@ -308,11 +326,14 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     ilvl: safeIlvl,
     reqLevel,
     ethereal,
+    superior,
+    superiorPct,
+    failedUnique,
     sockets,
     maxSockets,
     canSocketCube,
     identified,
-    implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng),
+    implicit: rollImplicit(base, safeIlvl, ilvlScale, etherealMult, data, rng, superiorPct),
     affixes,
     corrupted: false,
     corruption: null,
@@ -326,7 +347,7 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     craftedStyle: null,
     pantheon: null,
     uniqueEffect: null,
-    flavor: null,
+    flavor: failedUnique ? `✦ ${failCfg.tagLabel || "凝輝失敗品"}（暗金檢定降級・高數值珍稀）` : null,
   };
   item.powerScore = computeItemPower(item, data);
   return item;
@@ -515,48 +536,152 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
   return item;
 }
 
+export function getD2rMfMultiplier(mfFrac, rarity, data = null) {
+  const mfPct = Math.max(0, (Number(mfFrac) || 0) * 100);
+  if (mfPct <= 0) return 1;
+  const f = data?.treasure?.magicFindFormula || {};
+  let cap = 0;
+  if (rarity === "magic") cap = f.magicCap ?? 0;
+  else if (rarity === "rare") cap = f.rareCap ?? 600;
+  else if (rarity === "set") cap = f.setCap ?? 500;
+  else if (rarity === "mythic") cap = f.mythicCap ?? 250;
+  else return 1;
+  if (!cap || cap <= 0) {
+    return 1 + mfPct / 100;
+  }
+  return 1 + Math.floor((mfPct * cap) / (mfPct + cap)) / 100;
+}
+
+export function getD2rMfSummary(mfFrac, data = null) {
+  const mfPct = Math.max(0, (Number(mfFrac) || 0) * 100);
+  return {
+    rawPct: Math.round(mfPct),
+    magic: getD2rMfMultiplier(mfFrac, "magic", data),
+    rare: getD2rMfMultiplier(mfFrac, "rare", data),
+    set: getD2rMfMultiplier(mfFrac, "set", data),
+    mythic: getD2rMfMultiplier(mfFrac, "mythic", data),
+  };
+}
+
 function getEffectiveMf(mfPct, factor, formula) {
   const mf = Math.max(0, (Number(mfPct) || 0) * 100) * factor;
   if (mf <= 0) return 1;
-  const bonus = (mf * formula.multiplier) / (mf + formula.offset);
+  const bonus = (mf * (formula.multiplier || 250)) / (mf + (formula.offset || 250));
   return 1 + bonus / 100;
 }
 
 function rollRarity(rarityWeights, magicFind, data, rng) {
-  const formula = data.treasure.magicFindFormula;
+  const formula = data.treasure.magicFindFormula || {};
   const weighted = [];
   for (const [rarity, baseWeight] of Object.entries(rarityWeights)) {
     const w = Math.max(0, Number(baseWeight) || 0);
     if (w <= 0) continue;
     let mult = 1;
-    if (rarity === "mythic") mult = getEffectiveMf(magicFind, formula.mythicFactor, formula);
-    else if (rarity === "set") mult = getEffectiveMf(magicFind, formula.setFactor ?? 0.78, formula);
-    else if (rarity === "rare") mult = getEffectiveMf(magicFind, formula.rareFactor, formula);
-    else if (rarity === "magic") mult = getEffectiveMf(magicFind, formula.magicFactor, formula);
+    if (rarity === "mythic") mult = getD2rMfMultiplier(magicFind, "mythic", data);
+    else if (rarity === "set") mult = getD2rMfMultiplier(magicFind, "set", data);
+    else if (rarity === "rare") mult = getD2rMfMultiplier(magicFind, "rare", data);
+    else if (rarity === "magic") mult = getD2rMfMultiplier(magicFind, "magic", data);
     weighted.push({ rarity, weight: w * mult });
   }
   const picked = weightedPick(weighted, (x) => x.weight, rng);
   return picked ? picked.rarity : "normal";
 }
 
-export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = Math.random, context = {}) {
-  const rarity = rollRarity(rarityWeights, magicFind, data, rng);
+export function rollWaterfallQuality(qualityProbs, magicFind, data, rng = Math.random, context = {}) {
+  const q = qualityProbs || {};
+  const qCfg = data?.treasure?.questDropConfig || {};
+  const questDrop = Boolean(context?.isQuestDrop);
+  const qMultU = questDrop ? (qCfg.mythicMult ?? 3.0) : 1.0;
+  const qMultS = questDrop ? (qCfg.setMult ?? 2.4) : 1.0;
+  const qMultR = questDrop ? (qCfg.rareMult ?? 2.0) : 1.0;
+
+  // Step 1: Mythic (Unique)
+  const pU = Math.min(0.65, Math.max(0, q.mythic || 0) * qMultU * getD2rMfMultiplier(magicFind, "mythic", data));
+  if (rng() < pU) return "mythic";
+
+  // Step 2: Set
+  const pS = Math.min(0.75, Math.max(0, q.set || 0) * qMultS * getD2rMfMultiplier(magicFind, "set", data));
+  if (rng() < pS) return "set";
+
+  // Step 3: Rare
+  const pR = Math.min(0.85, Math.max(0, q.rare || 0) * qMultR * getD2rMfMultiplier(magicFind, "rare", data));
+  if (rng() < pR) return "rare";
+
+  // Step 4: Quest drops & bosses omit white/superior trash
+  if (questDrop || q.noNormal) return "magic";
+
+  // Step 5: Magic
+  const pM = Math.min(0.92, Math.max(0, q.magic || 0) * getD2rMfMultiplier(magicFind, "magic", data));
+  if (rng() < pM) return "magic";
+
+  // Step 6: Superior White Base (5%–15% implicit boost, protected by gray filter)
+  const pSup = q.superior ?? data?.treasure?.superiorConfig?.dropChance ?? 0.15;
+  if (rng() < pSup) return "superior";
+
+  // Step 7: Normal White Base
+  return "normal";
+}
+
+function pickEligibleBase(ilvl, data, rng) {
+  const eligibleBases = data.bases.bases.filter((b) => (b.minIlvl || 1) <= ilvl);
+  const pool = eligibleBases.length > 0 ? eligibleBases : data.bases.bases;
+  return (
+    weightedPick(
+      pool,
+      (b) => {
+        if (ilvl >= 55) return b.baseTier === "elite" ? 2.2 : b.baseTier === "exceptional" ? 1.3 : 0.7;
+        if (ilvl >= 25) return b.baseTier === "exceptional" ? 2.0 : 1.0;
+        return 1.0;
+      },
+      rng
+    ) || data.bases.bases[0]
+  );
+}
+
+export function createEquipmentDrop(ilvl, qualitySpec, magicFind, data, rng = Math.random, context = {}) {
+  const isWaterfall = Boolean(
+    qualitySpec &&
+      !Array.isArray(qualitySpec) &&
+      (qualitySpec.isWaterfall ||
+        (qualitySpec.mythic !== undefined && Number(qualitySpec.mythic) < 1) ||
+        qualitySpec.superior !== undefined ||
+        qualitySpec.noNormal !== undefined)
+  );
+  const quality = isWaterfall
+    ? rollWaterfallQuality(qualitySpec, magicFind, data, rng, context)
+    : rollRarity(qualitySpec || {}, magicFind, data, rng);
+
   const targetPantheon = context?.pantheonId || null;
   const diffId = context?.difficultyId || "mortal";
   const mode = context?.mode || "campaign";
   const fearTier = Number(context?.fearTier) || 0;
   const dropOrigin = context?.origin || "drop";
   const dropRunId = context?.runId || null;
-  if (rarity === "mythic") {
+  const pantheonBias = data?.treasure?.magicFindFormula?.pantheonBiasMult ?? 1.35;
+  const allowCampaignTc87 = mode === "campaign" && diffId === "judgment" && Boolean(context?.allowCampaignTc87);
+
+  const chosenBase = pickEligibleBase(ilvl, data, rng);
+
+  if (quality === "mythic") {
     const pool = data.maps.activeMythics.filter((m) => {
       if ((m.minIlvl || 1) > ilvl) return false;
       if (m.mythicTier === "tc87") {
-        return mode === "fear" && fearTier >= (m.minFearTier || 2);
+        if (mode === "fear") return fearTier >= (m.minFearTier || 2);
+        if (allowCampaignTc87) return (m.minIlvl || 79) <= ilvl;
+        return false;
       }
       return true;
     });
-    const fallbackPool = data.maps.activeMythics.filter((m) => m.mythicTier !== "tc87");
-    const candidates = pool.length > 0 ? pool : fallbackPool;
+    const candidates = pool.length > 0 ? pool : isWaterfall ? [] : data.maps.activeMythics.filter((m) => m.mythicTier !== "tc87");
+    if (candidates.length === 0) {
+      // D2R Failed Unique: downgrade to high-roll 4-6 affix rare tagged 凝輝失敗品
+      return createItemFromBase(chosenBase.id, ilvl, "rare", data, {
+        rng,
+        failedUnique: true,
+        origin: dropOrigin,
+        originRunId: dropRunId,
+      });
+    }
     const chosen = weightedPick(
       candidates,
       (m) => {
@@ -568,9 +693,10 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
           if (mode === "fear") w *= 2.6;
           else if (diffId === "judgment") w *= 2.4;
         } else if (mTier === "tc87") {
-          w *= 1.0 + Math.min(1.5, Math.max(0, fearTier - 2) * 0.12);
+          if (mode === "fear") w *= 1.0 + Math.min(1.5, Math.max(0, fearTier - 2) * 0.15);
+          else w *= 0.25;
         }
-        if (targetPantheon && m.pantheon === targetPantheon) w *= 2.2;
+        if (targetPantheon && m.pantheon === targetPantheon) w *= pantheonBias;
         return w;
       },
       rng
@@ -578,17 +704,31 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
     if (chosen) {
       return createMythicItem(chosen.id, ilvl, data, { rng, identified: false, origin: dropOrigin, originRunId: dropRunId });
     }
+    return createItemFromBase(chosenBase.id, ilvl, "rare", data, {
+      rng,
+      failedUnique: true,
+      origin: dropOrigin,
+      originRunId: dropRunId,
+    });
   }
-  if (rarity === "set") {
+
+  if (quality === "set") {
     const pool = data.maps.activeSetPieces.filter((p) => (p.minIlvl || 1) <= ilvl);
-    const candidates = pool.length > 0 ? pool : data.maps.activeSetPieces;
+    const candidates = pool.length > 0 ? pool : isWaterfall ? [] : data.maps.activeSetPieces;
+    if (candidates.length === 0) {
+      return createItemFromBase(chosenBase.id, ilvl, "magic", data, {
+        rng,
+        origin: dropOrigin,
+        originRunId: dropRunId,
+      });
+    }
     const chosen = weightedPick(
       candidates,
       (p) => {
         const baseW = p.weight || 50;
         if (!targetPantheon) return baseW;
-        if (p.pantheon === targetPantheon) return baseW * 2.2;
-        if (!p.pantheon) return baseW * 1.35;
+        if (p.pantheon === targetPantheon) return baseW * pantheonBias;
+        if (!p.pantheon) return baseW * 1.15;
         return baseW;
       },
       rng
@@ -598,15 +738,16 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
     }
   }
 
-  const eligibleBases = data.bases.bases.filter((b) => (b.minIlvl || 1) <= ilvl);
-  const chosenBase =
-    weightedPick(
-      eligibleBases.length > 0 ? eligibleBases : data.bases.bases,
-      (b) => (b.baseTier === "elite" ? 1.35 : b.baseTier === "exceptional" ? 1.15 : 1.0),
-      rng
-    ) || data.bases.bases[0];
+  if (quality === "superior") {
+    return createItemFromBase(chosenBase.id, ilvl, "normal", data, {
+      rng,
+      superior: true,
+      origin: dropOrigin,
+      originRunId: dropRunId,
+    });
+  }
 
-  const finalRarity = rarity === "mythic" || rarity === "set" ? "rare" : rarity;
+  const finalRarity = quality === "mythic" || quality === "set" ? "rare" : quality;
   return createItemFromBase(chosenBase.id, ilvl, finalRarity, data, { rng, origin: dropOrigin, originRunId: dropRunId });
 }
 
@@ -618,14 +759,19 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
   const rng = context.rng || Math.random;
   const ilvl = Math.max(1, Math.round(context.ilvl || 1));
   const magicFind = Number(context.magicFind || 0);
+  const qCfg = data.treasure.questDropConfig || {};
+  const isQuestDrop = Boolean(context.isQuestDrop && tc.supportsQuestDrop);
   const drops = [];
 
-  const pool = [...tc.entries];
+  const pool = isQuestDrop && qCfg.stripGoldAndPotions !== false
+    ? tc.entries.filter((e) => e.type !== "gold" && e.type !== "potion")
+    : [...tc.entries];
   if (tc.noDropWeight > 0) {
     pool.push({ type: "nodrop", weight: tc.noDropWeight });
   }
+  const totalPicks = (tc.picks || 1) + (isQuestDrop ? (qCfg.bonusPicks ?? 1) : 0);
 
-  for (let i = 0; i < (tc.picks || 1); i++) {
+  for (let i = 0; i < totalPicks; i++) {
     const entry = weightedPick(pool, (e) => e.weight, rng);
     if (!entry || entry.type === "nodrop") continue;
 
@@ -643,11 +789,13 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
       drops.push({ type: "potion", charges: entry.charges || 1 });
     } else if (entry.type === "equipment") {
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
-      const item = createEquipmentDrop(itemIlvl, entry.rarityWeights, magicFind, data, rng, context);
+      const spec = entry.qualityProbs || entry.rarityWeights || {};
+      const item = createEquipmentDrop(itemIlvl, spec, magicFind, data, rng, context);
       drops.push({ type: "equipment", item });
     } else if (entry.type === "rune") {
+      // Strict D2R rule: MF NEVER affects rune drops
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
-      const runeId = rollRuneDrop(itemIlvl, data, rng);
+      const runeId = rollRuneDrop(itemIlvl, data, rng, context);
       if (runeId) {
         const tier = data.maps.runes?.get(runeId)?.tier || 1;
         drops.push({ type: "rune", runeId, tier, amount: 1 });
@@ -656,6 +804,7 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
       const charm = createCharmDrop(itemIlvl, data, {
         rng,
+        magicFind,
         identified: false,
         origin: context.origin || "drop",
         originRunId: context.runId || null,
@@ -1000,12 +1149,20 @@ export function sanitizeItem(rawItem, data) {
     isPerfectRoll = perf.isPerfectRoll;
   }
 
+  const supMaxBonus = data?.treasure?.superiorConfig?.maxBonusPct ?? 0.15;
+  const superior = validRarity === "normal" && Boolean(rawItem.superior);
+  const superiorPct = superior
+    ? Math.max(0, Math.min(supMaxBonus, Number(rawItem.superiorPct) || 0))
+    : 0;
+  const failedUnique = validRarity === "rare" && Boolean(rawItem.failedUnique);
+
   let maxRarityScale = 1.25;
   for (const r of Object.values(data.treasure?.rarities || {})) {
     if (Number.isFinite(r?.ilvlScale)) maxRarityScale = Math.max(maxRarityScale, r.ilvlScale);
   }
-  const impMaxRaw = (base.implicit.max + (base.implicit.perIlvl || 0) * Math.max(0, safeIlvl - 1)) * maxRarityScale * ethMult * 1.08;
-  const impMinRaw = base.implicit.min < 0 ? base.implicit.min * maxRarityScale * ethMult * 1.08 : 0;
+  const supMult = 1 + superiorPct;
+  const impMaxRaw = (base.implicit.max + (base.implicit.perIlvl || 0) * Math.max(0, safeIlvl - 1)) * maxRarityScale * ethMult * supMult * 1.08;
+  const impMinRaw = base.implicit.min < 0 ? base.implicit.min * maxRarityScale * ethMult * supMult * 1.08 : 0;
   const rawImpVal =
     rawItem.implicit && typeof rawItem.implicit.stat === "string" && Number.isFinite(Number(rawItem.implicit.value))
       ? Number(rawItem.implicit.value)
@@ -1079,6 +1236,9 @@ export function sanitizeItem(rawItem, data) {
     ilvl: safeIlvl,
     reqLevel,
     ethereal,
+    superior,
+    superiorPct,
+    failedUnique,
     sockets,
     maxSockets,
     socketedRunes,

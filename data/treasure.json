@@ -112,11 +112,11 @@
   },
   "ilvlSocketCaps": [
     {
-      "maxIlvl": 4,
-      "cap": 2
+      "maxIlvl": 25,
+      "cap": 3
     },
     {
-      "maxIlvl": 9,
+      "maxIlvl": 45,
       "cap": 4
     },
     {
@@ -125,6 +125,12 @@
     }
   ],
   "magicFindFormula": {
+    "magicCap": 0,
+    "rareCap": 600,
+    "setCap": 500,
+    "mythicCap": 250,
+    "charmRareCap": 600,
+    "pantheonBiasMult": 1.35,
     "multiplier": 250,
     "offset": 250,
     "rareFactor": 0.9,
@@ -135,13 +141,59 @@
   "treasureClasses": {
     "tc_trash_t1": {
       "picks": 1,
-      "noDropWeight": 64,
+      "noDropWeight": 900,
       "entries": [
         {
           "type": "gold",
-          "weight": 21,
+          "weight": 44,
           "min": 6,
           "max": 14
+        },
+        {
+          "type": "potion",
+          "weight": 36,
+          "charges": 1
+        },
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 8,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "rune",
+          "weight": 1.5,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 0.9,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 9.6,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.0024,
+            "set": 0.005,
+            "rare": 0.035,
+            "magic": 0.24,
+            "superior": 0.15
+          }
+        }
+      ]
+    },
+    "tc_elite_t1": {
+      "picks": 1,
+      "noDropWeight": 855,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 48,
+          "min": 18,
+          "max": 36
         },
         {
           "type": "potion",
@@ -151,239 +203,352 @@
         {
           "type": "currency",
           "currencyId": "essence",
-          "weight": 4,
-          "min": 1,
-          "max": 2
-        },
-        {
-          "type": "rune",
-          "weight": 2.4,
-          "ilvlOffset": 0
-        },
-        {
-          "type": "charm",
-          "weight": 1.4,
-          "ilvlOffset": 0
-        },
-        {
-          "type": "equipment",
-          "weight": 9,
-          "ilvlOffset": 0,
-          "rarityWeights": {
-            "normal": 50,
-            "magic": 34,
-            "rare": 12,
-            "set": 2.5,
-            "mythic": 1.5
-          }
-        }
-      ]
-    },
-    "tc_elite_t1": {
-      "picks": 2,
-      "noDropWeight": 8,
-      "entries": [
-        {
-          "type": "gold",
-          "weight": 22,
-          "min": 18,
-          "max": 36
-        },
-        {
-          "type": "currency",
-          "currencyId": "essence",
-          "weight": 16,
+          "weight": 18,
           "min": 2,
           "max": 5
         },
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 7,
+          "weight": 8,
           "min": 1,
           "max": 1
         },
         {
           "type": "rune",
-          "weight": 10,
-          "ilvlOffset": 1
+          "weight": 8.5,
+          "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 6,
-          "ilvlOffset": 1
+          "weight": 5.5,
+          "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 40,
-          "ilvlOffset": 1,
-          "rarityWeights": {
-            "normal": 14,
-            "magic": 40,
-            "rare": 34,
-            "set": 7,
-            "mythic": 5
+          "weight": 52,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.007,
+            "set": 0.015,
+            "rare": 0.12,
+            "magic": 0.45,
+            "superior": 0.16
+          }
+        }
+      ]
+    },
+    "tc_miniboss_t1": {
+      "picks": 2,
+      "noDropWeight": 610,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 120,
+          "min": 30,
+          "max": 60
+        },
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 55,
+          "min": 3,
+          "max": 6
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 35,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "rune",
+          "weight": 28,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 17,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 135,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.016,
+            "set": 0.032,
+            "rare": 0.22,
+            "magic": 0.55,
+            "superior": 0.18
           }
         }
       ]
     },
     "tc_boss_t1": {
-      "picks": 4,
+      "picks": 5,
       "noDropWeight": 0,
+      "supportsQuestDrop": true,
       "entries": [
         {
           "type": "gold",
-          "weight": 18,
+          "weight": 190,
           "min": 65,
           "max": 120
         },
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 16,
+          "weight": 130,
           "min": 1,
           "max": 2
         },
         {
           "type": "currency",
           "currencyId": "hellfireShard",
-          "weight": 14,
+          "weight": 100,
           "min": 1,
           "max": 2
         },
         {
           "type": "rune",
-          "weight": 15,
-          "ilvlOffset": 2
+          "weight": 70,
+          "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 9,
-          "ilvlOffset": 2
+          "weight": 45,
+          "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 38,
-          "ilvlOffset": 2,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 18,
-            "rare": 44,
-            "set": 19,
-            "mythic": 19
+          "weight": 465,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.042,
+            "set": 0.075,
+            "rare": 0.36,
+            "magic": 0.72,
+            "noNormal": true
           }
+        }
+      ]
+    },
+    "tc_stage_clear_t1": {
+      "picks": 2,
+      "noDropWeight": 0,
+      "supportsQuestDrop": true,
+      "entries": [
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 180,
+          "min": 4,
+          "max": 8
         },
         {
-          "type": "tc",
-          "tcId": "tc_elite_t1",
-          "weight": 10
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 140,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 100,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "type": "rune",
+          "weight": 140,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 80,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 360,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.035,
+            "set": 0.065,
+            "rare": 0.34,
+            "magic": 0.7,
+            "noNormal": true
+          }
         }
       ]
     },
     "tc_trash_t2": {
       "picks": 1,
-      "noDropWeight": 56,
+      "noDropWeight": 894,
       "entries": [
         {
           "type": "gold",
-          "weight": 22,
+          "weight": 45,
           "min": 12,
           "max": 24
         },
         {
           "type": "potion",
-          "weight": 5,
+          "weight": 32,
           "charges": 1
         },
         {
           "type": "currency",
           "currencyId": "essence",
-          "weight": 6,
+          "weight": 8,
           "min": 1,
           "max": 3
         },
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 2,
+          "weight": 3,
           "min": 1,
           "max": 1
         },
         {
           "type": "rune",
-          "weight": 3.2,
+          "weight": 2,
           "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 1.8,
+          "weight": 1.2,
           "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 11,
+          "weight": 14.8,
           "ilvlOffset": 0,
-          "rarityWeights": {
-            "normal": 32,
-            "magic": 40,
-            "rare": 20,
-            "set": 5,
-            "mythic": 3
+          "qualityProbs": {
+            "mythic": 0.0035,
+            "set": 0.007,
+            "rare": 0.045,
+            "magic": 0.26,
+            "superior": 0.16
           }
         }
       ]
     },
     "tc_elite_t2": {
-      "picks": 2,
-      "noDropWeight": 5,
+      "picks": 1,
+      "noDropWeight": 874,
       "entries": [
         {
           "type": "gold",
-          "weight": 20,
+          "weight": 42,
           "min": 28,
           "max": 52
         },
         {
+          "type": "potion",
+          "weight": 4,
+          "charges": 1
+        },
+        {
           "type": "currency",
           "currencyId": "essence",
-          "weight": 15,
+          "weight": 12,
           "min": 3,
           "max": 7
         },
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 11,
+          "weight": 9,
           "min": 1,
           "max": 2
         },
         {
           "type": "currency",
           "currencyId": "hellfireShard",
-          "weight": 6,
+          "weight": 5,
           "min": 1,
           "max": 1
         },
         {
           "type": "rune",
-          "weight": 13,
-          "ilvlOffset": 1
+          "weight": 8.5,
+          "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 8,
-          "ilvlOffset": 1
+          "weight": 5.5,
+          "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 44,
-          "ilvlOffset": 1,
-          "rarityWeights": {
-            "normal": 8,
-            "magic": 32,
-            "rare": 42,
-            "set": 10,
-            "mythic": 8
+          "weight": 40,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.01,
+            "set": 0.02,
+            "rare": 0.15,
+            "magic": 0.48,
+            "superior": 0.17
+          }
+        }
+      ]
+    },
+    "tc_miniboss_t2": {
+      "picks": 2,
+      "noDropWeight": 580,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 105,
+          "min": 55,
+          "max": 100
+        },
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 35,
+          "min": 4,
+          "max": 8
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 38,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 22,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "rune",
+          "weight": 34,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 21,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 165,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.024,
+            "set": 0.045,
+            "rare": 0.26,
+            "magic": 0.6,
+            "superior": 0.18
           }
         }
       ]
@@ -391,143 +556,443 @@
     "tc_boss_t2": {
       "picks": 5,
       "noDropWeight": 0,
+      "supportsQuestDrop": true,
       "entries": [
         {
           "type": "gold",
-          "weight": 16,
+          "weight": 155,
           "min": 110,
           "max": 190
         },
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 16,
+          "weight": 125,
           "min": 2,
           "max": 3
         },
         {
           "type": "currency",
           "currencyId": "hellfireShard",
-          "weight": 18,
+          "weight": 110,
           "min": 1,
           "max": 3
         },
         {
           "type": "rune",
-          "weight": 18,
-          "ilvlOffset": 2
+          "weight": 85,
+          "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 11,
-          "ilvlOffset": 2
+          "weight": 55,
+          "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 44,
-          "ilvlOffset": 2,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 12,
-            "rare": 38,
-            "set": 24,
-            "mythic": 26
-          }
-        },
-        {
-          "type": "tc",
-          "tcId": "tc_elite_t2",
-          "weight": 12
-        }
-      ]
-    },
-    "tc_stage_clear_t1": {
-      "picks": 2,
-      "noDropWeight": 0,
-      "entries": [
-        {
-          "type": "currency",
-          "currencyId": "essence",
-          "weight": 22,
-          "min": 4,
-          "max": 8
-        },
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 16,
-          "min": 1,
-          "max": 2
-        },
-        {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 12,
-          "min": 1,
-          "max": 1
-        },
-        {
-          "type": "rune",
-          "weight": 18,
-          "ilvlOffset": 2
-        },
-        {
-          "type": "charm",
-          "weight": 10,
-          "ilvlOffset": 2
-        },
-        {
-          "type": "equipment",
-          "weight": 40,
-          "ilvlOffset": 2,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 20,
-            "rare": 42,
-            "set": 20,
-            "mythic": 18
+          "weight": 470,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.058,
+            "set": 0.095,
+            "rare": 0.4,
+            "magic": 0.75,
+            "noNormal": true
           }
         }
       ]
     },
     "tc_stage_clear_t2": {
-      "picks": 3,
+      "picks": 2,
       "noDropWeight": 0,
+      "supportsQuestDrop": true,
       "entries": [
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 18,
+          "weight": 200,
           "min": 2,
           "max": 3
         },
         {
           "type": "currency",
           "currencyId": "hellfireShard",
-          "weight": 18,
+          "weight": 180,
           "min": 1,
           "max": 2
         },
         {
           "type": "rune",
-          "weight": 20,
-          "ilvlOffset": 3
+          "weight": 150,
+          "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 12,
-          "ilvlOffset": 3
+          "weight": 90,
+          "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 50,
-          "ilvlOffset": 3,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 10,
-            "rare": 36,
-            "set": 24,
-            "mythic": 30
+          "weight": 380,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.048,
+            "set": 0.085,
+            "rare": 0.36,
+            "magic": 0.72,
+            "noNormal": true
+          }
+        }
+      ]
+    },
+    "tc_trash_t3": {
+      "picks": 1,
+      "noDropWeight": 889,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 44,
+          "min": 20,
+          "max": 42
+        },
+        {
+          "type": "potion",
+          "weight": 28,
+          "charges": 1
+        },
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 9,
+          "min": 2,
+          "max": 4
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 5,
+          "min": 1,
+          "max": 1
+        },
+        {
+          "type": "rune",
+          "weight": 3,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 1.6,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 20.4,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.0045,
+            "set": 0.0085,
+            "rare": 0.055,
+            "magic": 0.28,
+            "superior": 0.17
+          }
+        }
+      ]
+    },
+    "tc_elite_t3": {
+      "picks": 1,
+      "noDropWeight": 882,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 36,
+          "min": 42,
+          "max": 82
+        },
+        {
+          "type": "potion",
+          "weight": 2,
+          "charges": 1
+        },
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 10,
+          "min": 4,
+          "max": 9
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 10,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 6,
+          "min": 1,
+          "max": 2
+        },
+        {
+          "type": "rune",
+          "weight": 9.5,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 6.5,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 38,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.015,
+            "set": 0.025,
+            "rare": 0.18,
+            "magic": 0.5,
+            "superior": 0.18
+          }
+        }
+      ]
+    },
+    "tc_miniboss_t3": {
+      "picks": 2,
+      "noDropWeight": 550,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 90,
+          "min": 80,
+          "max": 150
+        },
+        {
+          "type": "currency",
+          "currencyId": "essence",
+          "weight": 28,
+          "min": 5,
+          "max": 10
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 40,
+          "min": 2,
+          "max": 3
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 32,
+          "min": 1,
+          "max": 3
+        },
+        {
+          "type": "rune",
+          "weight": 42,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 26,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 192,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.036,
+            "set": 0.058,
+            "rare": 0.3,
+            "magic": 0.62,
+            "superior": 0.2
+          }
+        }
+      ]
+    },
+    "tc_boss_t3": {
+      "picks": 6,
+      "noDropWeight": 0,
+      "supportsQuestDrop": true,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 120,
+          "min": 160,
+          "max": 280
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 110,
+          "min": 2,
+          "max": 4
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 115,
+          "min": 2,
+          "max": 4
+        },
+        {
+          "type": "rune",
+          "weight": 100,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 60,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 495,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.075,
+            "set": 0.12,
+            "rare": 0.42,
+            "magic": 0.78,
+            "noNormal": true
+          }
+        }
+      ]
+    },
+    "tc_stage_clear_t3": {
+      "picks": 3,
+      "noDropWeight": 0,
+      "supportsQuestDrop": true,
+      "entries": [
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 170,
+          "min": 2,
+          "max": 4
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 180,
+          "min": 2,
+          "max": 3
+        },
+        {
+          "type": "rune",
+          "weight": 160,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 95,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 395,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.062,
+            "set": 0.1,
+            "rare": 0.4,
+            "magic": 0.75,
+            "noNormal": true
+          }
+        }
+      ]
+    },
+    "tc_fear_boss": {
+      "picks": 6,
+      "noDropWeight": 0,
+      "supportsQuestDrop": true,
+      "entries": [
+        {
+          "type": "gold",
+          "weight": 95,
+          "min": 260,
+          "max": 480
+        },
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 95,
+          "min": 3,
+          "max": 6
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 115,
+          "min": 3,
+          "max": 6
+        },
+        {
+          "type": "rune",
+          "weight": 115,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 70,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 510,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.095,
+            "set": 0.14,
+            "rare": 0.45,
+            "magic": 0.8,
+            "noNormal": true
+          }
+        }
+      ]
+    },
+    "tc_fear_clear": {
+      "picks": 3,
+      "noDropWeight": 0,
+      "supportsQuestDrop": true,
+      "entries": [
+        {
+          "type": "currency",
+          "currencyId": "chaosOrb",
+          "weight": 140,
+          "min": 3,
+          "max": 6
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 160,
+          "min": 3,
+          "max": 5
+        },
+        {
+          "type": "rune",
+          "weight": 180,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "charm",
+          "weight": 110,
+          "ilvlOffset": 0
+        },
+        {
+          "type": "equipment",
+          "weight": 410,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.082,
+            "set": 0.125,
+            "rare": 0.42,
+            "magic": 0.78,
+            "noNormal": true
           }
         }
       ]
@@ -538,349 +1003,51 @@
       "entries": [
         {
           "type": "gold",
-          "weight": 24,
-          "min": 60,
-          "max": 120
+          "weight": 210,
+          "min": 80,
+          "max": 160
         },
         {
           "type": "currency",
           "currencyId": "essence",
-          "weight": 12,
-          "min": 4,
-          "max": 9
+          "weight": 100,
+          "min": 5,
+          "max": 10
         },
         {
           "type": "currency",
           "currencyId": "chaosOrb",
-          "weight": 14,
+          "weight": 190,
+          "min": 2,
+          "max": 4
+        },
+        {
+          "type": "currency",
+          "currencyId": "hellfireShard",
+          "weight": 160,
           "min": 1,
           "max": 3
         },
         {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 10,
-          "min": 1,
-          "max": 2
-        },
-        {
           "type": "rune",
-          "weight": 18,
-          "ilvlOffset": 2
+          "weight": 160,
+          "ilvlOffset": 0
         },
         {
           "type": "charm",
-          "weight": 12,
-          "ilvlOffset": 2
+          "weight": 60,
+          "ilvlOffset": 0
         },
         {
           "type": "equipment",
-          "weight": 30,
-          "ilvlOffset": 2,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 10,
-            "rare": 40,
-            "set": 24,
-            "mythic": 26
-          }
-        }
-      ]
-    },
-    "tc_trash_t3": {
-      "picks": 1,
-      "noDropWeight": 48,
-      "entries": [
-        {
-          "type": "gold",
-          "weight": 20,
-          "min": 20,
-          "max": 42
-        },
-        {
-          "type": "potion",
-          "weight": 5,
-          "charges": 1
-        },
-        {
-          "type": "currency",
-          "currencyId": "essence",
-          "weight": 8,
-          "min": 2,
-          "max": 4
-        },
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 3.5,
-          "min": 1,
-          "max": 1
-        },
-        {
-          "type": "rune",
-          "weight": 4.8,
-          "ilvlOffset": 1
-        },
-        {
-          "type": "charm",
-          "weight": 2.6,
-          "ilvlOffset": 1
-        },
-        {
-          "type": "equipment",
-          "weight": 13,
-          "ilvlOffset": 1,
-          "rarityWeights": {
-            "normal": 24,
-            "magic": 36,
-            "rare": 26,
-            "set": 8,
-            "mythic": 6
-          }
-        }
-      ]
-    },
-    "tc_elite_t3": {
-      "picks": 3,
-      "noDropWeight": 4,
-      "entries": [
-        {
-          "type": "gold",
-          "weight": 18,
-          "min": 42,
-          "max": 82
-        },
-        {
-          "type": "currency",
-          "currencyId": "essence",
-          "weight": 14,
-          "min": 4,
-          "max": 9
-        },
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 14,
-          "min": 1,
-          "max": 2
-        },
-        {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 9,
-          "min": 1,
-          "max": 2
-        },
-        {
-          "type": "rune",
-          "weight": 16,
-          "ilvlOffset": 2
-        },
-        {
-          "type": "charm",
-          "weight": 10,
-          "ilvlOffset": 2
-        },
-        {
-          "type": "equipment",
-          "weight": 46,
-          "ilvlOffset": 2,
-          "rarityWeights": {
-            "normal": 6,
-            "magic": 26,
-            "rare": 44,
-            "set": 13,
-            "mythic": 11
-          }
-        }
-      ]
-    },
-    "tc_boss_t3": {
-      "picks": 6,
-      "noDropWeight": 0,
-      "entries": [
-        {
-          "type": "gold",
-          "weight": 14,
-          "min": 160,
-          "max": 280
-        },
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 16,
-          "min": 2,
-          "max": 4
-        },
-        {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 20,
-          "min": 2,
-          "max": 4
-        },
-        {
-          "type": "rune",
-          "weight": 22,
-          "ilvlOffset": 3
-        },
-        {
-          "type": "charm",
-          "weight": 14,
-          "ilvlOffset": 3
-        },
-        {
-          "type": "equipment",
-          "weight": 48,
-          "ilvlOffset": 3,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 8,
-            "rare": 34,
-            "set": 28,
-            "mythic": 30
-          }
-        },
-        {
-          "type": "tc",
-          "tcId": "tc_elite_t3",
-          "weight": 14
-        }
-      ]
-    },
-    "tc_stage_clear_t3": {
-      "picks": 3,
-      "noDropWeight": 0,
-      "entries": [
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 18,
-          "min": 2,
-          "max": 4
-        },
-        {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 20,
-          "min": 2,
-          "max": 3
-        },
-        {
-          "type": "rune",
-          "weight": 24,
-          "ilvlOffset": 4
-        },
-        {
-          "type": "charm",
-          "weight": 14,
-          "ilvlOffset": 4
-        },
-        {
-          "type": "equipment",
-          "weight": 54,
-          "ilvlOffset": 4,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 6,
-            "rare": 32,
-            "set": 28,
-            "mythic": 34
-          }
-        }
-      ]
-    },
-    "tc_fear_boss": {
-      "picks": 7,
-      "noDropWeight": 0,
-      "entries": [
-        {
-          "type": "gold",
-          "weight": 12,
-          "min": 260,
-          "max": 480
-        },
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 16,
-          "min": 3,
-          "max": 6
-        },
-        {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 22,
-          "min": 3,
-          "max": 6
-        },
-        {
-          "type": "rune",
-          "weight": 26,
-          "ilvlOffset": 5
-        },
-        {
-          "type": "charm",
-          "weight": 16,
-          "ilvlOffset": 5
-        },
-        {
-          "type": "equipment",
-          "weight": 52,
-          "ilvlOffset": 5,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 4,
-            "rare": 28,
-            "set": 30,
-            "mythic": 38
-          }
-        },
-        {
-          "type": "tc",
-          "tcId": "tc_elite_t3",
-          "weight": 16
-        }
-      ]
-    },
-    "tc_fear_clear": {
-      "picks": 4,
-      "noDropWeight": 0,
-      "entries": [
-        {
-          "type": "currency",
-          "currencyId": "chaosOrb",
-          "weight": 18,
-          "min": 3,
-          "max": 6
-        },
-        {
-          "type": "currency",
-          "currencyId": "hellfireShard",
-          "weight": 22,
-          "min": 3,
-          "max": 5
-        },
-        {
-          "type": "rune",
-          "weight": 28,
-          "ilvlOffset": 6
-        },
-        {
-          "type": "charm",
-          "weight": 18,
-          "ilvlOffset": 6
-        },
-        {
-          "type": "equipment",
-          "weight": 58,
-          "ilvlOffset": 6,
-          "rarityWeights": {
-            "normal": 0,
-            "magic": 4,
-            "rare": 24,
-            "set": 32,
-            "mythic": 40
+          "weight": 120,
+          "ilvlOffset": 0,
+          "qualityProbs": {
+            "mythic": 0.055,
+            "set": 0.09,
+            "rare": 0.42,
+            "magic": 0.75,
+            "noNormal": true
           }
         }
       ]
@@ -898,5 +1065,25 @@
     "autoSalvageCrafted": false,
     "autoSalvageRuneword": false,
     "protectHighTier": true
+  },
+  "superiorConfig": {
+    "dropChance": 0.15,
+    "minBonusPct": 0.05,
+    "maxBonusPct": 0.15,
+    "label": "超強"
+  },
+  "questDropConfig": {
+    "mythicMult": 3,
+    "setMult": 2.4,
+    "rareMult": 2,
+    "bonusPicks": 1,
+    "stripGoldAndPotions": true,
+    "noNormal": true
+  },
+  "failedUniqueConfig": {
+    "minAffixes": 4,
+    "maxAffixes": 6,
+    "rollFloorRatio": 0.7,
+    "tagLabel": "凝輝失敗品"
   }
 }

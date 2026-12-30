@@ -1287,11 +1287,17 @@ export function buildEffectiveStageForDifficulty(stageId, diffId, data) {
   const baseStage = data.maps.stages.get(stageId) || data.maps.stageOrder[0];
   if (!baseStage) return null;
   const diff = getDifficultyDef(diffId, data);
+  const realmOrder = ["midgard", "kunlun", "olympus", "duat", "empyrean", "yomi", "naraka", "abyss"];
+  const actIdx = realmOrder.indexOf(String(baseStage.realmId || ""));
+  const actNum = actIdx >= 0 ? actIdx + 1 : 1;
+  const stageTier = baseStage.tier || 1;
   return {
     ...baseStage,
     mode: "campaign",
     difficultyId: diff.id,
     difficultyName: diff.name,
+    actNum,
+    miniBossTcId: baseStage.miniBossTcId || `tc_miniboss_t${stageTier}`,
     ilvl: Math.max(1, baseStage.ilvl + (diff.ilvlOffset || 0)),
     enemyScale: Number(((baseStage.enemyScale || 1) * (diff.hpMult || 1)).toFixed(3)),
     dmgScale: Number(((baseStage.enemyScale || 1) * (diff.dmgMult || 1)).toFixed(3)),
@@ -1324,7 +1330,7 @@ export function getMaxActiveSkillSlots(char, data) {
   return tiers.base ?? fallback;
 }
 
-export function createFearRunStage(tier, data, rng = Math.random) {
+export function createFearRunStage(tier, data, rng = Math.random, charLevel = 1) {
   const fr = data.realms.fearRealm;
   const safeTier = Math.max(1, Math.round(Number(tier) || 1));
   const realms = data.maps.activeRealms;
@@ -1405,7 +1411,7 @@ export function createFearRunStage(tier, data, rng = Math.random) {
     durationSeconds: fr.durationSeconds || 90,
     waves,
     finalBossTier: "final",
-    ilvl: (fr.baseIlvl || 76) + safeTier * (fr.ilvlPerTier || 3),
+    ilvl: Math.min(99, Math.max((fr.baseIlvl || 84) + safeTier * (fr.ilvlPerTier || 2), Math.max(1, Number(charLevel) || 1) + 2)),
     enemyScale,
     dmgScale,
     speedScale,
@@ -1417,6 +1423,7 @@ export function createFearRunStage(tier, data, rng = Math.random) {
     immuneChance: fr.immuneChance ?? 0.9,
     eliteAffixCount: fr.eliteAffixCount || 3,
     eliteTcId: "tc_elite_t3",
+    miniBossTcId: "tc_miniboss_t3",
     clearTcId: fr.clearTcId || "tc_fear_clear",
     bossTcId: fr.bossTcId || "tc_fear_boss",
     enemyPool: baseStage.enemyPool,
@@ -1506,10 +1513,15 @@ export function createRunState(persistent, stageId, data, options = {}) {
   const char = getActiveCharacter(persistent);
   if (!char) throw new Error("沒有可用角色。");
   const isFear = options.mode === "fear";
+  const resolvedDiffId = options.difficultyId || char.selectedDifficultyId || "mortal";
+  const safeFearTier = Math.max(1, Math.round(Number(options.fearTier || char.fearRealm?.selectedTier || 1)));
   const stage = isFear
-    ? createFearRunStage(options.fearTier || char.fearRealm?.selectedTier || 1, data, options.rng || Math.random)
-    : buildEffectiveStageForDifficulty(stageId, options.difficultyId || char.selectedDifficultyId || "mortal", data);
+    ? createFearRunStage(safeFearTier, data, options.rng || Math.random, char.level || 1)
+    : buildEffectiveStageForDifficulty(stageId, resolvedDiffId, data);
   if (!stage) throw new Error("沒有任何可用關卡。");
+  const isQuestDrop = isFear
+    ? safeFearTier > (char.fearRealm?.highestClearedTier || 0)
+    : !getCharDifficultyProgress(char, resolvedDiffId, data).clearedStageIds.includes(stage.id);
 
   const { width: arenaW, height: arenaH } = getArenaSize(stage, data);
   const spawn = getSpawnPointForStage(stage, data);
@@ -1573,6 +1585,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
     difficultyId: stage.difficultyId || "mortal",
     difficultyName: stage.difficultyName || "凡塵",
     fearTier: stage.fearTier || 0,
+    isQuestDrop,
     fearAffixes: stage.fearAffixes || [],
     armorReductionPenalty: stage.armorReductionPenalty || 0,
     leechEfficiency: stage.leechEfficiency ?? 1.0,
@@ -1659,6 +1672,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
     shrines: [],
     shrineBuffs: [],
     skillBuffs: [],
+    _lastBuffAuraSig: "|",
     delayedBursts: [],
     zodiacClockAngle: 0,
     goblins: [],

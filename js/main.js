@@ -272,11 +272,23 @@ async function bootstrap() {
     appState.persistent.shared.stats.runsCleared = (appState.persistent.shared.stats.runsCleared || 0) + 1;
 
     const effMf = (run.heroStats.magicFind || 0) + (run.mfBonus || 0);
+    const isQuestDrop = Boolean(progressRes.isFirstClear || progressRes.isFearTierBreakthrough || run.isQuestDrop);
     const clearDrops = rollTreasureClass(run.stage.clearTcId, {
-      ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId,
-      difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+      ilvl: (run.stage.ilvl || 1) + 4,
+      magicFind: effMf,
+      pantheonId: run.pantheonId,
+      difficultyId: run.difficultyId,
+      mode: run.mode,
+      fearTier: run.fearTier,
       runId: run.runId,
+      actNum: run.stage.actNum || 0,
+      monsterRank: "boss",
+      allowCampaignTc87: run.mode === "campaign" && run.difficultyId === "judgment" && (run.stage.actNum || 0) >= 7,
+      isQuestDrop,
     }, data);
+    if (isQuestDrop) {
+      ui.showToast("✦ 首殺任務掉落生效！大首領與通關寶箱已剔除雜物並大幅提升暗金／套裝機率！", "mythic");
+    }
     for (const drop of clearDrops) {
       handleLootPickup(drop);
     }

@@ -256,6 +256,8 @@ export function createForgeController() {
     return {
       preserveId: prev.id,
       ethereal: Boolean(prev.ethereal),
+      superior: Boolean(prev.superior),
+      superiorPct: prev.superior ? Number(prev.superiorPct) || 0 : 0,
       sockets: prev.sockets || 0,
       canSocketCube: Boolean(prev.canSocketCube),
       identified: true,

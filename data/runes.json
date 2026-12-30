@@ -24,13 +24,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#7dd3fc",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.05 },
-        "armor": { "stat": "maxHp", "value": 24 },
-        "helm": { "stat": "armor", "value": 6 },
-        "offhand": { "stat": "cooldownReduction", "value": 0.03 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.05
+        },
+        "armor": {
+          "stat": "maxHp",
+          "value": 24
+        },
+        "helm": {
+          "stat": "armor",
+          "value": 6
+        },
+        "offhand": {
+          "stat": "cooldownReduction",
+          "value": 0.03
+        }
       }
     },
     {
@@ -41,14 +53,26 @@
       "pantheon": "norse",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#38bdf8",
       "socketEffects": {
-        "weapon": { "stat": "critChance", "value": 0.04 },
-        "armor": { "stat": "armor", "value": 12 },
-        "helm": { "stat": "maxHp", "value": 45 },
-        "offhand": { "stat": "areaPct", "value": 0.06 }
+        "weapon": {
+          "stat": "critChance",
+          "value": 0.04
+        },
+        "armor": {
+          "stat": "armor",
+          "value": 12
+        },
+        "helm": {
+          "stat": "maxHp",
+          "value": 45
+        },
+        "offhand": {
+          "stat": "areaPct",
+          "value": 0.06
+        }
       }
     },
     {
@@ -59,14 +83,26 @@
       "pantheon": "norse",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#0ea5e9",
       "socketEffects": {
-        "weapon": { "stat": "critDamage", "value": 0.16 },
-        "armor": { "stat": "lifeOnKill", "value": 3 },
-        "helm": { "stat": "cooldownReduction", "value": 0.05 },
-        "offhand": { "stat": "damagePct", "value": 0.11 }
+        "weapon": {
+          "stat": "critDamage",
+          "value": 0.16
+        },
+        "armor": {
+          "stat": "lifeOnKill",
+          "value": 3
+        },
+        "helm": {
+          "stat": "cooldownReduction",
+          "value": 0.05
+        },
+        "offhand": {
+          "stat": "damagePct",
+          "value": 0.11
+        }
       }
     },
     {
@@ -77,14 +113,26 @@
       "pantheon": "norse",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#bae6fd",
       "socketEffects": {
-        "weapon": { "stat": "norseSkillLevel", "value": 1 },
-        "armor": { "stat": "damagePct", "value": 0.16 },
-        "helm": { "stat": "allSkillLevel", "value": 1 },
-        "offhand": { "stat": "critChance", "value": 0.07 }
+        "weapon": {
+          "stat": "norseSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "damagePct",
+          "value": 0.16
+        },
+        "helm": {
+          "stat": "allSkillLevel",
+          "value": 1
+        },
+        "offhand": {
+          "stat": "critChance",
+          "value": 0.07
+        }
       }
     },
     {
@@ -96,13 +144,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#fcd34d",
       "socketEffects": {
-        "weapon": { "stat": "attackSpeedPct", "value": 0.05 },
-        "armor": { "stat": "hpRegen", "value": 1.2 },
-        "helm": { "stat": "maxHp", "value": 24 },
-        "offhand": { "stat": "areaPct", "value": 0.04 }
+        "weapon": {
+          "stat": "attackSpeedPct",
+          "value": 0.05
+        },
+        "armor": {
+          "stat": "hpRegen",
+          "value": 1.2
+        },
+        "helm": {
+          "stat": "maxHp",
+          "value": 24
+        },
+        "offhand": {
+          "stat": "areaPct",
+          "value": 0.04
+        }
       }
     },
     {
@@ -113,14 +173,26 @@
       "pantheon": "eastern",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#f59e0b",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.08 },
-        "armor": { "stat": "moveSpeed", "value": 10 },
-        "helm": { "stat": "critChance", "value": 0.04 },
-        "offhand": { "stat": "cooldownReduction", "value": 0.04 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.08
+        },
+        "armor": {
+          "stat": "moveSpeed",
+          "value": 10
+        },
+        "helm": {
+          "stat": "critChance",
+          "value": 0.04
+        },
+        "offhand": {
+          "stat": "cooldownReduction",
+          "value": 0.04
+        }
       }
     },
     {
@@ -131,14 +203,26 @@
       "pantheon": "eastern",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#d97706",
       "socketEffects": {
-        "weapon": { "stat": "lifeLeechPct", "value": 0.02 },
-        "armor": { "stat": "cooldownReduction", "value": 0.05 },
-        "helm": { "stat": "critDamage", "value": 0.14 },
-        "offhand": { "stat": "attackSpeedPct", "value": 0.1 }
+        "weapon": {
+          "stat": "lifeLeechPct",
+          "value": 0.02
+        },
+        "armor": {
+          "stat": "cooldownReduction",
+          "value": 0.05
+        },
+        "helm": {
+          "stat": "critDamage",
+          "value": 0.14
+        },
+        "offhand": {
+          "stat": "attackSpeedPct",
+          "value": 0.1
+        }
       }
     },
     {
@@ -149,14 +233,26 @@
       "pantheon": "eastern",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#fde68a",
       "socketEffects": {
-        "weapon": { "stat": "easternSkillLevel", "value": 1 },
-        "armor": { "stat": "critDamage", "value": 0.24 },
-        "helm": { "stat": "allSkillLevel", "value": 1 },
-        "offhand": { "stat": "cooldownReduction", "value": 0.08 }
+        "weapon": {
+          "stat": "easternSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "critDamage",
+          "value": 0.24
+        },
+        "helm": {
+          "stat": "allSkillLevel",
+          "value": 1
+        },
+        "offhand": {
+          "stat": "cooldownReduction",
+          "value": 0.08
+        }
       }
     },
     {
@@ -168,13 +264,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#c4b5fd",
       "socketEffects": {
-        "weapon": { "stat": "critChance", "value": 0.025 },
-        "armor": { "stat": "moveSpeed", "value": 7 },
-        "helm": { "stat": "pickupRadius", "value": 18 },
-        "offhand": { "stat": "magicFind", "value": 0.08 }
+        "weapon": {
+          "stat": "critChance",
+          "value": 0.025
+        },
+        "armor": {
+          "stat": "moveSpeed",
+          "value": 7
+        },
+        "helm": {
+          "stat": "pickupRadius",
+          "value": 18
+        },
+        "offhand": {
+          "stat": "magicFind",
+          "value": 0.08
+        }
       }
     },
     {
@@ -185,14 +293,26 @@
       "pantheon": "greek",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#a78bfa",
       "socketEffects": {
-        "weapon": { "stat": "attackSpeedPct", "value": 0.07 },
-        "armor": { "stat": "areaPct", "value": 0.06 },
-        "helm": { "stat": "magicFind", "value": 0.12 },
-        "offhand": { "stat": "critDamage", "value": 0.11 }
+        "weapon": {
+          "stat": "attackSpeedPct",
+          "value": 0.07
+        },
+        "armor": {
+          "stat": "areaPct",
+          "value": 0.06
+        },
+        "helm": {
+          "stat": "magicFind",
+          "value": 0.12
+        },
+        "offhand": {
+          "stat": "critDamage",
+          "value": 0.11
+        }
       }
     },
     {
@@ -203,14 +323,26 @@
       "pantheon": "greek",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#8b5cf6",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.12 },
-        "armor": { "stat": "critChance", "value": 0.05 },
-        "helm": { "stat": "areaPct", "value": 0.09 },
-        "offhand": { "stat": "magicFind", "value": 0.18 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.12
+        },
+        "armor": {
+          "stat": "critChance",
+          "value": 0.05
+        },
+        "helm": {
+          "stat": "areaPct",
+          "value": 0.09
+        },
+        "offhand": {
+          "stat": "magicFind",
+          "value": 0.18
+        }
       }
     },
     {
@@ -221,14 +353,26 @@
       "pantheon": "greek",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#ddd6fe",
       "socketEffects": {
-        "weapon": { "stat": "greekSkillLevel", "value": 1 },
-        "armor": { "stat": "moveSpeed", "value": 24 },
-        "helm": { "stat": "magicFind", "value": 0.3 },
-        "offhand": { "stat": "damagePct", "value": 0.18 }
+        "weapon": {
+          "stat": "greekSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "moveSpeed",
+          "value": 24
+        },
+        "helm": {
+          "stat": "magicFind",
+          "value": 0.3
+        },
+        "offhand": {
+          "stat": "damagePct",
+          "value": 0.18
+        }
       }
     },
     {
@@ -240,13 +384,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#fde047",
       "socketEffects": {
-        "weapon": { "stat": "lifeOnKill", "value": 1.2 },
-        "armor": { "stat": "goldGainPct", "value": 0.1 },
-        "helm": { "stat": "hpRegen", "value": 1.0 },
-        "offhand": { "stat": "magicFind", "value": 0.09 }
+        "weapon": {
+          "stat": "lifeOnKill",
+          "value": 1.2
+        },
+        "armor": {
+          "stat": "goldGainPct",
+          "value": 0.1
+        },
+        "helm": {
+          "stat": "hpRegen",
+          "value": 1
+        },
+        "offhand": {
+          "stat": "magicFind",
+          "value": 0.09
+        }
       }
     },
     {
@@ -257,14 +413,26 @@
       "pantheon": "egyptian",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#eab308",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.07 },
-        "armor": { "stat": "maxHp", "value": 42 },
-        "helm": { "stat": "goldGainPct", "value": 0.18 },
-        "offhand": { "stat": "lifeOnKill", "value": 2.0 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.07
+        },
+        "armor": {
+          "stat": "maxHp",
+          "value": 42
+        },
+        "helm": {
+          "stat": "goldGainPct",
+          "value": 0.18
+        },
+        "offhand": {
+          "stat": "lifeOnKill",
+          "value": 2
+        }
       }
     },
     {
@@ -275,14 +443,26 @@
       "pantheon": "egyptian",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#ca8a04",
       "socketEffects": {
-        "weapon": { "stat": "lifeLeechPct", "value": 0.02 },
-        "armor": { "stat": "magicFind", "value": 0.16 },
-        "helm": { "stat": "lifeOnKill", "value": 3.0 },
-        "offhand": { "stat": "goldGainPct", "value": 0.25 }
+        "weapon": {
+          "stat": "lifeLeechPct",
+          "value": 0.02
+        },
+        "armor": {
+          "stat": "magicFind",
+          "value": 0.16
+        },
+        "helm": {
+          "stat": "lifeOnKill",
+          "value": 3
+        },
+        "offhand": {
+          "stat": "goldGainPct",
+          "value": 0.25
+        }
       }
     },
     {
@@ -293,14 +473,26 @@
       "pantheon": "egyptian",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#fef08a",
       "socketEffects": {
-        "weapon": { "stat": "egyptianSkillLevel", "value": 1 },
-        "armor": { "stat": "lifeLeechPct", "value": 0.03 },
-        "helm": { "stat": "goldGainPct", "value": 0.4 },
-        "offhand": { "stat": "maxHp", "value": 85 }
+        "weapon": {
+          "stat": "egyptianSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "lifeLeechPct",
+          "value": 0.03
+        },
+        "helm": {
+          "stat": "goldGainPct",
+          "value": 0.4
+        },
+        "offhand": {
+          "stat": "maxHp",
+          "value": 85
+        }
       }
     },
     {
@@ -312,13 +504,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#fef9c3",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.04 },
-        "armor": { "stat": "armor", "value": 7 },
-        "helm": { "stat": "hpRegen", "value": 1.1 },
-        "offhand": { "stat": "maxHp", "value": 24 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.04
+        },
+        "armor": {
+          "stat": "armor",
+          "value": 7
+        },
+        "helm": {
+          "stat": "hpRegen",
+          "value": 1.1
+        },
+        "offhand": {
+          "stat": "maxHp",
+          "value": 24
+        }
       }
     },
     {
@@ -329,14 +533,26 @@
       "pantheon": "angelic",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#fef08a",
       "socketEffects": {
-        "weapon": { "stat": "critChance", "value": 0.035 },
-        "armor": { "stat": "hpRegen", "value": 2.2 },
-        "helm": { "stat": "armor", "value": 12 },
-        "offhand": { "stat": "cooldownReduction", "value": 0.045 }
+        "weapon": {
+          "stat": "critChance",
+          "value": 0.035
+        },
+        "armor": {
+          "stat": "hpRegen",
+          "value": 2.2
+        },
+        "helm": {
+          "stat": "armor",
+          "value": 12
+        },
+        "offhand": {
+          "stat": "cooldownReduction",
+          "value": 0.045
+        }
       }
     },
     {
@@ -347,14 +563,26 @@
       "pantheon": "angelic",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#fde047",
       "socketEffects": {
-        "weapon": { "stat": "cooldownReduction", "value": 0.05 },
-        "armor": { "stat": "armor", "value": 20 },
-        "helm": { "stat": "maxHp", "value": 64 },
-        "offhand": { "stat": "hpRegen", "value": 3.5 }
+        "weapon": {
+          "stat": "cooldownReduction",
+          "value": 0.05
+        },
+        "armor": {
+          "stat": "armor",
+          "value": 20
+        },
+        "helm": {
+          "stat": "maxHp",
+          "value": 64
+        },
+        "offhand": {
+          "stat": "hpRegen",
+          "value": 3.5
+        }
       }
     },
     {
@@ -365,14 +593,26 @@
       "pantheon": "angelic",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#ffffff",
       "socketEffects": {
-        "weapon": { "stat": "angelicSkillLevel", "value": 1 },
-        "armor": { "stat": "armor", "value": 32 },
-        "helm": { "stat": "allSkillLevel", "value": 1 },
-        "offhand": { "stat": "cooldownReduction", "value": 0.08 }
+        "weapon": {
+          "stat": "angelicSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "armor",
+          "value": 32
+        },
+        "helm": {
+          "stat": "allSkillLevel",
+          "value": 1
+        },
+        "offhand": {
+          "stat": "cooldownReduction",
+          "value": 0.08
+        }
       }
     },
     {
@@ -384,13 +624,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#fda4af",
       "socketEffects": {
-        "weapon": { "stat": "critDamage", "value": 0.08 },
-        "armor": { "stat": "cooldownReduction", "value": 0.025 },
-        "helm": { "stat": "moveSpeed", "value": 7 },
-        "offhand": { "stat": "critChance", "value": 0.025 }
+        "weapon": {
+          "stat": "critDamage",
+          "value": 0.08
+        },
+        "armor": {
+          "stat": "cooldownReduction",
+          "value": 0.025
+        },
+        "helm": {
+          "stat": "moveSpeed",
+          "value": 7
+        },
+        "offhand": {
+          "stat": "critChance",
+          "value": 0.025
+        }
       }
     },
     {
@@ -401,14 +653,26 @@
       "pantheon": "japanese",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#fb7185",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.075 },
-        "armor": { "stat": "lifeLeechPct", "value": 0.015 },
-        "helm": { "stat": "attackSpeedPct", "value": 0.07 },
-        "offhand": { "stat": "critDamage", "value": 0.12 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.075
+        },
+        "armor": {
+          "stat": "lifeLeechPct",
+          "value": 0.015
+        },
+        "helm": {
+          "stat": "attackSpeedPct",
+          "value": 0.07
+        },
+        "offhand": {
+          "stat": "critDamage",
+          "value": 0.12
+        }
       }
     },
     {
@@ -419,14 +683,26 @@
       "pantheon": "japanese",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#f43f5e",
       "socketEffects": {
-        "weapon": { "stat": "critDamage", "value": 0.18 },
-        "armor": { "stat": "attackSpeedPct", "value": 0.1 },
-        "helm": { "stat": "lifeLeechPct", "value": 0.02 },
-        "offhand": { "stat": "cooldownReduction", "value": 0.06 }
+        "weapon": {
+          "stat": "critDamage",
+          "value": 0.18
+        },
+        "armor": {
+          "stat": "attackSpeedPct",
+          "value": 0.1
+        },
+        "helm": {
+          "stat": "lifeLeechPct",
+          "value": 0.02
+        },
+        "offhand": {
+          "stat": "cooldownReduction",
+          "value": 0.06
+        }
       }
     },
     {
@@ -437,14 +713,26 @@
       "pantheon": "japanese",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#fecdd3",
       "socketEffects": {
-        "weapon": { "stat": "japaneseSkillLevel", "value": 1 },
-        "armor": { "stat": "lifeLeechPct", "value": 0.03 },
-        "helm": { "stat": "critDamage", "value": 0.28 },
-        "offhand": { "stat": "allSkillLevel", "value": 1 }
+        "weapon": {
+          "stat": "japaneseSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "lifeLeechPct",
+          "value": 0.03
+        },
+        "helm": {
+          "stat": "critDamage",
+          "value": 0.28
+        },
+        "offhand": {
+          "stat": "allSkillLevel",
+          "value": 1
+        }
       }
     },
     {
@@ -456,13 +744,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#5eead4",
       "socketEffects": {
-        "weapon": { "stat": "areaPct", "value": 0.05 },
-        "armor": { "stat": "hpRegen", "value": 1.3 },
-        "helm": { "stat": "maxHp", "value": 26 },
-        "offhand": { "stat": "moveSpeed", "value": 8 }
+        "weapon": {
+          "stat": "areaPct",
+          "value": 0.05
+        },
+        "armor": {
+          "stat": "hpRegen",
+          "value": 1.3
+        },
+        "helm": {
+          "stat": "maxHp",
+          "value": 26
+        },
+        "offhand": {
+          "stat": "moveSpeed",
+          "value": 8
+        }
       }
     },
     {
@@ -473,14 +773,26 @@
       "pantheon": "indian",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#2dd4bf",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.08 },
-        "armor": { "stat": "armor", "value": 11 },
-        "helm": { "stat": "areaPct", "value": 0.07 },
-        "offhand": { "stat": "hpRegen", "value": 2.4 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.08
+        },
+        "armor": {
+          "stat": "armor",
+          "value": 11
+        },
+        "helm": {
+          "stat": "areaPct",
+          "value": 0.07
+        },
+        "offhand": {
+          "stat": "hpRegen",
+          "value": 2.4
+        }
       }
     },
     {
@@ -491,14 +803,26 @@
       "pantheon": "indian",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#14b8a6",
       "socketEffects": {
-        "weapon": { "stat": "areaPct", "value": 0.11 },
-        "armor": { "stat": "maxHp", "value": 68 },
-        "helm": { "stat": "lifeOnKill", "value": 2.8 },
-        "offhand": { "stat": "damagePct", "value": 0.11 }
+        "weapon": {
+          "stat": "areaPct",
+          "value": 0.11
+        },
+        "armor": {
+          "stat": "maxHp",
+          "value": 68
+        },
+        "helm": {
+          "stat": "lifeOnKill",
+          "value": 2.8
+        },
+        "offhand": {
+          "stat": "damagePct",
+          "value": 0.11
+        }
       }
     },
     {
@@ -509,14 +833,26 @@
       "pantheon": "indian",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#99f6e4",
       "socketEffects": {
-        "weapon": { "stat": "indianSkillLevel", "value": 1 },
-        "armor": { "stat": "areaPct", "value": 0.16 },
-        "helm": { "stat": "allSkillLevel", "value": 1 },
-        "offhand": { "stat": "maxHp", "value": 92 }
+        "weapon": {
+          "stat": "indianSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "areaPct",
+          "value": 0.16
+        },
+        "helm": {
+          "stat": "allSkillLevel",
+          "value": 1
+        },
+        "offhand": {
+          "stat": "maxHp",
+          "value": 92
+        }
       }
     },
     {
@@ -528,13 +864,25 @@
       "tier": 1,
       "tierLabel": "凡印",
       "minIlvl": 1,
-      "weight": 100,
+      "weight": 1000,
       "color": "#d8b4fe",
       "socketEffects": {
-        "weapon": { "stat": "cooldownReduction", "value": 0.03 },
-        "armor": { "stat": "magicFind", "value": 0.09 },
-        "helm": { "stat": "critChance", "value": 0.025 },
-        "offhand": { "stat": "attackSpeedPct", "value": 0.05 }
+        "weapon": {
+          "stat": "cooldownReduction",
+          "value": 0.03
+        },
+        "armor": {
+          "stat": "magicFind",
+          "value": 0.09
+        },
+        "helm": {
+          "stat": "critChance",
+          "value": 0.025
+        },
+        "offhand": {
+          "stat": "attackSpeedPct",
+          "value": 0.05
+        }
       }
     },
     {
@@ -545,14 +893,26 @@
       "pantheon": "goetia",
       "tier": 2,
       "tierLabel": "靈印",
-      "minIlvl": 4,
-      "weight": 42,
+      "minIlvl": 20,
+      "weight": 220,
       "color": "#c084fc",
       "socketEffects": {
-        "weapon": { "stat": "damagePct", "value": 0.085 },
-        "armor": { "stat": "cooldownReduction", "value": 0.04 },
-        "helm": { "stat": "areaPct", "value": 0.07 },
-        "offhand": { "stat": "critChance", "value": 0.04 }
+        "weapon": {
+          "stat": "damagePct",
+          "value": 0.085
+        },
+        "armor": {
+          "stat": "cooldownReduction",
+          "value": 0.04
+        },
+        "helm": {
+          "stat": "areaPct",
+          "value": 0.07
+        },
+        "offhand": {
+          "stat": "critChance",
+          "value": 0.04
+        }
       }
     },
     {
@@ -563,14 +923,26 @@
       "pantheon": "goetia",
       "tier": 3,
       "tierLabel": "聖印",
-      "minIlvl": 8,
-      "weight": 16,
+      "minIlvl": 45,
+      "weight": 36,
       "color": "#a855f7",
       "socketEffects": {
-        "weapon": { "stat": "critChance", "value": 0.055 },
-        "armor": { "stat": "damagePct", "value": 0.12 },
-        "helm": { "stat": "cooldownReduction", "value": 0.06 },
-        "offhand": { "stat": "magicFind", "value": 0.2 }
+        "weapon": {
+          "stat": "critChance",
+          "value": 0.055
+        },
+        "armor": {
+          "stat": "damagePct",
+          "value": 0.12
+        },
+        "helm": {
+          "stat": "cooldownReduction",
+          "value": 0.06
+        },
+        "offhand": {
+          "stat": "magicFind",
+          "value": 0.2
+        }
       }
     },
     {
@@ -581,14 +953,26 @@
       "pantheon": "goetia",
       "tier": 4,
       "tierLabel": "太初神印",
-      "minIlvl": 12,
-      "weight": 5,
+      "minIlvl": 85,
+      "weight": 14,
       "color": "#e9d5ff",
       "socketEffects": {
-        "weapon": { "stat": "goetiaSkillLevel", "value": 1 },
-        "armor": { "stat": "cooldownReduction", "value": 0.08 },
-        "helm": { "stat": "allSkillLevel", "value": 1 },
-        "offhand": { "stat": "damagePct", "value": 0.18 }
+        "weapon": {
+          "stat": "goetiaSkillLevel",
+          "value": 1
+        },
+        "armor": {
+          "stat": "cooldownReduction",
+          "value": 0.08
+        },
+        "helm": {
+          "stat": "allSkillLevel",
+          "value": 1
+        },
+        "offhand": {
+          "stat": "damagePct",
+          "value": 0.18
+        }
       }
     }
   ]
