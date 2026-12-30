@@ -1271,8 +1271,8 @@ export function sanitizeItem(rawItem, data) {
   if (resolvedRunewordId && data.maps.runewords?.has(resolvedRunewordId)) {
     rwDef = data.maps.runewords.get(resolvedRunewordId);
     runewordId = rwDef.id;
+    name = rwDef.name;
     if (migratedRuneword) {
-      name = rwDef.name;
       pantheon = rwDef.themePantheon && rwDef.themePantheon !== "relic" ? rwDef.themePantheon : null;
     }
     if (rwDef.uniqueEffect) {

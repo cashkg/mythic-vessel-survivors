@@ -85,7 +85,7 @@
   "runewords": [
     {
       "id": "rw_norse_ulfberht",
-      "name": "烏爾夫伯特神鋼銘",
+      "name": "維京神鋼",
       "themePantheon": "norse",
       "sockets": 2,
       "slots": [
@@ -123,7 +123,7 @@
     },
     {
       "id": "rw_norse_hermod",
-      "name": "赫爾墨德霜誓鎧",
+      "name": "冥霜誓約",
       "themePantheon": "norse",
       "sockets": 3,
       "slots": [
@@ -168,7 +168,7 @@
     },
     {
       "id": "rw_norse_gleipnir",
-      "name": "格萊普尼爾縛狼鎧",
+      "name": "縛狼神鎖",
       "themePantheon": "norse",
       "sockets": 4,
       "slots": [
@@ -216,7 +216,7 @@
     },
     {
       "id": "rw_norse_mjolnir",
-      "name": "妙爾尼爾雷神之鎚",
+      "name": "雷神之鎚",
       "themePantheon": "norse",
       "sockets": 4,
       "slots": [
@@ -267,7 +267,7 @@
     },
     {
       "id": "rw_norse_gungnir",
-      "name": "岡格尼爾永恆之槍",
+      "name": "永恆之槍",
       "themePantheon": "norse",
       "sockets": 6,
       "slots": [
@@ -317,7 +317,7 @@
     },
     {
       "id": "rw_east_ganjiang",
-      "name": "干將莫邪雌雄銘",
+      "name": "干將莫邪",
       "themePantheon": "eastern",
       "sockets": 2,
       "slots": [
@@ -355,7 +355,7 @@
     },
     {
       "id": "rw_east_armillary",
-      "name": "張衡渾天星儀",
+      "name": "渾天星儀",
       "themePantheon": "eastern",
       "sockets": 3,
       "slots": [
@@ -398,7 +398,7 @@
     },
     {
       "id": "rw_east_fantian_robe",
-      "name": "番天玉印玄袍",
+      "name": "番天印",
       "themePantheon": "eastern",
       "sockets": 4,
       "slots": [
@@ -446,7 +446,7 @@
     },
     {
       "id": "rw_east_xuanyuan",
-      "name": "軒轅夏禹神劍",
+      "name": "軒轅銅劍",
       "themePantheon": "eastern",
       "sockets": 4,
       "slots": [
@@ -497,7 +497,7 @@
     },
     {
       "id": "rw_east_zhuxian",
-      "name": "誅仙四劍歸元陣",
+      "name": "誅仙劍陣",
       "themePantheon": "eastern",
       "sockets": 6,
       "slots": [
@@ -548,7 +548,7 @@
     },
     {
       "id": "rw_greek_archimedes",
-      "name": "阿基米德灼日銅鏡",
+      "name": "灼日銅鏡",
       "themePantheon": "greek",
       "sockets": 2,
       "slots": [
@@ -593,7 +593,7 @@
     },
     {
       "id": "rw_greek_artemis",
-      "name": "阿爾忒彌斯月銀獵冠",
+      "name": "月銀獵冠",
       "themePantheon": "greek",
       "sockets": 3,
       "slots": [
@@ -638,7 +638,7 @@
     },
     {
       "id": "rw_greek_aegis_shield",
-      "name": "埃癸斯蛇髮神盾",
+      "name": "埃癸斯蛇髮",
       "themePantheon": "greek",
       "sockets": 4,
       "slots": [
@@ -689,7 +689,7 @@
     },
     {
       "id": "rw_greek_poseidon_trident",
-      "name": "波塞冬撼海三叉戟",
+      "name": "波塞冬",
       "themePantheon": "greek",
       "sockets": 4,
       "slots": [
@@ -740,7 +740,7 @@
     },
     {
       "id": "rw_greek_zeus_astrape",
-      "name": "宙斯阿斯特拉沛雷霆",
+      "name": "宙斯霹靂",
       "themePantheon": "greek",
       "sockets": 6,
       "slots": [
@@ -793,7 +793,7 @@
     },
     {
       "id": "rw_egypt_book_dead",
-      "name": "亡靈書莎草咒卷",
+      "name": "莎草咒卷",
       "themePantheon": "egyptian",
       "sockets": 2,
       "slots": [
@@ -831,7 +831,7 @@
     },
     {
       "id": "rw_egypt_bes_mask",
-      "name": "貝斯守護神金面",
+      "name": "金面",
       "themePantheon": "egyptian",
       "sockets": 3,
       "slots": [
@@ -876,7 +876,7 @@
     },
     {
       "id": "rw_egypt_osiris_armor",
-      "name": "奧西里斯冥界重生鎧",
+      "name": "冥王重生",
       "themePantheon": "egyptian",
       "sockets": 4,
       "slots": [
@@ -926,7 +926,7 @@
     },
     {
       "id": "rw_egypt_isis_scepter",
-      "name": "伊西斯天翼權杖",
+      "name": "天翼神杖",
       "themePantheon": "egyptian",
       "sockets": 4,
       "slots": [
@@ -969,7 +969,7 @@
     },
     {
       "id": "rw_egypt_ra_heliopolis",
-      "name": "拉之赫利奧波利斯日輪戟",
+      "name": "烈陽權戟",
       "themePantheon": "egyptian",
       "sockets": 6,
       "slots": [
@@ -1022,7 +1022,7 @@
     },
     {
       "id": "rw_ang_gabriel_horn",
-      "name": "加百列晨星號角",
+      "name": "加百列晨號",
       "themePantheon": "angelic",
       "sockets": 2,
       "slots": [
@@ -1060,7 +1060,7 @@
     },
     {
       "id": "rw_ang_raphael_robe",
-      "name": "拉斐爾聖泉癒衣",
+      "name": "聖泉癒衣",
       "themePantheon": "angelic",
       "sockets": 3,
       "slots": [
@@ -1105,7 +1105,7 @@
     },
     {
       "id": "rw_ang_cherub_bulwark",
-      "name": "智天使伊甸光壁",
+      "name": "伊甸光壁",
       "themePantheon": "angelic",
       "sockets": 4,
       "slots": [
@@ -1155,7 +1155,7 @@
     },
     {
       "id": "rw_ang_metatron_codex",
-      "name": "梅塔特隆天界書記典",
+      "name": "天界法典",
       "themePantheon": "angelic",
       "sockets": 4,
       "slots": [
@@ -1206,7 +1206,7 @@
     },
     {
       "id": "rw_ang_uriel_flame",
-      "name": "烏列爾伊甸烈焰之劍",
+      "name": "伊甸烈焰",
       "themePantheon": "angelic",
       "sockets": 6,
       "slots": [
@@ -1260,7 +1260,7 @@
     },
     {
       "id": "rw_jp_amakuni_tachi",
-      "name": "天國初銘古太刀",
+      "name": "初銘太刀",
       "themePantheon": "japanese",
       "sockets": 2,
       "slots": [
@@ -1298,7 +1298,7 @@
     },
     {
       "id": "rw_jp_hyakki_haori",
-      "name": "百鬼夜行繪卷衣",
+      "name": "百鬼繪卷",
       "themePantheon": "japanese",
       "sockets": 3,
       "slots": [
@@ -1343,7 +1343,7 @@
     },
     {
       "id": "rw_jp_yata_armor",
-      "name": "八咫神鏡神道鎧",
+      "name": "八咫神鏡",
       "themePantheon": "japanese",
       "sockets": 4,
       "slots": [
@@ -1394,7 +1394,7 @@
     },
     {
       "id": "rw_jp_kusanagi",
-      "name": "天叢雲草薙神劍",
+      "name": "草薙劍",
       "themePantheon": "japanese",
       "sockets": 4,
       "slots": [
@@ -1445,7 +1445,7 @@
     },
     {
       "id": "rw_jp_amenonuhoko",
-      "name": "天沼矛創世神槍",
+      "name": "天沼矛",
       "themePantheon": "japanese",
       "sockets": 6,
       "slots": [
@@ -1496,7 +1496,7 @@
     },
     {
       "id": "rw_ind_vajra",
-      "name": "因陀羅金剛杵銘",
+      "name": "金剛雷杵",
       "themePantheon": "indian",
       "sockets": 2,
       "slots": [
@@ -1541,7 +1541,7 @@
     },
     {
       "id": "rw_ind_padma_robe",
-      "name": "梵林千瓣蓮華衣",
+      "name": "千瓣蓮衣",
       "themePantheon": "indian",
       "sockets": 3,
       "slots": [
@@ -1584,7 +1584,7 @@
     },
     {
       "id": "rw_ind_kavacha",
-      "name": "卡瓦查太陽不壞鎧",
+      "name": "日神聖甲",
       "themePantheon": "indian",
       "sockets": 4,
       "slots": [
@@ -1634,7 +1634,7 @@
     },
     {
       "id": "rw_ind_trishula",
-      "name": "特里舒拉濕婆三叉戟",
+      "name": "濕婆神戟",
       "themePantheon": "indian",
       "sockets": 4,
       "slots": [
@@ -1685,7 +1685,7 @@
     },
     {
       "id": "rw_ind_brahmastra",
-      "name": "布拉瑪斯特拉梵天滅世鋒",
+      "name": "梵天滅世",
       "themePantheon": "indian",
       "sockets": 6,
       "slots": [
@@ -1736,7 +1736,7 @@
     },
     {
       "id": "rw_goe_obsidian_mirror",
-      "name": "黑曜占星鏡銘",
+      "name": "黑曜星鏡",
       "themePantheon": "goetia",
       "sockets": 2,
       "slots": [
@@ -1774,7 +1774,7 @@
     },
     {
       "id": "rw_goe_abramelin",
-      "name": "阿布拉梅林聖魔冠",
+      "name": "聖魔護冠",
       "themePantheon": "goetia",
       "sockets": 3,
       "slots": [
@@ -1826,7 +1826,7 @@
     },
     {
       "id": "rw_goe_emerald_robe",
-      "name": "赫耳墨斯翠玉秘袍",
+      "name": "翠玉秘袍",
       "themePantheon": "goetia",
       "sockets": 4,
       "slots": [
@@ -1877,7 +1877,7 @@
     },
     {
       "id": "rw_goe_lesser_key",
-      "name": "所羅門大鑰匙聖典",
+      "name": "所羅門典",
       "themePantheon": "goetia",
       "sockets": 4,
       "slots": [
@@ -1925,7 +1925,7 @@
     },
     {
       "id": "rw_goe_72_sovereign",
-      "name": "七十二柱星鑰權刃",
+      "name": "七十二真名",
       "themePantheon": "goetia",
       "sockets": 6,
       "slots": [
@@ -1976,7 +1976,7 @@
     },
     {
       "id": "rw_relic_emerald_tablet",
-      "name": "翡翠石板秘錄",
+      "name": "翡翠石板",
       "themePantheon": "relic",
       "sockets": 2,
       "slots": [
@@ -2021,7 +2021,7 @@
     },
     {
       "id": "rw_relic_cretan_maze",
-      "name": "克里特迷宮金盾",
+      "name": "迷宮金盾",
       "themePantheon": "relic",
       "sockets": 2,
       "slots": [
@@ -2066,7 +2066,7 @@
     },
     {
       "id": "rw_relic_solomon_pillars",
-      "name": "所羅門聖殿金柱",
+      "name": "聖殿雙柱",
       "themePantheon": "relic",
       "sockets": 3,
       "slots": [
@@ -2118,7 +2118,7 @@
     },
     {
       "id": "rw_relic_babel_codex",
-      "name": "巴別天塔星語典",
+      "name": "巴別星典",
       "themePantheon": "relic",
       "sockets": 3,
       "slots": [
@@ -2163,7 +2163,7 @@
     },
     {
       "id": "rw_relic_avalon_plate",
-      "name": "阿瓦隆星穹聖鎧",
+      "name": "阿瓦隆鎧",
       "themePantheon": "relic",
       "sockets": 4,
       "slots": [
@@ -2221,7 +2221,7 @@
     },
     {
       "id": "rw_relic_excalibur",
-      "name": "王者之劍・艾克斯卡利伯",
+      "name": "艾克斯卡利伯",
       "themePantheon": "relic",
       "sockets": 4,
       "slots": [
@@ -2273,7 +2273,7 @@
     },
     {
       "id": "rw_relic_longinus",
-      "name": "朗基努斯命運之矛",
+      "name": "朗基努斯之矛",
       "themePantheon": "relic",
       "sockets": 6,
       "slots": [
@@ -2325,7 +2325,7 @@
     },
     {
       "id": "rw_relic_orichalcum_blade",
-      "name": "亞特蘭提斯歐利哈爾孔星刃",
+      "name": "亞特蘭提斯",
       "themePantheon": "relic",
       "sockets": 6,
       "slots": [

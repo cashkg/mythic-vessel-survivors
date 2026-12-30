@@ -3,7 +3,7 @@
   "mythics": [
     {
       "id": "mythic_norse_tyr_blade",
-      "name": "提爾戰神斷刃",
+      "name": "戰神斷刃",
       "baseId": "vessel_blade",
       "slot": "weapon",
       "pantheon": "norse",
@@ -58,7 +58,7 @@
     },
     {
       "id": "mythic_norse_viking_sunstone",
-      "name": "維京太陽石",
+      "name": "冰洲日石",
       "baseId": "aegis_talisman",
       "slot": "offhand",
       "pantheon": "norse",
@@ -121,7 +121,7 @@
     },
     {
       "id": "mythic_norse_jarngreipr",
-      "name": "雅恩格利佩爾鐵手套",
+      "name": "雅恩格利佩爾",
       "baseId": "spirit_gloves",
       "slot": "gloves",
       "pantheon": "norse",
@@ -175,7 +175,7 @@
     },
     {
       "id": "mythic_norse_megingjord",
-      "name": "梅金吉奧德力量腰帶",
+      "name": "梅金吉奧德",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "norse",
@@ -230,7 +230,7 @@
     },
     {
       "id": "mythic_norse_brisingamen",
-      "name": "布里希嘉曼琥珀金鍊",
+      "name": "炎珀之鍊",
       "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": "norse",
@@ -294,7 +294,7 @@
     },
     {
       "id": "mythic_norse_draupnir",
-      "name": "德羅普尼爾九生金戒",
+      "name": "德羅普尼爾",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": "norse",
@@ -349,7 +349,7 @@
     },
     {
       "id": "mythic_norse_bifrost_aegis",
-      "name": "海姆達爾虹橋守望鎧",
+      "name": "虹橋守望",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "norse",
@@ -413,7 +413,7 @@
     },
     {
       "id": "mythic_norse_vidar_boots",
-      "name": "維達爾鐵革戰靴",
+      "name": "維達鐵靴",
       "baseId": "sacred_greaves",
       "slot": "boots",
       "pantheon": "norse",
@@ -477,7 +477,7 @@
     },
     {
       "id": "mythic_norse_mimir_crown",
-      "name": "密米爾智慧古泉冠",
+      "name": "密米爾古泉",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "norse",
@@ -543,7 +543,7 @@
     },
     {
       "id": "mythic_tc87_yggdrasil_heart",
-      "name": "世界樹尤克特拉希爾根心",
+      "name": "世界樹之心",
       "baseId": "sacred_amulet",
       "slot": "amulet",
       "pantheon": "norse",
@@ -621,7 +621,7 @@
     },
     {
       "id": "mythic_east_goujian_sword",
-      "name": "越王勾踐青銅古劍",
+      "name": "越王古劍",
       "baseId": "vessel_blade",
       "slot": "weapon",
       "pantheon": "eastern",
@@ -675,7 +675,7 @@
     },
     {
       "id": "mythic_east_heshi_bi",
-      "name": "和氏璧流雲玉佩",
+      "name": "和氏璧",
       "baseId": "divine_amulet",
       "slot": "amulet",
       "pantheon": "eastern",
@@ -738,7 +738,7 @@
     },
     {
       "id": "mythic_east_huntianling",
-      "name": "哪吒混天綾",
+      "name": "混天綾",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "eastern",
@@ -793,7 +793,7 @@
     },
     {
       "id": "mythic_east_windfire_boots",
-      "name": "風火雙輪履",
+      "name": "風火輪",
       "baseId": "spirit_greaves",
       "slot": "boots",
       "pantheon": "eastern",
@@ -848,7 +848,7 @@
     },
     {
       "id": "mythic_east_kunlun_mirror",
-      "name": "崑崙太虛神鏡",
+      "name": "崑崙鏡",
       "baseId": "spirit_talisman",
       "slot": "offhand",
       "pantheon": "eastern",
@@ -904,7 +904,7 @@
     },
     {
       "id": "mythic_east_qiankun_ring",
-      "name": "乾坤金環戒",
+      "name": "乾坤圈",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": "eastern",
@@ -959,7 +959,7 @@
     },
     {
       "id": "mythic_east_nuwa_crown",
-      "name": "女媧山河社稷圖冠",
+      "name": "山河社稷",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "eastern",
@@ -1023,7 +1023,7 @@
     },
     {
       "id": "mythic_east_imperial_seal",
-      "name": "傳國受命玉璽",
+      "name": "傳國玉璽",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": "eastern",
@@ -1087,7 +1087,7 @@
     },
     {
       "id": "mythic_east_dinghai_bracers",
-      "name": "定海神針玄鐵護腕",
+      "name": "定海玄鐵",
       "baseId": "sacred_gloves",
       "slot": "gloves",
       "pantheon": "eastern",
@@ -1142,7 +1142,7 @@
     },
     {
       "id": "mythic_tc87_taiji_robe",
-      "name": "太極兩儀先天圖袍",
+      "name": "太極袍",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "eastern",
@@ -1220,7 +1220,7 @@
     },
     {
       "id": "mythic_greek_hermes_sandals",
-      "name": "赫耳墨斯羽翼涼鞋",
+      "name": "羽翼涼鞋",
       "baseId": "stride_greaves",
       "slot": "boots",
       "pantheon": "greek",
@@ -1283,7 +1283,7 @@
     },
     {
       "id": "mythic_greek_midas_gloves",
-      "name": "米達斯點金之手",
+      "name": "點金之手",
       "baseId": "conduit_gloves",
       "slot": "gloves",
       "pantheon": "greek",
@@ -1337,7 +1337,7 @@
     },
     {
       "id": "mythic_greek_apollo_starbow",
-      "name": "阿波羅日輪星弓",
+      "name": "日神星弓",
       "baseId": "spirit_blade",
       "slot": "weapon",
       "pantheon": "greek",
@@ -1401,7 +1401,7 @@
     },
     {
       "id": "mythic_greek_aphrodite_girdle",
-      "name": "阿芙蘿黛蒂金絲腰帶",
+      "name": "金絲腰帶",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "greek",
@@ -1456,7 +1456,7 @@
     },
     {
       "id": "mythic_greek_pandora_box",
-      "name": "潘朵拉希望青銅匣",
+      "name": "潘朵拉之盒",
       "baseId": "spirit_talisman",
       "slot": "offhand",
       "pantheon": "greek",
@@ -1511,7 +1511,7 @@
     },
     {
       "id": "mythic_greek_ariadne_ring",
-      "name": "阿里阿德涅迷宮金線戒",
+      "name": "迷宮金線",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": "greek",
@@ -1566,7 +1566,7 @@
     },
     {
       "id": "mythic_greek_hades_helm",
-      "name": "黑帝斯隱身冥盔",
+      "name": "冥王隱盔",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "greek",
@@ -1629,7 +1629,7 @@
     },
     {
       "id": "mythic_greek_antikythera",
-      "name": "安提基特拉星象機械",
+      "name": "青銅星機",
       "baseId": "sacred_amulet",
       "slot": "amulet",
       "pantheon": "greek",
@@ -1693,7 +1693,7 @@
     },
     {
       "id": "mythic_greek_golden_fleece",
-      "name": "金羊毛神輝披甲",
+      "name": "金羊披甲",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "greek",
@@ -1757,7 +1757,7 @@
     },
     {
       "id": "mythic_tc87_moirai_spindle",
-      "name": "摩伊賴命運織梭戒",
+      "name": "命運織梭",
       "baseId": "sacred_signet",
       "slot": "ring",
       "pantheon": "greek",
@@ -1834,7 +1834,7 @@
     },
     {
       "id": "mythic_egypt_tut_dagger",
-      "name": "圖坦卡門隕鐵匕首",
+      "name": "法老隕匕",
       "baseId": "vessel_blade",
       "slot": "weapon",
       "pantheon": "egyptian",
@@ -1888,7 +1888,7 @@
     },
     {
       "id": "mythic_egypt_khepri_scarab",
-      "name": "聖甲蟲凱布利護心印",
+      "name": "聖甲蟲印",
       "baseId": "divine_amulet",
       "slot": "amulet",
       "pantheon": "egyptian",
@@ -1942,7 +1942,7 @@
     },
     {
       "id": "mythic_egypt_horus_eye",
-      "name": "荷魯斯烏賈特真視之眼",
+      "name": "荷魯斯眼",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": "egyptian",
@@ -1997,7 +1997,7 @@
     },
     {
       "id": "mythic_egypt_ankh_key",
-      "name": "安卡永恆生命之鑰",
+      "name": "安卡之鑰",
       "baseId": "spirit_talisman",
       "slot": "offhand",
       "pantheon": "egyptian",
@@ -2051,7 +2051,7 @@
     },
     {
       "id": "mythic_egypt_maat_sash",
-      "name": "瑪阿特真理之羽束帶",
+      "name": "真理之羽",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "egyptian",
@@ -2107,7 +2107,7 @@
     },
     {
       "id": "mythic_egypt_sekhmet_grips",
-      "name": "賽克邁特獅神赤腕",
+      "name": "赤獅神腕",
       "baseId": "spirit_gloves",
       "slot": "gloves",
       "pantheon": "egyptian",
@@ -2162,7 +2162,7 @@
     },
     {
       "id": "mythic_egypt_rosetta_crown",
-      "name": "羅塞塔三語聖碑冠",
+      "name": "羅塞塔冠",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "egyptian",
@@ -2235,7 +2235,7 @@
     },
     {
       "id": "mythic_egypt_anubis_boots",
-      "name": "阿努比斯冥砂行履",
+      "name": "胡狼冥履",
       "baseId": "sacred_greaves",
       "slot": "boots",
       "pantheon": "egyptian",
@@ -2299,7 +2299,7 @@
     },
     {
       "id": "mythic_egypt_dendera_armor",
-      "name": "丹德拉光輝法老鎧",
+      "name": "光輝法老",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "egyptian",
@@ -2364,7 +2364,7 @@
     },
     {
       "id": "mythic_tc87_ra_sundisk",
-      "name": "拉的太陽聖船日盤",
+      "name": "拉之日盤",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": "egyptian",
@@ -2442,7 +2442,7 @@
     },
     {
       "id": "mythic_ang_menorah",
-      "name": "所羅門聖殿七枝金燈臺",
+      "name": "七金燈",
       "baseId": "aegis_talisman",
       "slot": "offhand",
       "pantheon": "angelic",
@@ -2505,7 +2505,7 @@
     },
     {
       "id": "mythic_ang_aaron_rod",
-      "name": "亞倫發芽杏木杖",
+      "name": "亞倫之杖",
       "baseId": "vessel_blade",
       "slot": "weapon",
       "pantheon": "angelic",
@@ -2559,7 +2559,7 @@
     },
     {
       "id": "mythic_ang_urim_thummim",
-      "name": "烏陵與土明祭司胸牌",
+      "name": "決斷胸牌",
       "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": "angelic",
@@ -2613,7 +2613,7 @@
     },
     {
       "id": "mythic_ang_elijah_boots",
-      "name": "以利亞烈火戰車履",
+      "name": "烈火戰履",
       "baseId": "spirit_greaves",
       "slot": "boots",
       "pantheon": "angelic",
@@ -2668,7 +2668,7 @@
     },
     {
       "id": "mythic_ang_ophanim_belt",
-      "name": "座天使六面金輪帶",
+      "name": "座天使輪",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "angelic",
@@ -2723,7 +2723,7 @@
     },
     {
       "id": "mythic_ang_david_harp_grips",
-      "name": "大衛金豎琴護手",
+      "name": "大衛金琴",
       "baseId": "spirit_gloves",
       "slot": "gloves",
       "pantheon": "angelic",
@@ -2777,7 +2777,7 @@
     },
     {
       "id": "mythic_ang_deadsea_crown",
-      "name": "死海光之子古卷冕",
+      "name": "死海光冕",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "angelic",
@@ -2841,7 +2841,7 @@
     },
     {
       "id": "mythic_ang_jacob_ring",
-      "name": "雅各天梯星辰戒",
+      "name": "雅各天梯",
       "baseId": "sacred_signet",
       "slot": "ring",
       "pantheon": "angelic",
@@ -2896,7 +2896,7 @@
     },
     {
       "id": "mythic_ang_michael_armor",
-      "name": "米迦勒六翼聖裁鎧",
+      "name": "六翼聖裁",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "angelic",
@@ -2960,7 +2960,7 @@
     },
     {
       "id": "mythic_tc87_ark_covenant",
-      "name": "金約櫃至聖神璽",
+      "name": "黃金約櫃",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": "angelic",
@@ -3038,7 +3038,7 @@
     },
     {
       "id": "mythic_jp_uchide_sash",
-      "name": "打出小槌幸運帶",
+      "name": "打出小槌",
       "baseId": "conduit_belt",
       "slot": "belt",
       "pantheon": "japanese",
@@ -3092,7 +3092,7 @@
     },
     {
       "id": "mythic_jp_tamatebako",
-      "name": "浦島玉手箱",
+      "name": "玉手箱",
       "baseId": "aegis_talisman",
       "slot": "offhand",
       "pantheon": "japanese",
@@ -3155,7 +3155,7 @@
     },
     {
       "id": "mythic_jp_magatama",
-      "name": "八尺瓊曲玉",
+      "name": "八尺瓊玉",
       "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": "japanese",
@@ -3210,7 +3210,7 @@
     },
     {
       "id": "mythic_jp_ame_no_habakiri",
-      "name": "天羽羽斬十拳神劍",
+      "name": "天羽羽斬",
       "baseId": "spirit_blade",
       "slot": "weapon",
       "pantheon": "japanese",
@@ -3273,7 +3273,7 @@
     },
     {
       "id": "mythic_jp_sesshoseki",
-      "name": "殺生石妖霧指環",
+      "name": "殺生石",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": "japanese",
@@ -3328,7 +3328,7 @@
     },
     {
       "id": "mythic_jp_tengu_boots",
-      "name": "大天狗羽團扇履",
+      "name": "天狗羽履",
       "baseId": "spirit_greaves",
       "slot": "boots",
       "pantheon": "japanese",
@@ -3391,7 +3391,7 @@
     },
     {
       "id": "mythic_jp_himiko_mirror",
-      "name": "卑彌呼三角緣神獸鏡",
+      "name": "神獸鏡",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": "japanese",
@@ -3455,7 +3455,7 @@
     },
     {
       "id": "mythic_jp_masamune_grips",
-      "name": "名工正宗籠手",
+      "name": "正宗籠手",
       "baseId": "sacred_gloves",
       "slot": "gloves",
       "pantheon": "japanese",
@@ -3509,7 +3509,7 @@
     },
     {
       "id": "mythic_jp_genji_armor",
-      "name": "源氏八龍月數鎧",
+      "name": "源氏八龍",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "japanese",
@@ -3572,7 +3572,7 @@
     },
     {
       "id": "mythic_tc87_amaterasu_crown",
-      "name": "天照高天原日輪冠",
+      "name": "天照日冠",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "japanese",
@@ -3650,7 +3650,7 @@
     },
     {
       "id": "mythic_ind_cintamani",
-      "name": "摩尼如意寶珠戒",
+      "name": "摩尼寶珠",
       "baseId": "conduit_signet",
       "slot": "ring",
       "pantheon": "indian",
@@ -3704,7 +3704,7 @@
     },
     {
       "id": "mythic_ind_amrita",
-      "name": "不滅甘露金瓶",
+      "name": "甘露金瓶",
       "baseId": "aegis_talisman",
       "slot": "offhand",
       "pantheon": "indian",
@@ -3759,7 +3759,7 @@
     },
     {
       "id": "mythic_ind_garuda_bracers",
-      "name": "迦樓羅金羽護腕",
+      "name": "金翅神腕",
       "baseId": "spirit_gloves",
       "slot": "gloves",
       "pantheon": "indian",
@@ -3813,7 +3813,7 @@
     },
     {
       "id": "mythic_ind_hanuman_boots",
-      "name": "哈努曼金剛行者履",
+      "name": "神猴金履",
       "baseId": "spirit_greaves",
       "slot": "boots",
       "pantheon": "indian",
@@ -3868,7 +3868,7 @@
     },
     {
       "id": "mythic_ind_sumeru_mala",
-      "name": "須彌百八菩提念珠",
+      "name": "菩提念珠",
       "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": "indian",
@@ -3932,7 +3932,7 @@
     },
     {
       "id": "mythic_ind_ashoka_belt",
-      "name": "阿育王法輪金帶",
+      "name": "阿育法輪",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": "indian",
@@ -3995,7 +3995,7 @@
     },
     {
       "id": "mythic_ind_delhi_armor",
-      "name": "德里不鏽玄鐵鎧",
+      "name": "不鏽玄鐵",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "indian",
@@ -4059,7 +4059,7 @@
     },
     {
       "id": "mythic_ind_shiva_crown",
-      "name": "濕婆第三隻眼寶冠",
+      "name": "三眼寶冠",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "indian",
@@ -4123,7 +4123,7 @@
     },
     {
       "id": "mythic_ind_karna_ring",
-      "name": "卡爾納黃金神耳環戒",
+      "name": "卡爾納耳戒",
       "baseId": "sacred_signet",
       "slot": "ring",
       "pantheon": "indian",
@@ -4177,7 +4177,7 @@
     },
     {
       "id": "mythic_tc87_sudarshana",
-      "name": "善見神輪蘇達爾沙那",
+      "name": "善見神輪",
       "baseId": "sacred_blade",
       "slot": "weapon",
       "pantheon": "indian",
@@ -4256,7 +4256,7 @@
     },
     {
       "id": "mythic_goe_almadel",
-      "name": "阿耳瑪德爾白蠟星盤",
+      "name": "白蠟星盤",
       "baseId": "aegis_talisman",
       "slot": "offhand",
       "pantheon": "goetia",
@@ -4310,7 +4310,7 @@
     },
     {
       "id": "mythic_goe_baghdad_battery",
-      "name": "巴格達陶瓶古電瓶",
+      "name": "巴格達瓶",
       "baseId": "conduit_belt",
       "slot": "belt",
       "pantheon": "goetia",
@@ -4364,7 +4364,7 @@
     },
     {
       "id": "mythic_goe_pentagram_ring",
-      "name": "所羅門五芒星金戒",
+      "name": "五芒星戒",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": "goetia",
@@ -4418,7 +4418,7 @@
     },
     {
       "id": "mythic_goe_triaprima_gloves",
-      "name": "賢者三原質煉金手套",
+      "name": "煉金秘手",
       "baseId": "spirit_gloves",
       "slot": "gloves",
       "pantheon": "goetia",
@@ -4474,7 +4474,7 @@
     },
     {
       "id": "mythic_goe_paimon_boots",
-      "name": "帕蒙金鈴星步履",
+      "name": "帕蒙金鈴",
       "baseId": "spirit_greaves",
       "slot": "boots",
       "pantheon": "goetia",
@@ -4529,7 +4529,7 @@
     },
     {
       "id": "mythic_goe_buer_amulet",
-      "name": "布耶爾星辰藥草鍊",
+      "name": "星草魔鍊",
       "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": "goetia",
@@ -4585,7 +4585,7 @@
     },
     {
       "id": "mythic_goe_asmodeus_staff",
-      "name": "阿斯莫德獄焰星權杖",
+      "name": "獄焰星杖",
       "baseId": "sacred_blade",
       "slot": "weapon",
       "pantheon": "goetia",
@@ -4649,7 +4649,7 @@
     },
     {
       "id": "mythic_goe_stolas_robe",
-      "name": "斯托拉斯星宮秘法袍",
+      "name": "星宮法袍",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": "goetia",
@@ -4713,7 +4713,7 @@
     },
     {
       "id": "mythic_goe_bael_crown",
-      "name": "巴力三重王冠",
+      "name": "三重王冠",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": "goetia",
@@ -4777,7 +4777,7 @@
     },
     {
       "id": "mythic_tc87_solomon_vessel",
-      "name": "所羅門黃銅封印壺",
+      "name": "黃銅封",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": "goetia",
@@ -4855,7 +4855,7 @@
     },
     {
       "id": "mythic_r_damascus_blade",
-      "name": "大馬士革烏茲鋼短刃",
+      "name": "大馬士短刃",
       "baseId": "vessel_blade",
       "slot": "weapon",
       "pantheon": null,
@@ -4910,7 +4910,7 @@
     },
     {
       "id": "mythic_r_alexandria_lamp",
-      "name": "亞歷山大燈塔火種燈",
+      "name": "燈塔聖火",
       "baseId": "aegis_talisman",
       "slot": "offhand",
       "pantheon": null,
@@ -4964,7 +4964,7 @@
     },
     {
       "id": "mythic_r_silkroad_hood",
-      "name": "絲路青金旅者兜",
+      "name": "青金旅兜",
       "baseId": "crown_circlet",
       "slot": "helm",
       "pantheon": null,
@@ -5018,7 +5018,7 @@
     },
     {
       "id": "mythic_r_gopher_armor",
-      "name": "挪亞歌斐木護身甲",
+      "name": "歌斐方舟",
       "baseId": "shroud_vestment",
       "slot": "armor",
       "pantheon": null,
@@ -5072,7 +5072,7 @@
     },
     {
       "id": "mythic_r_phoenician_sash",
-      "name": "腓尼基紫金商隊帶",
+      "name": "紫金商隊",
       "baseId": "conduit_belt",
       "slot": "belt",
       "pantheon": null,
@@ -5126,7 +5126,7 @@
     },
     {
       "id": "mythic_r_nazca_boots",
-      "name": "納斯卡星軌行者履",
+      "name": "納斯卡行者",
       "baseId": "stride_greaves",
       "slot": "boots",
       "pantheon": null,
@@ -5180,7 +5180,7 @@
     },
     {
       "id": "mythic_r_atlantis_scale",
-      "name": "亞特蘭提斯海潮鱗甲",
+      "name": "海潮鱗甲",
       "baseId": "spirit_vestment",
       "slot": "armor",
       "pantheon": null,
@@ -5243,7 +5243,7 @@
     },
     {
       "id": "mythic_r_crystal_skull",
-      "name": "馬雅水晶頭骨",
+      "name": "水晶頭骨",
       "baseId": "spirit_circlet",
       "slot": "helm",
       "pantheon": null,
@@ -5297,7 +5297,7 @@
     },
     {
       "id": "mythic_r_sumer_gauntlets",
-      "name": "蘇美爾王表泥板手甲",
+      "name": "泥板手甲",
       "baseId": "spirit_gloves",
       "slot": "gloves",
       "pantheon": null,
@@ -5351,7 +5351,7 @@
     },
     {
       "id": "mythic_r_inca_sundisk",
-      "name": "印加黃金太陽盤",
+      "name": "印加日盤",
       "baseId": "spirit_talisman",
       "slot": "offhand",
       "pantheon": null,
@@ -5405,7 +5405,7 @@
     },
     {
       "id": "mythic_r_phaistos_disc",
-      "name": "菲斯托斯謎紋圓盤鍊",
+      "name": "謎紋圓盤",
       "baseId": "spirit_amulet",
       "slot": "amulet",
       "pantheon": null,
@@ -5459,7 +5459,7 @@
     },
     {
       "id": "mythic_r_babylon_garden_ring",
-      "name": "巴比倫空中花園金戒",
+      "name": "空中花園",
       "baseId": "spirit_signet",
       "slot": "ring",
       "pantheon": null,
@@ -5514,7 +5514,7 @@
     },
     {
       "id": "mythic_r_stonehenge_belt",
-      "name": "巨石陣夏至日環腰帶",
+      "name": "夏至石環",
       "baseId": "spirit_belt",
       "slot": "belt",
       "pantheon": null,
@@ -5568,7 +5568,7 @@
     },
     {
       "id": "mythic_r_rhongomyniad",
-      "name": "朗戈米尼亞德斷甲長槍",
+      "name": "斷甲聖槍",
       "baseId": "spirit_blade",
       "slot": "weapon",
       "pantheon": null,
@@ -5623,7 +5623,7 @@
     },
     {
       "id": "mythic_r_excalibur_scabbard",
-      "name": "亞瑟王者之劍鞘",
+      "name": "王者劍鞘",
       "baseId": "sacred_belt",
       "slot": "belt",
       "pantheon": null,
@@ -5687,7 +5687,7 @@
     },
     {
       "id": "mythic_r_avalon_boots",
-      "name": "阿瓦隆迷霧神履",
+      "name": "迷霧神履",
       "baseId": "sacred_greaves",
       "slot": "boots",
       "pantheon": null,
@@ -5743,7 +5743,7 @@
     },
     {
       "id": "mythic_r_palladium",
-      "name": "特洛伊帕拉迪昂護符",
+      "name": "特洛伊護符",
       "baseId": "sacred_amulet",
       "slot": "amulet",
       "pantheon": null,
@@ -5807,7 +5807,7 @@
     },
     {
       "id": "mythic_r_voynich_manuscript",
-      "name": "伏尼契植物星圖手稿",
+      "name": "伏尼契手稿",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": null,
@@ -5871,7 +5871,7 @@
     },
     {
       "id": "mythic_r_thule_resonance_blade",
-      "name": "圖勒極北神機共振刃",
+      "name": "極光轟鳴",
       "baseId": "sacred_blade",
       "slot": "weapon",
       "pantheon": null,
@@ -5935,7 +5935,7 @@
     },
     {
       "id": "mythic_r_corinthian_claws",
-      "name": "科林斯青銅雷爪手",
+      "name": "青銅雷爪",
       "baseId": "sacred_gloves",
       "slot": "gloves",
       "pantheon": null,
@@ -5989,7 +5989,7 @@
     },
     {
       "id": "mythic_tc87_eldorado_crown",
-      "name": "黃金國度雙孔王冠",
+      "name": "黃金國度",
       "baseId": "sacred_circlet",
       "slot": "helm",
       "pantheon": null,
@@ -6062,7 +6062,7 @@
     },
     {
       "id": "mythic_tc87_atlantis_orichalcum",
-      "name": "亞特蘭提斯山銅永恆鎧",
+      "name": "山銅永恆",
       "baseId": "sacred_vestment",
       "slot": "armor",
       "pantheon": null,
@@ -6137,7 +6137,7 @@
     },
     {
       "id": "mythic_tc87_holy_grail",
-      "name": "聖杯（格拉爾聖爵）",
+      "name": "聖杯",
       "baseId": "sacred_talisman",
       "slot": "offhand",
       "pantheon": null,
@@ -6213,7 +6213,7 @@
     },
     {
       "id": "mythic_tc87_philosopher_stone",
-      "name": "賢者之石（紅獅哲人石）",
+      "name": "賢者之石",
       "baseId": "sacred_signet",
       "slot": "ring",
       "pantheon": null,
