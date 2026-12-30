@@ -20,7 +20,7 @@ import {
 } from "./loot.js";
 import { collectMercAuraBonuses, computeMercStats, createDefaultMercState } from "./mercenary.js";
 import { RULES_VERSION, createBuildSnapshot, createRunTelemetry, generateItemUid, isDevBotUnlocked } from "./onlinePrep.js";
-import { getCoreStatModifiers, initPantheonCore } from "./pantheonCore.js";
+import { getCoreStatModifiers, getTreePassiveSum, hasTreePassiveFlag, initPantheonCore } from "./pantheonCore.js";
 import { getCharacterBonusSkillPoints, getCharacterQuestBonuses } from "./quests.js";
 
 export const GAME_STATES = Object.freeze({
@@ -859,7 +859,10 @@ export function computeHeroStats(persistent, run, data) {
   const mercAura = collectMercAuraBonuses(char, run, data);
   stats.mercAura = mercAura;
   if (mercAura.active) {
-    const shareMult = 1 + (stats.specialEffects.mercAuraShareBonus || 0);
+    const shareMult =
+      1 +
+      (stats.specialEffects.mercAuraShareBonus || 0) +
+      getTreePassiveSum(char, data, "mercAuraBoostPct", stats);
     for (const [k, v] of Object.entries(mercAura.bonuses || {})) {
       if (k === "allSkillLevel") {
         const rounded = Math.round(v);
@@ -877,6 +880,36 @@ export function computeHeroStats(persistent, run, data) {
     stats.extraOrbitCount += mercAura.special?.extraOrbitCount || 0;
     stats.orbitSpeedBonus += (mercAura.special?.orbitSpeedBonus || 0) * shareMult;
     stats.burstEchoChance += (mercAura.special?.burstEchoChance || 0) * shareMult;
+  }
+
+  // 主動領域光環（霜鐵戰旗護甲/回血、太極圖減傷）與技能增益 run.skillBuffs
+  if (run?.player && run.domains?.length > 0) {
+    const px = run.player.x;
+    const py = run.player.y;
+    for (const dm of run.domains) {
+      if (Math.hypot(px - dm.x, py - dm.y) <= dm.radius) {
+        if (dm.allyArmor > 0) stats.armor += dm.allyArmor;
+        if (dm.allyRegen > 0) stats.hpRegen += dm.allyRegen;
+        if (dm.allyDamageRed > 0) stats.damageReductionPct += dm.allyDamageRed;
+      }
+    }
+  }
+  if (run?.skillBuffs?.length > 0) {
+    for (const bf of run.skillBuffs) {
+      if (!bf || bf.timer <= 0) continue;
+      if (bf.armorBonus) stats.armor += bf.armorBonus;
+      if (bf.critChanceBonus) stats.critChance += bf.critChanceBonus;
+      if (bf.critDamageBonus) stats.critDamage += bf.critDamageBonus;
+      if (bf.moveSpeedBonus) stats.moveSpeed += bf.moveSpeedBonus;
+      if (bf.attackSpeedBonus) stats.attackSpeedPct += bf.attackSpeedBonus;
+      if (bf.damageBonus) stats.damagePct += bf.damageBonus;
+      if (bf.allyDamageRed) stats.damageReductionPct += bf.allyDamageRed;
+      if (bf.luckyMfBonus) stats.magicFind += bf.luckyMfBonus;
+      if (bf.ascendMerc && !run.merc?.alive) {
+        stats.damagePct += 0.25;
+        stats.attackSpeedPct += 0.20;
+      }
+    }
   }
 
   // 八大神系核心機制與八族血脈微天賦補正（帶入 specialEffects 連動）
@@ -1021,7 +1054,15 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   if (skillDef.pattern === "projectile") {
     const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0) + (skillDef.id === "norse_c9" ? (se.spearRainExtraCount || 0) : 0);
     const count = p.maxCount ? Math.min(p.maxCount + (skillDef.id === "norse_c9" ? (se.spearRainExtraCount || 0) : 0), rawCount) : rawCount;
-    const bounces = (b.bounces || 0) + (p.bouncesEvery ? Math.floor(delta / p.bouncesEvery) : 0) + (skillDef.id === "norse_a1" ? (se.hammerExtraBounces || 0) : 0);
+    let extraHammerBounces = 0;
+    if (skillDef.id === "norse_a1" && (treeRanks?.norse_a7 || 0) > 0) {
+      const a7Def = data.maps.skills.get("norse_a7");
+      const every = a7Def?.passiveTriggers?.extraHammerBounceEvery || 0;
+      if (every > 0) {
+        extraHammerBounces = Math.floor((Math.max(0, Math.round(Number(treeRanks.norse_a7) || 0)) + pantheonBonusLvl) / every);
+      }
+    }
+    const bounces = (b.bounces || 0) + (p.bouncesEvery ? Math.floor(delta / p.bouncesEvery) : 0) + (skillDef.id === "norse_a1" ? (se.hammerExtraBounces || 0) + extraHammerBounces : 0);
     const pierce = (b.pierce || 0) + (p.pierceEvery ? Math.floor(delta / p.pierceEvery) : 0) + (skillDef.id === "greek_a1" ? (se.arrowExtraPierce || 0) : 0);
     const splitBonus =
       (skillDef.id === "eastern_a2" ? (se.swordExtraSplit || 0) : 0) +
@@ -1064,6 +1105,18 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
     if ((skillDef.id === "angelic_a1" || skillDef.id === "angelic_a2" || b.edictType) && se.extraEdictSlots) {
       maxCount += se.extraEdictSlots;
     }
+    if (b.edictType && (treeRanks?.angelic_a7 || 0) > 0) {
+      const a7Def = data.maps.skills.get("angelic_a7");
+      if (a7Def?.passiveTriggers?.dualEdictUnlock) maxCount += 1;
+    }
+    let bonusDomDur = 0;
+    if (skillDef.pantheon === "egyptian" && (treeRanks?.egyptian_b6 || 0) > 0) {
+      const b6Def = data.maps.skills.get("egyptian_b6");
+      const perR = b6Def?.passiveTriggers?.domainDurationBonus || 0;
+      if (perR > 0) {
+        bonusDomDur = Math.min(12, perR * (Math.max(0, Math.round(Number(treeRanks.egyptian_b6) || 0)) + pantheonBonusLvl));
+      }
+    }
     return {
       ...b,
       effectiveLevel: level,
@@ -1072,7 +1125,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
       cooldown: Math.max(0.8, ((b.cooldown || 4.0) + (p.cooldown || 0) * delta) * cdMult),
       radius: ((b.radius || 140) + (p.radius || 0) * delta) * radMult,
-      duration: (b.duration || 5.0) + (p.duration || 0) * delta,
+      duration: (b.duration || 5.0) + (p.duration || 0) * delta + bonusDomDur,
       tickInterval: Math.max(0.2, (b.tickInterval || 0.55) / Math.max(1, Math.min(1.5, aspdMult))),
       maxCount,
       burnDamagePerTick: (b.burnDamagePerTick || 0) > 0 ? (b.burnDamagePerTick + (p.burnDamagePerTick || 0) * delta) * dmgMult : 0,
@@ -1086,7 +1139,15 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
     const rawCount = (b.count || 1) + (p.countEvery ? Math.floor(delta / p.countEvery) : 0) + capBonus;
     const count = p.maxCount ? Math.min(p.maxCount + capBonus, rawCount) : rawCount;
     const minionDmgMult = dmgMult * (1 + (heroStats.minionDmgPct || 0));
-    const minionHpMult = 1 + (heroStats.minionHpPct || 0);
+    const minionHpMult = (1 + (heroStats.minionHpPct || 0)) * (b.tanky ? 1.35 : 1);
+    let ankhCdDiv = 1;
+    if (skillDef.pantheon === "egyptian" && (treeRanks?.egyptian_a8 || 0) > 0) {
+      const a8Def = data.maps.skills.get("egyptian_a8");
+      const boost = a8Def?.passiveTriggers?.ankhRespawnBoost || 0;
+      if (boost > 0) {
+        ankhCdDiv = 1 + Math.min(1.5, boost * (Math.max(0, Math.round(Number(treeRanks.egyptian_a8) || 0)) + pantheonBonusLvl));
+      }
+    }
     return {
       ...b,
       effectiveLevel: level,
@@ -1095,7 +1156,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       count,
       damage: ((b.damage || 18) + (p.damage || 0) * delta) * minionDmgMult,
       hp: Math.round(((b.hp || 120) + (p.hp || 0) * delta) * minionHpMult),
-      cooldown: Math.max(2.0, ((b.cooldown || 7.0) + (p.cooldown || 0) * delta) * cdrMult),
+      cooldown: Math.max(2.0, ((b.cooldown || 7.0) + (p.cooldown || 0) * delta) * cdrMult / ankhCdDiv),
       duration: b.duration || 999,
       speed: b.speed || 170,
       radius: b.radius || 15,
@@ -1128,11 +1189,29 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   }
 
   if (skillDef.pattern === "tether") {
-    const linkBonus = !b.symbiotic ? (se.tetherMaxBonus || 0) : 0;
+    let extraTetherLinks = 0;
+    let shareBonusTree = 0;
+    if (!b.symbiotic && treeRanks) {
+      if ((treeRanks.greek_c4 || 0) > 0) {
+        const c4Def = data.maps.skills.get("greek_c4");
+        const every = c4Def?.passiveTriggers?.extraTetherEvery || 0;
+        if (every > 0) {
+          extraTetherLinks = Math.floor((Math.max(0, Math.round(Number(treeRanks.greek_c4) || 0)) + pantheonBonusLvl) / every);
+        }
+      }
+      if ((treeRanks.greek_c7 || 0) > 0) {
+        const c7Def = data.maps.skills.get("greek_c7");
+        const perR = c7Def?.passiveTriggers?.fateShareBonus || 0;
+        if (perR > 0) {
+          shareBonusTree = perR * (Math.max(0, Math.round(Number(treeRanks.greek_c7) || 0)) + pantheonBonusLvl);
+        }
+      }
+    }
+    const linkBonus = !b.symbiotic ? (se.tetherMaxBonus || 0) + extraTetherLinks : 0;
     const rawLinks = (b.maxLinks || 2) + (p.maxLinksEvery ? Math.floor(delta / p.maxLinksEvery) : 0) + linkBonus;
     const symDmg = b.symbiotic ? (1 + (se.symbioticDmgBonus || 0)) : 1;
     const symWidth = b.symbiotic ? (1 + (se.symbioticWidthPct || 0)) : 1;
-    const shareBase = Math.min(0.85, (b.sharePct || 0.45) + (p.sharePct || 0) * delta);
+    const shareBase = Math.min(0.75, (b.sharePct || 0.45) + (p.sharePct || 0) * delta + shareBonusTree);
     const sharePct = !b.symbiotic && se.tetherShareFloor ? Math.max(shareBase, se.tetherShareFloor) : shareBase;
     return {
       ...b,
@@ -1579,6 +1658,9 @@ export function createRunState(persistent, stageId, data, options = {}) {
     decals: [],
     shrines: [],
     shrineBuffs: [],
+    skillBuffs: [],
+    delayedBursts: [],
+    zodiacClockAngle: 0,
     goblins: [],
     shrineTimer: eventsCfg.shrines?.initialDelay ?? 10,
     goblinTimer: eventsCfg.treasureGoblin?.initialDelay ?? 16,

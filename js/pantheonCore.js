@@ -36,7 +36,7 @@ function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function getTreePassiveSum(char, data, triggerKey, heroStats = null) {
+export function getTreePassiveSum(char, data, triggerKey, heroStats = null) {
   if (!char?.treeRanks) return 0;
   const bonusLvl = Math.max(0, heroStats?.skillLevelsByPantheon?.[char.pantheonId] || 0);
   let sum = 0;
@@ -52,7 +52,7 @@ function getTreePassiveSum(char, data, triggerKey, heroStats = null) {
   return sum;
 }
 
-function hasTreePassiveFlag(char, data, triggerKey) {
+export function hasTreePassiveFlag(char, data, triggerKey) {
   if (!char?.treeRanks) return false;
   for (const node of data.maps.treeNodesByPantheon.get(char.pantheonId) || []) {
     if (node.nodeType !== "passive" || !node.passiveTriggers) continue;
@@ -123,6 +123,10 @@ export function initPantheonCore(run, char, data) {
     },
     trailCooldown: 0,
     cleanseTimer: 3.0,
+    edictViolationCounter: 0,
+    mercReflectIcd: 0,
+    scarabCounterCd: 0,
+    frostShatterCd: 0,
     lastStatSig: "",
     coreTriggersCount: 0,
   };
@@ -304,9 +308,23 @@ export function addCoreGauge(engine, appState, amount, callbacks = {}) {
   const se = run.heroStats?.specialEffects || {};
   let mult = 1 + (se[`${core.pantheonId}CoreChargePct`] || 0) + (se.coreChargeBonusPct || 0);
 
-  if (core.id === "thunder_charge") mult += getTreePassiveSum(char, data, "thunderChargeMult", run.heroStats);
+  if (core.id === "thunder_charge") {
+    mult += getTreePassiveSum(char, data, "thunderChargeMult", run.heroStats);
+    if (run.player && run.domains?.length > 0) {
+      for (const dm of run.domains) {
+        if (dm.thunderAura > 0 && Math.hypot(run.player.x - dm.x, run.player.y - dm.y) <= dm.radius) {
+          mult += dm.thunderAura;
+        }
+      }
+    }
+  }
   if (core.id === "tribulation") mult += getTreePassiveSum(char, data, "spiritGainMult", run.heroStats);
-  if (core.id === "maat_scale") mult += se.scaleSpeedPct || 0;
+  if (core.id === "maat_scale") {
+    mult += se.scaleSpeedPct || 0;
+    for (const bf of run.skillBuffs || []) {
+      if (bf.timer > 0 && bf.sinMult > 1) mult *= bf.sinMult;
+    }
+  }
   if (core.id === "laurel_streak") {
     mult += getTreePassiveSum(char, data, "laurelGainMult", run.heroStats);
     if (core.microTalentId === "mt_star_laurel") mult += 0.18;
@@ -602,14 +620,21 @@ export function setIndianStance(run, stanceId, char, data, engine = null, appSta
     const px = run.player.x;
     const py = run.player.y;
     const baseDmg = 55 * (1 + (run.heroStats?.damagePct || 0) + (run.heroStats?.pantheonDamageBonus?.indian || 0));
-    if (se.stancePulseGuaranteedCrit) {
-      run.effects.push({ type: "burst_ring", x: px, y: py, radius: 175, color: "#fde047", secondaryColor: "#2dd4bf", pantheon: "indian", life: 0.35, maxLife: 0.35 });
+    const hasPulsePassive = hasTreePassiveFlag(char, data, "stancePulseDmgPct");
+    if (hasPulsePassive || se.stancePulseGuaranteedCrit || core.stance) {
+      const pulseAmp = 1 + getTreePassiveSum(char, data, "stancePulseDmgPct", run.heroStats);
+      const pulseCrit = se.stancePulseGuaranteedCrit ? 1.0 : (run.heroStats.critChance + 0.10);
+      const stColor = STANCE_META[stanceId]?.color || "#2dd4bf";
+      run.effects.push({ type: "burst_ring", x: px, y: py, radius: 175, color: stColor, secondaryColor: "#fde047", pantheon: "indian", life: 0.35, maxLife: 0.35 });
       for (let i = run.enemies.length - 1; i >= 0; i--) {
         const e = run.enemies[i];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - px, e.y - py) <= 175 + e.radius) {
-          engine._dealDamage(appState, e, baseDmg * 1.15, 1.0, px, py, 90, "#fde047", callbacks, { skipCoreEvent: true });
+          engine._dealDamage(appState, e, baseDmg * 1.15 * pulseAmp, pulseCrit, px, py, 90, stColor, callbacks, { skipCoreEvent: true });
         }
+      }
+      if (hasPulsePassive) {
+        addCoreGauge(engine, appState, 6, callbacks);
       }
     }
     if (se.stanceTriggerFourArms && engine._strikeRandomBolts) {
@@ -640,6 +665,9 @@ export function updatePantheonCore(engine, appState, dt, callbacks = {}) {
   if (core.laurelDropImmunityTimer > 0) core.laurelDropImmunityTimer = Math.max(0, core.laurelDropImmunityTimer - dt);
   if (core.covenantCd > 0) core.covenantCd = Math.max(0, core.covenantCd - dt);
   if (core.shikiComboCd > 0) core.shikiComboCd = Math.max(0, core.shikiComboCd - dt);
+  if (core.mercReflectIcd > 0) core.mercReflectIcd = Math.max(0, core.mercReflectIcd - dt);
+  if (core.scarabCounterCd > 0) core.scarabCounterCd = Math.max(0, core.scarabCounterCd - dt);
+  if (core.frostShatterCd > 0) core.frostShatterCd = Math.max(0, core.frostShatterCd - dt);
   if (core.retainedStanceTimer > 0) core.retainedStanceTimer = Math.max(0, core.retainedStanceTimer - dt);
   if (core.id === "seven_chakras" && se.chakraMinFloor > 0) {
     const floor = clamp(Math.round(se.chakraMinFloor), 0, 7);
@@ -713,7 +741,8 @@ export function updatePantheonCore(engine, appState, dt, callbacks = {}) {
     if (hasRavens) {
       core.ravenTimer -= dt;
       if (core.ravenTimer <= 0) {
-        core.ravenTimer = (char?.treeRanks?.norse_c3 || 0) >= 1 ? 2.1 : 3.4;
+        const dblRaven = Boolean(run.skillBuffs?.some((b) => b.timer > 0 && b.doubleRavenLoot));
+        core.ravenTimer = ((char?.treeRanks?.norse_c3 || 0) >= 1 ? 2.1 : 3.4) * (dblRaven ? 0.5 : 1);
         const target = engine?._findPriorityEnemy?.(run, 420);
         if (target) {
           const ravenDmg = (22 + (run.level - 1) * 4) * (1 + (heroStats.damagePct || 0) + getTreePassiveSum(char, data, "thoughtRavenDmgPct", heroStats));
@@ -898,7 +927,8 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
     else if (core.id === "seven_chakras") addCoreGauge(engine, appState, 1.3, callbacks);
     else if (core.id === "conjunction") addCoreGauge(engine, appState, 1.0, callbacks);
     else if (core.id === "maat_scale" && (payload.sinAdd > 0 || (payload.fromMinion && hasTreePassiveFlag(char, data, "minionAddsSin")))) {
-      const add = payload.sinAdd || getTreePassiveSum(char, data, "minionAddsSin", run.heroStats);
+      let add = payload.sinAdd || getTreePassiveSum(char, data, "minionAddsSin", run.heroStats);
+      if (enemy?.sinDoubleUntil > run.elapsed) add *= 2;
       addCoreGauge(engine, appState, add, callbacks);
     }
 
@@ -969,6 +999,22 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
     if (core.id === "hyakki_spirit") addCoreGauge(engine, appState, enemy.isElite ? 12 : 4.2, callbacks);
     if (core.id === "seven_chakras") addCoreGauge(engine, appState, enemy.isElite ? 10 : 2.8, callbacks);
     if (core.id === "thunder_charge") addCoreGauge(engine, appState, 2.2, callbacks);
+
+    // 北歐記憶黑鴉銜寶（norse_c3 + norse_c10 doubleRavenLoot）
+    const memChance = getTreePassiveSum(char, data, "memoryRavenTreasureChance", run.heroStats);
+    const dblRaven = Boolean(run.skillBuffs?.some((b) => b.timer > 0 && b.doubleRavenLoot));
+    if ((enemy.isElite || enemy.isBoss) && (memChance > 0 || dblRaven)) {
+      const effChance = Math.min(0.95, (memChance > 0 ? memChance : 0.25) * (dblRaven ? 2 : 1));
+      if (Math.random() < effChance) {
+        const amt = (enemy.isBoss ? 50 : 20) * (dblRaven ? 2 : 1);
+        appState.persistent.shared.currencies.gold = (appState.persistent.shared.currencies.gold || 0) + amt;
+        run.goldEarned = (run.goldEarned || 0) + amt;
+        engine._pushText?.(run, enemy.x, enemy.y - 34, `記憶鴉銜寶 +${amt}金`, "#bae6fd", false);
+        if (Math.random() < (dblRaven ? 0.5 : 0.25)) {
+          engine._spawnBonusRavenRune?.(run, enemy, data);
+        }
+      }
+    }
 
     // 北歐雙鴉銜寶率（奧丁獨眼金戒 / 阿薩終戰 3pc）
     if (se.ravenLootBonus > 0 && (enemy.isElite || enemy.isBoss || Math.random() < 0.2) && Math.random() < se.ravenLootBonus) {
@@ -1086,6 +1132,33 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
       const thunderAmp = 1 + (se.edictThunderDmgBonus || 0);
       run.effects.push({ type: "bolt", x: enemy.x, y: enemy.y, radius: 42, color: "#fef08a", secondaryColor: "#ffffff", pantheon: "angelic", life: 0.25, maxLife: 0.25 });
       engine._dealDamage(appState, enemy, 26 * thunderAmp * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, enemy.x, enemy.y, 0, "#fef08a", callbacks, { skipCoreEvent: true });
+      // angelic_a8 熾焰罰柱：違規滿 5 次自動降下聖光罰柱
+      if ((char?.treeRanks?.angelic_a8 || 0) >= 1) {
+        core.edictViolationCounter = (core.edictViolationCounter || 0) + 1;
+        if (core.edictViolationCounter >= 5) {
+          core.edictViolationCounter = 0;
+          run.domains.push({
+            id: `pil_${Math.random().toString(36).slice(2, 7)}`,
+            skillId: "angelic_a8",
+            pantheon: "angelic",
+            x: enemy.x,
+            y: enemy.y,
+            radius: 115,
+            life: 1.6,
+            maxLife: 1.6,
+            tickInterval: 0.4,
+            tickTimer: 0.05,
+            damage: 64 * (1 + (run.heroStats?.damagePct || 0)),
+            critChance: run.heroStats?.critChance || 0.1,
+            color: "#fef08a",
+            secondaryColor: "#ffffff",
+            element: "holy",
+            trackBoss: Boolean(enemy.isBoss),
+            pillarVisual: true,
+          });
+          engine._pushText?.(run, enemy.x, enemy.y - 36, "熾焰罰柱!", "#fef08a", true);
+        }
+      }
     }
     return {};
   }
