@@ -95,8 +95,8 @@ sequenceDiagram
 | `origin` | `enum` | `"drop"` | `"drop"` \| `"forge"` \| `"gamble"` \| `"quest"` \| `"trade"`。 |
 | `originRunId` | `string \| null` | `null` | 追蹤掉落來源關卡場次，異常查核時可整批溯源。 |
 | `tradeCount` | `integer` | `0` | 已在拍賣場成交的次數。 |
-| `maxTrades` | `integer` | `1` | 最大可交易次數（預設 `1` 即「買後綁定」防炒作）。 |
-| `boundAccountId` | `string \| null` | `null` | 非空時代表已綁定該帳號，拒絕上架拍賣場。 |
+| `maxTrades` | `integer \| null` | `null` | 最大可交易次數（**已拍板自由市場：預設 `null` 不限轉手次數**；保留欄位供未來活動限定綁定物使用）。 |
+| `boundAccountId` | `string \| null` | `null` | 一般可交易裝為 `null`；僅未來特殊任務或活動限定綁定物非空並拒絕上架拍賣場。 |
 | `escrowListingId` | `string \| null` | `null` | 非空時代表正在拍賣託管中，鎖定穿戴、分解、重鑄與二次上架。 |
 | `version` | `integer` | `1` | 樂觀鎖版本號，併發修改或重複請求時自動攔截。 |
 
@@ -104,19 +104,20 @@ sequenceDiagram
 
 ## 四、Phase 1 優先目標：天梯排行榜系統（Leaderboard）
 
-對齊現有遊戲進度（難度 `mortal` 凡塵／`eclipse` 蝕月／`judgment` 神譴、`fearRealm` 恐懼領域 `T1~T∞` 與八大神系 `norse`／`eastern`／`greek`／`egyptian`／`angelic`／`japanese`／`indian`／`goetia`），規劃 4 組天梯：
+對齊現有遊戲進度（難度 `mortal` 凡塵／`eclipse` 蝕月／`judgment` 神譴、`fearRealm` 恐懼領域 `T1~T∞` 與八大神系 `norse`／`eastern`／`greek`／`egyptian`／`angelic`／`japanese`／`indian`／`goetia`），**已拍板聚焦單一核心「天梯層數通關榜」**（不額外拆設掛機農夫榜）：
 
-1. **恐懼領域（`fearRealm`）極限衝層榜（主榜）**：排序規則 `fearTier DESC, clearTimeMs ASC, achievedAt ASC`。
-2. **神譴（`judgment`）第 8 章速刷榜**：比拚八章全破後終盤通關速度（`clearTimeMs ASC`）。
-3. **八大神系獨立職業分榜**：各神系（北歐、東方仙道、希臘、埃及、天界天使、日本、印度、七十二柱神）各自保留前 100 名，避免單一強勢神系洗滿整張總榜。
-4. **獨狼自力更生榜（SSF）**：限定 `mode = "season_ssf"`（完全停用拍賣場），滿足純靠自己刷裝玩家的榮譽感。
+1. **主榜：恐懼領域（`fearRealm`）天梯層數通關榜**：排序規則 `fearTier DESC, clearTimeMs ASC, achievedAt ASC`。
+2. **內建多維篩選頁籤**（共用同一套榜單結構）：
+   - **總榜**：全神系競逐最高通關層數與最快耗時。
+   - **八大神系職業分榜**：北歐、東方仙道、希臘、埃及、天界天使、日本、印度、七十二柱神各自前 100 名，避免單一強勢神系洗榜。
+   - **獨狼自力更生（SSF）篩選**：限定 `mode = "season_ssf"`（完全停用拍賣場）。
 
 ### 榜單檢視與異常審查管線
 - **可檢視配裝快照（Build Snapshot）**：點擊榜上任意名次，可查看該場**進關時凍結的真實配裝**（10 格紙娃娃、主動技能、神格樹配點、咒符匣與神系核心），增加社群研究流派的黏著度。
 - **軟標記（Soft-Flag）vs 硬拒絕（Hard-Reject）雙層審查**：
-  - **硬拒絕**：`runId` 重複／逾期、裝備 `itemUid` 不存在或已託管、詞綴數值超出 `data/affixes.json` 或 `data/mythics.json` 合法範圍、通關時間短於「理論最低波次刷新／移動下限」。
+  - **硬拒絕**：`runId` 重複／逾期、裝備 `itemUid` 不存在或已託管、詞綴數值超出 `data/affixes.json` 或 `data/mythics.json` 合法範圍、通關時間短於「理論最低波次刷新／移動下限」、或 **`botUsed === true`**。
   - **軟標記（送人工稽核佇列，避免誤封正常歐皇）**：通關時間介於物理下限與 `理論最高 DPS × 安全係數 (例 1.8x)` 邊界帶，或單日異常高頻重開。
-- **掛機旗標（`botUsed`）**：現有 `shared.bot` 掛機狀態會寫入 `RunTelemetry`，由待拍板決策決定是否排除主榜或另設「掛機農夫榜」。
+- **內建掛機按鈕停用規範（已拍板）**：正式版與賽季連線模式**對玩家完全隱藏並停用內建掛機鈕（`shared.bot`）**，該模組僅保留供內部開發／QA 自動測試使用；後端同步硬性拒收任何 `botUsed === true` 的結算場次。
 
 ---
 
@@ -124,8 +125,8 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-  [*] --> ACTIVE: "上架並託管鎖定 itemUid (扣保證金)"
-  ACTIVE --> SOLD: "直購或結標成交 (扣 5%-10% 交易稅)"
+  [*] --> ACTIVE: "上架並託管鎖定 itemUid (扣 2% 保證金)"
+  ACTIVE --> SOLD: "直購或結標成交 (扣 10%-15% 交易稅)"
   ACTIVE --> EXPIRED: "逾期無人得標 (不退保證金)"
   ACTIVE --> CANCELLED: "賣家主動下架 (無出價時)"
   SOLD --> CLAIMED: "買家領裝 / 賣家領幣 (信箱領取)"
@@ -141,21 +142,22 @@ stateDiagram-v2
 4. **HTTP `Idempotency-Key`**：所有上架、競標、直購、領信請求必填冪等鍵，網路連點或逾時重送只會生效一次。
 5. **唯增帳本（Append-Only `economy_ledger`）**：每一筆金幣增減與裝備擁有權轉移永久記帳，異常可隨時反查。
 
-### 2. 防通膨與防炒作護欄（借鏡《暗黑 3》拍賣場教訓）
-- **買後綁定（Bind on Trade，`maxTrades = 1`）**：成交後 `tradeCount` 變為 `1` 並寫入 `boundAccountId`，徹底封殺工作室掃貨低買高賣的黃牛炒作。
-- **雙重金幣回收（Gold Sink）**：上架先收不可退回的小額保證金（如直購價 2%，流標／下架不退），成交再扣 **5%～10% 交易稅**，持續消化刷怪產出的 `gold`。
-- **賽季重開（如每 90 天一季）**：新賽季所有人重新開荒、拍賣場歸零重開，防止舊神裝永久飽和導致新玩家毫無打寶成就感。
+### 2. 防通膨與自由市場護欄（已拍板規則）
+- **自由市場（不限轉手次數，`maxTrades = null`）**：取消買後綁定限制，允許玩家自由買賣、轉手流通高階神裝與底材，維持市場流動性。
+- **高階梯交易稅（10%～15%，建議預設 12%）＋不可退回保證金（2%）**：以較高成交稅率與上架保證金抑制無成本黃牛炒作，並作為全服核心金幣回收（Gold Sink）。
+- **純金幣（`gold`）單一計價**：拍賣場全數統一以 `gold` 標價與結算，簡化搜尋比價並確保單一稅制精準控管通膨。
+- **90 天賽季重開**：每 90 天開啟新賽季、經濟與拍賣場歸零重開，舊角色與裝備移入永恆服（`eternal`），防止舊神裝永久飽和。
 
-### 3. 可交易 vs 靈魂綁定矩陣（預設草案）
+### 3. 可交易 vs 靈魂綁定矩陣（已拍板）
 
 | 物品類型 | 可上架拍賣場？ | 備註 |
 | :--- | :---: | :--- |
-| 灰裝多孔／虛質底材、藍／黃／手工橙裝 | 是 | 促進底材經濟與詞綴配裝流動 |
-| 綠裝套裝、暗金神話、符文之語 | 是 | 成交後觸發買後綁定（`maxTrades = 1`） |
-| 符文、一般咒符／破免咒符 | 是 | 可依種類／等階（`sunderTier`）篩選 |
+| 灰裝多孔／虛質底材、藍／黃／手工橙裝 | 是（自由轉手） | 促進底材經濟與詞綴配裝流動 |
+| 綠裝套裝、暗金神話、符文之語 | 是（自由轉手） | 取消買後綁定，適用 10%～15% 交易稅 |
+| `corrupted: true` 神火淬鍊侵蝕裝 | **是（已拍板允許）** | 拉高終盤賭出神裝後的交易高潮與市場熱度 |
+| 符文、一般咒符／破免咒符 | 是（自由轉手） | 可依種類／等階（`sunderTier`）篩選 |
 | 任務獎勵（`socketPunches` 打孔鑿、免費洗點） | 否（綁定） | 綁定角色進度 |
-| 已交易過之裝備（`tradeCount >= maxTrades`） | 否（綁定） | 防止黃牛轉手炒作 |
-| `corrupted: true` 神火淬鍊裝備 | 待拍板 | 見第九節待決策清單 |
+| 未來活動限定綁定物（`boundAccountId` 非空或達 `maxTrades`） | 否（綁定） | 預留例外保護欄位 |
 
 ### 4. 多詞綴搜尋索引設計
 主體存 `JSONB` 保持彈性的同時，額外維護反正規化索引表 `item_affix_index(item_uid, stat_key, stat_value)`，支援玩家像《流亡黯道 PoE》一樣進行複合區間篩選（例：`slot = 'ring' AND rarity = 'mythic' AND perfectionPct >= 85 AND sockets >= 2` 搭配詞綴 `critChance >= 0.08` 並依價格由低到高排序）。
@@ -167,14 +169,14 @@ stateDiagram-v2
 | 資料表 | 主鍵 | 關鍵欄位 | 關鍵索引與併發鎖註記 |
 | :--- | :--- | :--- | :--- |
 | `accounts` | `account_id` | `auth_uid` (Unique), `display_name`, `role`, `status`, `created_at` | 對應 Firebase Auth / 外部 JWT 身分。 |
-| `seasons` | `season_id` | `name`, `mode`, `starts_at`, `ends_at`, `is_active` | 控制賽季開放與自動歸併永恆服。 |
+| `seasons` | `season_id` | `name`, `mode`, `starts_at`, `ends_at`, `is_active` | 控制 90 天賽季開放與自動歸併永恆服。 |
 | `characters` | `char_id` | `account_id`, `season_id`, `mode`, `name`, `bloodline_id`, `pantheon_id`, `level`, `xp`, `tree_ranks_json`, `equipped_json`, `progress_json`, `socket_punches`, `version` | `UNIQUE(account_id, season_id, name)`；更新時檢查 `version`。 |
-| `items` | `item_uid` | `season_id`, `owner_account_id`, `location` (`bag`\|`stash`\|`equipped`\|`escrow`\|`mail`), `char_id`, `slot`, `rarity`, `base_id`, `ilvl`, `sockets`, `ethereal`, `corrupted`, `mythic_id`, `perfection_pct`, `origin`, `origin_run_id`, `trade_count`, `max_trades`, `bound_account_id`, `escrow_listing_id`, `schema_version`, `payload_jsonb`, `version` | `(owner_account_id, season_id, location)`；高風險異動必加 `FOR UPDATE`；`schema_version` 用於舊裝相容遷移。 |
+| `items` | `item_uid` | `season_id`, `owner_account_id`, `location` (`bag`\|`stash`\|`equipped`\|`escrow`\|`mail`), `char_id`, `slot`, `rarity`, `base_id`, `ilvl`, `sockets`, `ethereal`, `corrupted`, `mythic_id`, `perfection_pct`, `origin`, `origin_run_id`, `trade_count`, `max_trades`, `bound_account_id`, `escrow_listing_id`, `schema_version`, `payload_jsonb`, `version` | `(owner_account_id, season_id, location)`；高風險異動必加 `FOR UPDATE`；`max_trades` 預設 `NULL`（自由轉手）；`schema_version` 用於舊裝相容遷移。 |
 | `item_affix_index` | `(item_uid, stat_key)` | `stat_value` (`double precision`), `is_implicit`, `is_corruption` | `(stat_key, stat_value DESC)`；加速拍賣場多詞綴範圍查詢。 |
 | `currency_wallets` | `(account_id, season_id, currency_id)` | `balance` (`bigint CHECK >= 0`), `version` | `currency_id` 對應 `gold`、`essence`、`chaosOrb`、`hellfireShard` 與各符文；原子扣款防負數。 |
-| `runs` | `run_id` | `account_id`, `char_id`, `season_id`, `mode`, `stage_id`, `difficulty_id`, `fear_tier`, `seed`, `rules_version`, `build_snapshot_jsonb`, `telemetry_jsonb`, `bot_used`, `status` (`STARTED`\|`CLEARED`\|`FAILED`\|`REJECTED`\|`FLAGGED`), `clear_time_ms`, `started_at`, `finished_at` | `run_id` 兼任結算冪等鍵；開局鎖定 `rules_version` 防止跨版熱修誤判；`FLAGGED` 進入稽核佇列。 |
+| `runs` | `run_id` | `account_id`, `char_id`, `season_id`, `mode`, `stage_id`, `difficulty_id`, `fear_tier`, `seed`, `rules_version`, `build_snapshot_jsonb`, `telemetry_jsonb`, `bot_used`, `status` (`STARTED`\|`CLEARED`\|`FAILED`\|`REJECTED`\|`FLAGGED`), `clear_time_ms`, `started_at`, `finished_at` | `run_id` 兼任結算冪等鍵；開局鎖定 `rules_version` 防止跨版熱修誤判；`bot_used = true` 直接拒收；`FLAGGED` 進入稽核佇列。 |
 | `leaderboard_entries` | `(season_id, board_key, char_id)` | `run_id`, `account_id`, `pantheon_id`, `fear_tier`, `clear_time_ms`, `achieved_at`, `build_snapshot_jsonb` | `(season_id, board_key, fear_tier DESC, clear_time_ms ASC, achieved_at ASC)`。 |
-| `auction_listings` | `listing_id` | `season_id`, `item_uid` (Unique while active), `seller_account_id`, `currency_id`, `start_price`, `buyout_price`, `current_bid`, `high_bidder_account_id`, `deposit_fee`, `status`, `expires_at`, `frozen_duration_sec`, `version` | Partial Unique Index `WHERE status = 'ACTIVE'` 鎖定單件唯一上架；搜尋複合索引 `(season_id, status, expires_at)`；停機維護期間累計 `frozen_duration_sec` 並同步順延 `expires_at`。 |
+| `auction_listings` | `listing_id` | `season_id`, `item_uid` (Unique while active), `seller_account_id`, `currency_id`, `start_price`, `buyout_price`, `current_bid`, `high_bidder_account_id`, `deposit_fee`, `status`, `expires_at`, `frozen_duration_sec`, `version` | Partial Unique Index `WHERE status = 'ACTIVE'` 鎖定單件唯一上架；`currency_id` 預設 `'gold'`（純金幣計價）；搜尋複合索引 `(season_id, status, expires_at)`；停機維護期間累計 `frozen_duration_sec` 並同步順延 `expires_at`。 |
 | `auction_bids` | `bid_id` | `listing_id`, `bidder_account_id`, `amount`, `created_at` | `(listing_id, amount DESC)`；追蹤競標退幣紀錄。 |
 | `mail_deliveries` | `mail_id` | `account_id`, `season_id`, `kind` (`AH_PAYOUT`\|`AH_ITEM`\|`AH_REFUND`), `item_uid`, `currency_id`, `amount`, `claimed_at`, `idempotency_key` | `(account_id, claimed_at)`；未領信箱查詢。 |
 | `economy_ledger` | `ledger_id` | `season_id`, `idempotency_key` (Unique), `actor_account_id`, `event_type`, `item_uid`, `currency_id`, `delta`, `ref_id`, `created_at` | Append-Only 帳本，嚴禁 `UPDATE`/`DELETE`。 |
@@ -185,28 +187,28 @@ stateDiagram-v2
 
 ### 後端技術選型比較（皆可搭配現有 GitHub Pages 純靜態前端）
 
-| 評估項目 | 方案 A：Cloud Run (Node.js/TS)＋PostgreSQL＋Firebase Auth | 方案 B：Cloudflare Workers (Hono)＋Hyperdrive＋PostgreSQL |
+| 評估項目 | 方案 A：Cloud Run (Node.js/TS)＋PostgreSQL＋Firebase Auth **【已拍板採用】** | 方案 B：Cloudflare Workers (Hono)＋Hyperdrive＋PostgreSQL（備選紀錄） |
 | :--- | :--- | :--- |
 | **驗證與開發效率** | 內建 Google Sign-In 整合順暢、與現有遊戲 JS 邏輯（`loot.js` / `forge.js`）可同用 Node.js 共用模組 | Workers 邊緣延遲極低，但需額外處理相容性與連線池設定 |
-| **資料庫 ACID 與篩選** | 原生 PostgreSQL（Cloud SQL 或託管 Postgres 如 Neon / Supabase），交易鎖與複合索引最成熟 | 接 Postgres（Hyperdrive）同樣具備完整 ACID；若改用 D1（SQLite）在高併發拍賣寫入與複雜鎖定上較吃力 |
-| **冷啟動與成本** | 流量小時可縮容至 0（無固定運算費），資料庫採小規格託管方案即可支撐初期天梯 | Workers 幾乎無冷啟動且免費額度大，初期僅需負擔託管 Postgres 費用 |
-| **推薦定位** | **首選推薦**：與本專案現有 JS 邏輯共用度最高，之後重用 `loot.js` / `forge.js` 驗算公式成本最低 | 次選方案：若日後偏好全邊緣部署可採行 |
+| **資料庫 ACID 與篩選** | 原生 PostgreSQL，交易鎖與複合索引最成熟；**A-Lite 起步路徑**：開發與初期接免費層級託管 Postgres（如 Neon / Supabase，**\$0 起步**），未來規模成長時只需切換 `DATABASE_URL` 無痛遷入 Google Cloud SQL，**程式碼零重寫** | 接 Postgres（Hyperdrive）同樣具備完整 ACID；若改用 D1（SQLite）在高併發拍賣寫入與複雜鎖定上較吃力 |
+| **冷啟動與成本** | 流量小時可縮容至 0（無固定運算費，每月前 200 萬次請求免費），初期冷啟動約 1～2 秒 | Workers 幾乎無冷啟動且免費額度大，量增後約 \$5/月＋託管 Postgres 費用 |
+| **決策狀態** | **已拍板採用**：與本專案 JS 邏輯共用度最高，重用 `loot.js` / `forge.js` 驗算公式成本最低 | 不採用（保留對照紀錄） |
 
-*(註：實際部署與費用估算將於拍板開工時再評估，本階段零雲端費用。)*
+*(註：實際部署與費用估算將於啟動 Phase 1 時執行，目前 Phase 0 維持零雲端費用。)*
 
 ### 三階段演進路線
 
 - **Phase 0 — 純前端預埋地基（零伺服器費）**
-  - 在 [`loot.js`](file:///home/antigravity/cashkg/mythic-vessel-survivors/js/loot.js) 與 [`storage.js`](file:///home/antigravity/cashkg/mythic-vessel-survivors/js/storage.js) 向下相容新增 `itemUid` / `seasonId` / `mode` / `origin` / `tradeCount` / `maxTrades` / `boundAccountId` / `escrowListingId` / `version` 欄位（舊存檔無痛自動補齊）。
-  - 在戰鬥結算處新增輕量 `RunTelemetry` 收集器（波次時間、首領擊殺、峰值 DPS、`botUsed` 旗標）。
+  - 在 [`loot.js`](file:///home/antigravity/cashkg/mythic-vessel-survivors/js/loot.js) 與 [`storage.js`](file:///home/antigravity/cashkg/mythic-vessel-survivors/js/storage.js) 向下相容新增 `itemUid` / `seasonId` / `mode` / `origin` / `tradeCount` / `maxTrades`（預設 `null`）/ `boundAccountId` / `escrowListingId` / `version` 欄位（舊存檔無痛自動補齊）。
+  - 在戰鬥結算處新增輕量 `RunTelemetry` 收集器（波次時間、首領擊殺、峰值 DPS、`botUsed` 旗標），並預留正式版隱藏掛機鈕（`shared.bot`）的環境開關。
   - 選配：為離線存檔加入 Level 1 雜湊校驗與讀檔詞綴上限消毒，防誤改壞檔。
 - **Phase 1 — 線上天梯 MVP（核心優先）**
-  - 串接 Google Sign-In 與「離線單機 / 賽季連線」模式切換。
-  - 上線 `/camp/sync-actions`、`/runs/start`、`/runs/{runId}/finish`（伺服器驗算＋掉裝擲骰）與原子 `/forge/execute`、`/gamble/roll`。
-  - 實作 4 組天梯排行榜 UI 與點擊查看 `buildSnapshot` 裝備快照視窗。
+  - 串接 Firebase Auth（Google Sign-In）與「離線單機 / 賽季連線」模式切換；正式版隱藏並停用內建掛機按鈕。
+  - 上線 Cloud Run API（`/camp/sync-actions`、`/runs/start`、`/runs/{runId}/finish` 伺服器驗算＋掉裝擲骰，以及原子 `/forge/execute`、`/gamble/roll`），初期採 A-Lite 免費託管 PostgreSQL。
+  - 實作「天梯層數通關榜」UI（含八大神系／SSF 篩選頁籤）與點擊查看 `buildSnapshot` 裝備快照視窗。
 - **Phase 2 — 拍賣場正式掛載**
   - 上線託管上架、競標／直購、取消下架、信箱領取 API 與 `item_affix_index` 多詞綴複合搜尋面板。
-  - 啟用上架保證金、交易稅、買後綁定與賽季自動歸併永恆服排程。
+  - 啟用上架保證金（2%）、交易稅（10%～15%，建議預設 12%）、自由市場轉手、純金幣（`gold`）計價、`corrupted` 裝上架與 90 天賽季自動歸併永恆服排程。
 
 ---
 
@@ -253,22 +255,14 @@ flowchart LR
 
 ---
 
-## 九、開工前待拍板決策清單（5 項關鍵規則）
+## 九、已拍板決策總覽（Locked Decisions）
 
-在正式啟動 Phase 0 / Phase 1 實作前，建議先拍板以下 5 項設計規則：
+以下 5 項關鍵規則已於 `2026-12-30` 全數拍板定案，作為後續 Phase 0 / Phase 1 / Phase 2 實作之唯一依據：
 
-1. **天梯是否允許掛機（`shared.bot`）？**
-   - 選項 A：主天梯強制排除掛機（`botUsed === false`），另開「掛機農夫榜」。
-   - 選項 B：不限制，統一混排。
-2. **拍賣場是否啟用「買後綁定（`maxTrades = 1`）」？**
-   - 選項 A：啟用（強力封殺低買高賣黃牛炒作，推薦）。
-   - 選項 B：不限轉手次數（自由市場，但須拉高交易稅至 10%～15%）。
-3. **拍賣場交易主貨幣？**
-   - 選項 A：純「金幣（`gold`）」（最直覺、單一稅制好控通膨）。
-   - 選項 B：「金幣＋重鑄混沌石（`chaosOrb`）／符文」雙軌制（更貼近《暗黑 2》／PoE 高階換物經濟）。
-4. **已神火淬鍊侵蝕鎖定（`corrupted: true`）之裝備是否允許上架拍賣場？**
-   - 選項 A：允許（增加賭出神裝後的交易高潮與市場熱度）。
-   - 選項 B：禁止（淬鍊即靈魂綁定）。
-5. **賽季週期與雲端後端偏好？**
-   - 賽季預設週期（建議 **90 天／季**）。
-   - 後端偏好：方案 A（Cloud Run＋PostgreSQL＋Firebase Auth）或方案 B（Cloudflare Workers＋PostgreSQL）。
+| 編號 | 決策項目 | 已拍板結論 | 狀態 |
+| :---: | :--- | :--- | :---: |
+| **1** | **天梯與內建掛機（`shared.bot`）** | 只做**天梯層數通關榜**（恐懼領域為主榜，支援八大神系／SSF 篩選，不拆掛機農夫榜）；正式版與賽季模式**隱藏並停用玩家端掛機按鈕**（僅保留供內部開發／QA 使用，後端拒收 `botUsed === true`）。 | ✅ 已定案 |
+| **2** | **拍賣場轉手限制** | **自由市場，不限轉手次數**（`maxTrades = null`，停用買後綁定）；搭配**交易稅 10%～15%（建議預設 12%）＋不可退回上架保證金 2%** 防炒作並回收金幣。 | ✅ 已定案 |
+| **3** | **拍賣場交易主貨幣** | **純金幣（`gold`）**單一計價，維持稅制與通膨調控單純直覺。 | ✅ 已定案 |
+| **4** | **神火侵蝕裝（`corrupted: true`）上架** | **允許上架拍賣場**，拉高終盤淬鍊與賭裝市場熱度。 | ✅ 已定案 |
+| **5** | **賽季週期與雲端後端架構** | **90 天／季**（季末歸併永恆服）；採 **方案 A（Cloud Run ＋ PostgreSQL ＋ Firebase Auth）**，初期以 **A-Lite**（免費託管 Postgres **\$0 起步**）上線，規模成長後切換 `DATABASE_URL` 無痛遷入 Google Cloud SQL。 | ✅ 已定案 |
