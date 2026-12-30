@@ -186,6 +186,9 @@ export function createForgeController() {
       }
     } else if (mode === "socket_punch") {
       const base = data.maps.bases.get(item.baseId);
+      if (item.runecraftKind === "word" || Boolean(item.runewordId) || item.rarity === "runeword") {
+        return { ok: false, reason: "已完成之符文秘鑄（神語）不可再打孔。" };
+      }
       if ((owner?.socketPunches || 0) < 1) {
         return { ok: false, reason: "尚未擁有「神鑄滿孔鑿」（通關各難度第 3 章或恐懼 T1 任務取得）。" };
       }
@@ -197,8 +200,9 @@ export function createForgeController() {
       }
     } else if (mode === "clear_sockets") {
       const hasRunes = Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0;
-      if (!hasRunes && item.rarity !== "runeword") {
-        return { ok: false, reason: "此裝備孔內沒有可清除的符文或符文之語。" };
+      const isWord = item.runecraftKind === "word" || Boolean(item.runewordId) || item.rarity === "runeword";
+      if (!hasRunes && !isWord) {
+        return { ok: false, reason: "此裝備孔內沒有可清除的符文或符文秘鑄（神語）。" };
       }
     } else if (mode === "upgrade_base") {
       const curTier = item.baseTier || "normal";
@@ -426,8 +430,12 @@ export function createForgeController() {
     const prev = located.item;
     const base = data.maps.bases.get(prev.baseId);
     const next = cloneItem(prev);
-    if (prev.rarity === "runeword" || prev.rarity === "normal") {
+    const isWord = prev.runecraftKind === "word" || Boolean(prev.runewordId) || prev.rarity === "runeword";
+    if (isWord || prev.rarity === "normal") {
       next.rarity = "normal";
+      next.runecraftKind = null;
+      next.craftRuneId = null;
+      next.craftRuneTier = null;
       next.name = base ? base.name : prev.baseName;
       next.socketedRunes = [];
       next.runewordId = null;
@@ -443,7 +451,7 @@ export function createForgeController() {
         outcomeId: "clear_sockets",
         outcomeLabel: "已清空鑲孔",
         item: next,
-        message: `已清除所有符文／符文之語，還原為 ${next.sockets} 孔灰底「${next.name}」。`,
+        message: `已清除所有符文／神語秘鑄，還原為 ${next.sockets} 孔灰底「${next.name}」。`,
       };
     }
     next.socketedRunes = [];
@@ -493,12 +501,16 @@ export function createForgeController() {
     const styleDef = data.maps.craftStyles.get(extra.craftStyle || "blood");
     const runeDef = data.maps.runes.get(extra.runeId);
     shared.runes[extra.runeId] = Math.max(0, (shared.runes[extra.runeId] || 0) - 1);
-    const crafted = createCraftedItemFromMagic(located.item, styleDef, data, rng);
+    const crafted = createCraftedItemFromMagic(located.item, styleDef, data, rng, runeDef);
+    const tier = crafted.craftRuneTier || runeDef.tier || 1;
+    const tierCfg = data.forgeRules?.craftRuneTiers?.[String(tier)] || {};
+    const multTxt = tierCfg.affixMult ? `×${tierCfg.affixMult.toFixed(2)}` : "";
+    const t4Txt = tierCfg.pantheonBonus ? " ＋太初神鑄詞條" : "";
     return {
       outcomeId: "craft_orange",
-      outcomeLabel: "手工鍛造完成",
+      outcomeLabel: "工藝秘鑄完成",
       item: crafted,
-      message: `獻祭「${runeDef.glyph} ${runeDef.name}」鑄成「${crafted.name}」（高階保障保護）！`,
+      message: `獻祭「${runeDef.glyph} ${runeDef.name}」(T${tier}${multTxt ? ` ${multTxt}` : ""}${t4Txt}) 鑄成符文秘鑄「${crafted.name}」！`,
     };
   }
 

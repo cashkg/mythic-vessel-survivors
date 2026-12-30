@@ -1,11 +1,11 @@
 /**
  * 硬派裝備顏色過濾器（v2.1）：
- * - 支援白底 / 灰底孔裝與虛質 / 藍裝 / 黃裝，並開放綠套裝、凡/靈品暗金、菁英/太古暗金、鍛造手工橙裝、符文之語自由開關（預設全保留）。
+ * - 支援白底 / 灰底孔裝與虛質 / 藍裝 / 黃裝，並開放綠套裝、凡/靈品暗金、菁英/太古暗金、符文秘鑄（神語／工藝）自由開關（預設全保留）。
  * - 支援兩種過濾處理模式：自動拆解換材料（salvage）或地上不撿取略過（skip）。
  * - 絕不過濾詞綴，保留「回城一鍵鑑定＋親手掃貨挑極品」的開獎樂趣。
  */
 
-import { calculateSalvageYield, identifyItem, isGrayBaseItem, isHighTierItem, sortInventoryItems } from "./loot.js";
+import { calculateSalvageYield, getRunecraftKind, identifyItem, isGrayBaseItem, isHighTierItem, isRunecraftItem, sortInventoryItems } from "./loot.js";
 
 function getSharedBucket(persistent) {
   return persistent?.shared || persistent;
@@ -63,16 +63,17 @@ export function shouldFilterOutItem(item, filterConfig, data) {
       : { filtered: false, reason: "保留暗金神話" };
   }
 
-  if (item.rarity === "crafted") {
-    return cfg.autoSalvageCrafted
-      ? { filtered: true, reason: "鍛造手工橙裝" }
-      : { filtered: false, reason: "保留鍛造手工橙裝" };
-  }
-
-  if (item.rarity === "runeword") {
-    return cfg.autoSalvageRuneword
-      ? { filtered: true, reason: "符文之語" }
-      : { filtered: false, reason: "保留符文之語" };
+  if (isRunecraftItem(item)) {
+    const kind = getRunecraftKind(item);
+    const kindLabel = kind === "word" ? "符文秘鑄（神語）" : "符文秘鑄（工藝）";
+    const blocked = Boolean(
+      cfg.autoSalvageRunecraft ||
+        (kind === "craft" && cfg.autoSalvageCrafted) ||
+        (kind === "word" && cfg.autoSalvageRuneword)
+    );
+    return blocked
+      ? { filtered: true, reason: kindLabel }
+      : { filtered: false, reason: `保留${kindLabel}` };
   }
 
   return { filtered: false, reason: "保留" };

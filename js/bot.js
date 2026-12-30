@@ -183,7 +183,7 @@ export function createBotController() {
       let priority = 2.2;
       if (drop.type === "equipment") {
         const r = drop.item?.rarity;
-        priority = r === "mythic" ? 10 : r === "runeword" ? 9.8 : r === "set" ? 8.5 : r === "rare" ? 6 : 3.2;
+        priority = r === "mythic" ? 10 : (r === "runecraft" || r === "runeword" || r === "crafted") ? 9.8 : r === "set" ? 8.5 : r === "rare" ? 6 : 3.2;
       } else if (drop.type === "rune") {
         priority = (drop.tier || 1) >= 3 ? 9.5 : 7.2;
       } else if (drop.type === "charm") {

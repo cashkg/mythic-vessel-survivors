@@ -11,7 +11,7 @@ import { canPlaceCharmInBox, collectActiveCharmStats, collectActiveSunderMap } f
 import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from "./codex.js";
 import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
 import { getZoneLabel } from "./iso.js";
-import { formatStatValue, getD2rMfSummary, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
+import { formatStatValue, getD2rMfSummary, getRunecraftKind, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isRunecraftItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
 import {
   MERC_SLOTS,
   collectMercAuraBonuses,
@@ -140,11 +140,17 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     if (mythicTimer) clearTimeout(mythicTimer);
     const isSunder = kind === "sunder" || Boolean(item.isSunder);
     const isRune = !isSunder && kind === "rune";
-    const isRuneword = !isSunder && !isRune && (kind === "runeword" || item.rarity === "runeword");
-    const isTc87 = !isSunder && !isRune && !isRuneword && (kind === "tc87" || item.mythicTier === "tc87");
-    const isSet = !isSunder && !isRune && !isRuneword && !isTc87 && (kind === "set" || item.rarity === "set");
+    const isCraftBanner = !isSunder && !isRune && (kind === "craft" || (kind === "runecraft" && getRunecraftKind(item) === "craft"));
+    const isRuneword =
+      !isSunder &&
+      !isRune &&
+      !isCraftBanner &&
+      (kind === "runeword" || kind === "runecraft" || isRunecraftItem(item));
+    const isRunecraftBanner = isRuneword || isCraftBanner;
+    const isTc87 = !isSunder && !isRune && !isRunecraftBanner && (kind === "tc87" || item.mythicTier === "tc87");
+    const isSet = !isSunder && !isRune && !isRunecraftBanner && !isTc87 && (kind === "set" || item.rarity === "set");
     mythicBanner.classList.toggle("set-banner", isSet);
-    mythicBanner.classList.toggle("rw-banner", isRuneword);
+    mythicBanner.classList.toggle("rw-banner", isRunecraftBanner);
     mythicBanner.classList.toggle("rune-banner", isRune);
     mythicBanner.classList.toggle("tc87-banner", isTc87);
     mythicBanner.classList.toggle("sunder-banner", isSunder);
@@ -162,8 +168,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       ? "TC87 ANCIENT MYTHIC"
       : isRune
       ? "HIGH RUNE ACQUIRED"
+      : isCraftBanner
+      ? "RUNECRAFT FORGED"
       : isRuneword
-      ? "RUNEWORD FORMED"
+      ? "RUNECRAFT WORD FORMED"
       : isSet
       ? "SET PIECE ACQUIRED"
       : "MYTHIC RELIC ACQUIRED";
@@ -173,8 +181,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       ? "太古菁英降臨"
       : isRune
       ? "高階符文"
+      : isCraftBanner
+      ? "符文秘鑄・工藝"
       : isRuneword
-      ? "符文之語"
+      ? "符文秘鑄・神語"
       : isSet
       ? "套裝降臨"
       : "神話降臨";
@@ -371,7 +381,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   }
 
   function mythicCellBadgeHtml(item) {
-    if (!item || item.rarity !== "mythic") return "";
+    if (!item) return "";
+    if (isRunecraftItem(item)) {
+      return getRunecraftKind(item) === "word"
+        ? `<span class="mythic-cell-tag tier-rc-word">神語</span>`
+        : `<span class="mythic-cell-tag tier-rc-craft">工藝</span>`;
+    }
+    if (item.rarity !== "mythic") return "";
     const tier = item.mythicTier || "exceptional";
     if (tier === "tc87") return `<span class="mythic-cell-tag tier-tc87">✦太古</span>`;
     if (tier === "elite") return `<span class="mythic-cell-tag tier-elite">★菁</span>`;
@@ -425,14 +441,17 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         `<div class="mythic-tier-row"><span class="mythic-tier-badge tier-${escapeHtml(mTier)}">${escapeHtml(mTierLabel)}</span>${perfBadge}</div>`
       );
     }
-    if (item.rarity === "runeword" && item.runewordMode) {
-      const mLabel = item.runewordMode === "B1" ? "B1 純系神諭" : "B2 異系共鳴";
-      lines.push(`<div class="stat-implicit"><span class="rw-mode-badge ${item.runewordMode === "B2" ? "b2" : ""}">${mLabel}</span>八神系混池符文之語</div>`);
-    }
-    if (item.rarity === "crafted" && item.craftedStyle) {
-      const stDef = data.maps.craftStyles?.get(item.craftedStyle);
-      if (stDef) {
-        lines.push(`<div class="stat-implicit"><span class="craft-badge">${escapeHtml(stDef.name)}</span>手工鍛造橙裝</div>`);
+    if (isRunecraftItem(item)) {
+      const rcKind = getRunecraftKind(item);
+      if (rcKind === "word" && item.runewordMode) {
+        const mLabel = item.runewordMode === "B1" ? "B1 純系神諭" : "B2 異系共鳴";
+        lines.push(`<div class="stat-implicit"><span class="rw-mode-badge ${item.runewordMode === "B2" ? "b2" : ""}">${mLabel}</span>符文秘鑄・神語</div>`);
+      } else if (rcKind === "craft" && item.craftedStyle) {
+        const stDef = data.maps.craftStyles?.get(item.craftedStyle);
+        if (stDef) {
+          const tierTxt = item.craftRuneTier ? `（T${item.craftRuneTier} 符文獻祭）` : "";
+          lines.push(`<div class="stat-implicit"><span class="craft-badge">${escapeHtml(stDef.name)}</span>符文秘鑄・工藝${tierTxt}</div>`);
+        }
       }
     }
     if (item.implicit) {
@@ -470,6 +489,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       else if (af.kind === "runeword_b1") tierBadge = `<span class="tier-tag tier-rw">B1</span>`;
       else if (af.kind === "runeword_b2") tierBadge = `<span class="tier-tag tier-rw">B2</span>`;
       else if (af.kind === "runeword") tierBadge = `<span class="tier-tag tier-rw">語</span>`;
+      else if (af.kind === "crafted_t4") tierBadge = `<span class="tier-tag tier-t4">太</span>`;
       else if (af.kind === "crafted") tierBadge = `<span class="tier-tag tier-c">鍛</span>`;
       else if (af.tier === 0) tierBadge = `<span class="tier-tag tier-m0">頂</span>`;
       else if (af.tier > 0) tierBadge = `<span class="tier-tag">T${af.tier}</span>`;
@@ -991,7 +1011,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <img class="st-img" src="${escapeHtml(campAssets.anvil || "")}" alt="">
             <span class="camp-plate">
               <strong>⚒ 神鑄鐵砧</strong>
-              <small>重鑄・32符文 (${totalRunes})</small>
+              <small>重鑄方塊・秘鑄 (${totalRunes})</small>
             </span>
           </button>
 
@@ -1028,8 +1048,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <button type="button" class="dock-pill" data-action="open-drawer" data-tab="tree">神格樹${char.unspentPoints > 0 ? ` <span class="badge-dot">+${char.unspentPoints}</span>` : ""}</button>
             <button type="button" class="dock-pill" data-action="open-drawer" data-tab="gear">裝備/倉${totalUnid > 0 ? ` <span class="badge-unid">?${totalUnid}</span>` : ""}</button>
             <button type="button" class="dock-pill" data-action="open-drawer" data-tab="charms">咒符 (${charmBoxCount})${unidCharmCount > 0 ? ` <span class="badge-unid">?${unidCharmCount}</span>` : ""}</button>
-            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="runes">符文 (${totalRunes})</button>
-            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="forge">重鑄</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="runes">符文秘鑄 (${totalRunes})</button>
+            <button type="button" class="dock-pill" data-action="open-drawer" data-tab="forge">重鑄方塊</button>
             <button type="button" class="dock-pill" data-action="open-drawer" data-tab="altar">祭壇</button>
             <button type="button" class="dock-pill" data-action="open-quests">任務${claimableQuestsCount > 0 ? ` <span class="badge-dot">${claimableQuestsCount}</span>` : ""}</button>
             <button type="button" class="dock-pill" data-action="open-drawer" data-tab="codex">手冊</button>
@@ -1522,14 +1542,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           ${bonusEntries.length > 0 ? `<div class="stat-line" style="color:#bae6fd;margin-top:3px">總計提供導體：${escapeHtml(bonusEntries.join(" · "))}</div>` : ""}
           ${
             aura.runewordNames.length > 0
-              ? `<div class="stat-unique" style="margin-top:3px">★ 符文之語靈氣共享（${sharePct}%）：${escapeHtml(aura.runewordNames.join("、"))}</div>`
-              : `<div class="muted-sm" style="margin-top:3px">給傭兵穿戴「符文之語」可自動共享 ${sharePct}% 屬性與特化效果！</div>`
+              ? `<div class="stat-unique" style="margin-top:3px">★ 符文秘鑄靈氣共享（${sharePct}%）：${escapeHtml(aura.runewordNames.join("、"))}</div>`
+              : `<div class="muted-sm" style="margin-top:3px">給傭兵穿戴「符文秘鑄（神語／工藝）」可自動共享 ${sharePct}% 屬性與特化效果！</div>`
           }
         </div>
       `
       : `
         <div class="merc-aura-box inactive">
-          <strong>⚠ 機體已損毀</strong> — 所有傭兵光環與符文之語靈氣共享暫停中，請花費金幣修復後重新出擊！
+          <strong>⚠ 機體已損毀</strong> — 所有傭兵光環與符文秘鑄靈氣共享暫停中，請花費金幣修復後重新出擊！
         </div>
       `;
 
@@ -1543,7 +1563,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               <strong>${escapeHtml(sName)}槽位</strong>
               <span class="mini-tag">空槽</span>
             </div>
-            <div class="merc-slot-empty">尚未裝備（支援虛質 ×1.5 與符文之語 ${sharePct}% 靈氣共享）</div>
+            <div class="merc-slot-empty">尚未裝備（支援虛質 ×1.5 與符文秘鑄 ${sharePct}% 靈氣共享）</div>
           </div>
         `;
       }
@@ -1576,7 +1596,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                     <strong style="color:${rColor}">${escapeHtml(item.name)}</strong>
                     <button class="btn btn-sm btn-primary" data-action="equip-merc" data-item-id="${escapeHtml(item.id)}">給傭兵穿戴</button>
                   </div>
-                  <div class="muted-sm">${escapeHtml(sName)} · iLvl ${item.ilvl}${item.ethereal ? " · 虛質×1.5" : ""}${item.rarity === "runeword" ? " · ★可共享靈氣" : ""}</div>
+                  <div class="muted-sm">${escapeHtml(sName)} · iLvl ${item.ilvl}${item.ethereal ? " · 虛質×1.5" : ""}${isRunecraftItem(item) ? " · ★可共享靈氣" : ""}</div>
                   ${renderItemStatsHtml(item)}
                 </div>
               `;
@@ -1614,7 +1634,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div><span>攻擊傷害</span><strong>${mStats.damage}</strong></div>
           <div><span>攻擊間隔</span><strong>${mStats.attackCooldown.toFixed(2)}s</strong></div>
           <div><span>虛質裝備</span><strong>${mStats.etherealCount} 件</strong></div>
-          <div><span>符文之語</span><strong>${mStats.runewordCount} 件</strong></div>
+          <div><span>符文秘鑄</span><strong>${mStats.runewordCount} 件</strong></div>
         </div>
         ${auraBoxHtml}
       </div>
@@ -2212,8 +2232,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             ${renderFilterRow("autoSalvageSet", `<span style="color:#4ade80">神系套裝（綠裝）</span>`)}
             ${renderFilterRow("autoSalvageMythicLow", `<span style="color:#fbbf24">凡品／靈品暗金</span>`, "(後期刷圖可濾)")}
             ${renderFilterRow("autoSalvageMythicHigh", `<span style="color:#e879f9">菁英／太古暗金（含 TC87）</span>`, "", true)}
-            ${renderFilterRow("autoSalvageCrafted", `<span style="color:#fb923c">鍛造手工橙裝</span>`)}
-            ${renderFilterRow("autoSalvageRuneword", `<span style="color:#fde68a">符文之語</span>`)}
+            ${renderFilterRow("autoSalvageRunecraft", `<span style="color:#fb923c">符文秘鑄（神語 / 工藝）</span>`)}
           </div>
         </div>
         <p class="filter-philosophy muted-sm">
@@ -2436,99 +2455,340 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const char = getChar();
     if (!char) return;
 
+    const sub = appState.runecraftSubTab === "craft" ? "craft" : "word";
     const allRunes = data.runes?.runes || [];
+    const ownedRunes = allRunes.filter((r) => getRuneCount(persistent, r.id) > 0);
     if (!appState.selectedRuneId || !data.maps.runes?.has(appState.selectedRuneId)) {
-      appState.selectedRuneId =
-        allRunes.find((r) => getRuneCount(persistent, r.id) > 0)?.id || allRunes[0]?.id || null;
+      appState.selectedRuneId = ownedRunes[0]?.id || allRunes[0]?.id || null;
     }
     const selRune = appState.selectedRuneId ? data.maps.runes.get(appState.selectedRuneId) : null;
     const selOwned = selRune ? getRuneCount(persistent, selRune.id) : 0;
 
-    // 篩選目前角色身上與背包中「有孔、非符文之語、未鎖定且已鑑定」裝備
-    const socketBases = [];
+    const renderCostRow = (costs) => {
+      const entries = Object.entries(costs || {});
+      if (entries.length === 0) return "";
+      const costText = entries
+        .map(([cid, need]) => {
+          const c = data.maps.currencies.get(cid);
+          const have = shared.currencies[cid] || 0;
+          return `<span class="${have >= need ? "cost-ok" : "cost-bad"}">${escapeHtml(c?.shortName || cid)} ${have}/${need}</span>`;
+        })
+        .join(" ");
+      return `<div class="cost-row">消耗：${costText}</div>`;
+    };
+
+    const allCharItems = [];
     for (const [slot, eq] of Object.entries(char.equipped || {})) {
-      if (eq && eq.rarity !== "runeword" && !eq.corrupted && (eq.sockets || 0) > 0 && eq.identified !== false) {
-        socketBases.push({ item: eq, tag: `穿戴:${data.maps.slots.get(slot)?.name || slot}` });
-      }
+      if (eq) allCharItems.push({ item: eq, tag: `穿戴:${data.maps.slots.get(slot)?.name || slot}` });
     }
     for (const it of char.bag || []) {
-      if (it && it.rarity !== "runeword" && !it.corrupted && (it.sockets || 0) > 0 && it.identified !== false) {
-        socketBases.push({ item: it, tag: "背包" });
-      }
+      if (it) allCharItems.push({ item: it, tag: "背包" });
     }
 
-    if (!appState.selectedSocketItemId || !socketBases.some((e) => e.item.id === appState.selectedSocketItemId)) {
-      appState.selectedSocketItemId = socketBases[0]?.item.id || null;
-    }
-    const selBase = socketBases.find((e) => e.item.id === appState.selectedSocketItemId)?.item || null;
-    const preview = selBase && selRune ? previewNextSocket(selBase, selRune.id, data) : null;
-    const socketCheck = selBase && selRune ? canSocketRuneIntoItem(persistent, selBase, selRune.id, data) : { ok: false, reason: "請先準備有孔裝備並選擇符文。" };
+    const pending = forge.getPending(performance.now());
+    const runecraftResultIds = new Set(["socket_base", "socket_punch", "clear_sockets", "craft_orange"]);
+    const resultBanner =
+      lastForgeResult && runecraftResultIds.has(lastForgeResult.outcomeId)
+        ? `<div class="forge-result ${lastForgeResult.outcomeId === "craft_orange" ? "mythic" : "ok"}"><strong>${escapeHtml(lastForgeResult.outcomeLabel)}</strong>：${escapeHtml(lastForgeResult.message)}</div>`
+        : "";
 
-    let previewClass = "rw-preview-box";
-    let previewText = "選擇有孔裝備與符文，可即時預覽下一次鑲嵌效果（白／灰底可觸發 B1／B2 符文之語，非白底保留原詞條並追加單枚符文屬性）。";
-    if (preview?.canPreview) {
-      if (preview.nonRunewordMode) {
-        previewText = `✦ 非白底有孔裝備：鑲入後保留原本品質與詞條，僅追加單枚符文屬性（不觸發符文之語），剩餘 ${preview.remainingAfter} 空孔。`;
-      } else if (preview.willComplete && preview.evalRes) {
-        if (preview.evalRes.matched) {
-          previewClass += preview.evalRes.mode === "B1" ? " hit-b1" : " hit-b2";
-          previewText = `✨ ${preview.evalRes.reason}`;
-        } else {
-          previewText = preview.evalRes.reason;
-        }
-      } else {
-        previewText = `鑲入後剩餘 ${preview.remainingAfter} 個空孔，填滿時判定 B1（純系神諭）／B2（異系共鳴）。`;
-      }
-    } else if (preview?.reason) {
-      previewText = preview.reason;
-    }
-
-    const socketStripHtml = selBase
-      ? `<div class="socket-strip">${Array.from({ length: selBase.sockets }, (_, idx) => {
-          const rid = selBase.socketedRunes?.[idx];
-          const rDef = rid ? data.maps.runes.get(rid) : null;
-          if (rDef) {
-            return `<div class="socket-box filled" style="--rc:${rDef.color}"><span class="s-glyph">${escapeHtml(rDef.glyph)}</span><span class="s-name">${escapeHtml(rDef.shortName)} T${rDef.tier}</span></div>`;
-          }
-          return `<div class="socket-box">空孔</div>`;
-        }).join("")}</div>`
-      : "";
-
-    const benchHtml = `
-      <div class="rune-bench info-card">
-        <div class="card-head">
-          <strong>鑲嵌與符文之語工作台（2AB1）</strong>
-          <span class="mini-tag">總符文 ${getTotalRuneCount(persistent)}</span>
-        </div>
-        <div class="muted-sm">B1 純系神諭：同神系嚴格遞增（2:[1,2] 3:[1,2,3] 4:[1,2,3,4] 6:含T1–T4遞增），保底該系技能 +1。B2 異系共鳴：跨神系非遞減達階級總和（2:3 3:5 4:8 6:14），附帶跨系稀有詞條。非白底有孔裝備（藍／黃／套裝／暗金／手工）僅追加單枚符文屬性，不覆蓋原詞條。</div>
-        ${
-          socketBases.length === 0
-            ? `<div class="warn-text" style="margin-top:6px">目前角色沒有已鑑定且未鎖定的有孔裝備。可於掉落撿取灰底裝備，或至「重鑄」分頁使用「底材隨機打孔／神鑄滿孔鑿」。</div>`
-            : `<div class="forge-picker" style="margin-top:6px">${socketBases
-                .map(({ item, tag }) => {
-                  const isSel = item.id === selBase?.id;
-                  const used = (item.socketedRunes || []).length;
-                  const rc = getItemRarityColor(item);
-                  return `
-                    <button type="button" class="${getItemCardClasses(item, ["picker-chip", isSel ? "selected" : ""])}" style="--rc:${rc}" data-action="select-socket-item" data-item-id="${escapeHtml(item.id)}">
-                      <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span></span>
-                      <small>${escapeHtml(tag)} · ${used}/${item.sockets}孔${item.ethereal ? " · 虛質" : ""}</small>
-                    </button>
-                  `;
-                })
-                .join("")}</div>`
-        }
-        ${socketStripHtml}
-        <div class="${previewClass}">${escapeHtml(previewText)}</div>
-        <div class="item-actions">
-          <button class="btn btn-sm btn-primary" data-action="socket-rune" ${!socketCheck.ok ? "disabled" : ""}>
-            鑲入所選符文${selRune ? `「${escapeHtml(selRune.glyph)} ${escapeHtml(selRune.shortName)}」` : ""}
-          </button>
-          <button class="btn btn-sm btn-ghost" data-action="switch-tab" data-tab="codex">查看符文之語池</button>
-        </div>
-        ${!socketCheck.ok && selBase ? `<div class="warn-text" style="margin-top:4px">${escapeHtml(socketCheck.reason)}</div>` : ""}
+    const subBarHtml = `
+      <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
+      <div class="runecraft-sub-bar" role="tablist" aria-label="符文秘鑄雙軌">
+        <button type="button" class="btn btn-sm ${sub === "word" ? "btn-primary" : "btn-ghost"}" data-action="switch-runecraft-sub" data-sub="word" role="tab" aria-selected="${sub === "word" ? "true" : "false"}">⚔ 神語秘鑄（有孔底材）</button>
+        <button type="button" class="btn btn-sm ${sub === "craft" ? "btn-primary" : "btn-ghost"}" data-action="switch-runecraft-sub" data-sub="craft" role="tab" aria-selected="${sub === "craft" ? "true" : "false"}">⚒ 工藝秘鑄（藍裝＋符文）</button>
       </div>
+      ${resultBanner}
     `;
+
+    let benchHtml = "";
+    if (sub === "word") {
+      // 篩選目前角色身上與背包中「有孔、非已完成神語、未鎖定且已鑑定」裝備（允許已打 1 孔的工藝秘鑄鑲單符文）
+      const socketBases = allCharItems.filter(
+        ({ item }) =>
+          getRunecraftKind(item) !== "word" &&
+          !item.corrupted &&
+          (item.sockets || 0) > 0 &&
+          item.identified !== false
+      );
+      if (!appState.selectedSocketItemId || !socketBases.some((e) => e.item.id === appState.selectedSocketItemId)) {
+        appState.selectedSocketItemId = socketBases[0]?.item.id || null;
+      }
+      const selBase = socketBases.find((e) => e.item.id === appState.selectedSocketItemId)?.item || null;
+      const preview = selBase && selRune ? previewNextSocket(selBase, selRune.id, data) : null;
+      const socketCheck =
+        selBase && selRune
+          ? canSocketRuneIntoItem(persistent, selBase, selRune.id, data)
+          : { ok: false, reason: "請先準備有孔裝備並選擇符文。" };
+
+      let previewClass = "rw-preview-box";
+      let previewText =
+        "選擇有孔裝備與符文，可即時預覽下一次鑲嵌效果（白／灰底可觸發 B1／B2 神語秘鑄；工藝與其他非白底有孔裝備保留原詞條並追加單枚符文屬性）。";
+      if (preview?.canPreview) {
+        if (preview.nonRunewordMode) {
+          previewText = `✦ 非白底有孔裝備：鑲入後保留原本品質與詞條，僅追加單枚符文屬性（不觸發神語秘鑄），剩餘 ${preview.remainingAfter} 空孔。`;
+        } else if (preview.willComplete && preview.evalRes) {
+          if (preview.evalRes.matched) {
+            previewClass += preview.evalRes.mode === "B1" ? " hit-b1" : " hit-b2";
+            previewText = `✨ ${preview.evalRes.reason}`;
+          } else {
+            previewText = preview.evalRes.reason;
+          }
+        } else {
+          previewText = `鑲入後剩餘 ${preview.remainingAfter} 個空孔，填滿時判定 B1（純系神諭）／B2（異系共鳴）。`;
+        }
+      } else if (preview?.reason) {
+        previewText = preview.reason;
+      }
+
+      const socketStripHtml = selBase
+        ? `<div class="socket-strip">${Array.from({ length: selBase.sockets }, (_, idx) => {
+            const rid = selBase.socketedRunes?.[idx];
+            const rDef = rid ? data.maps.runes.get(rid) : null;
+            if (rDef) {
+              return `<div class="socket-box filled" style="--rc:${rDef.color}"><span class="s-glyph">${escapeHtml(rDef.glyph)}</span><span class="s-name">${escapeHtml(rDef.shortName)} T${rDef.tier}</span></div>`;
+            }
+            return `<div class="socket-box">空孔</div>`;
+          }).join("")}</div>`
+        : "";
+
+      // 底材開孔與清孔快捷區
+      const punches = Math.max(0, Math.round(Number(char.socketPunches) || 0));
+      const prepCandidates = allCharItems.filter(({ item }) => {
+        if (item.identified === false || item.corrupted) return false;
+        const base = data.maps.bases.get(item.baseId);
+        const maxSoc = base?.maxSockets || 0;
+        const hasRunes = Array.isArray(item.socketedRunes) && item.socketedRunes.length > 0;
+        const isWord = getRunecraftKind(item) === "word";
+        const canRandomSocket = item.rarity === "normal" && !item.ethereal && (item.sockets || 0) === 0 && maxSoc > 0;
+        const canPunch = !isWord && (item.sockets || 0) === 0 && maxSoc > 0 && punches > 0;
+        return canRandomSocket || canPunch || hasRunes || isWord;
+      });
+      if (!appState.selectedRunecraftPrepItemId || !prepCandidates.some((e) => e.item.id === appState.selectedRunecraftPrepItemId)) {
+        appState.selectedRunecraftPrepItemId = prepCandidates[0]?.item.id || null;
+      }
+      const prepItem = prepCandidates.find((e) => e.item.id === appState.selectedRunecraftPrepItemId)?.item || null;
+
+      const buildPrepActionCard = (mode, extraNote = "") => {
+        const recipe = data.forgeRules.recipes[mode];
+        if (!recipe) return "";
+        const check = prepItem
+          ? forge.canForge(persistent, prepItem.id, mode, data)
+          : { ok: false, reason: "請先選擇裝備" };
+        const isPendingThis = pending && prepItem && pending.itemId === prepItem.id && pending.mode === mode;
+        const headerTag =
+          mode === "socket_punch"
+            ? `<span class="mini-tag" style="color:#e9d5ff">剩餘 ${punches} 次</span>`
+            : `<span class="mini-tag">確認窗 ${Math.round(recipe.confirmWindowMs / 1000)}s</span>`;
+        return `
+          <div class="runecraft-prep-card">
+            <div class="card-head"><strong>${escapeHtml(recipe.shortName)}</strong>${headerTag}</div>
+            ${extraNote ? `<div class="muted-sm">${escapeHtml(extraNote)}</div>` : ""}
+            ${renderCostRow(recipe.costs)}
+            ${!check.ok ? `<div class="warn-text" style="font-size:0.7rem">${escapeHtml(check.reason)}</div>` : ""}
+            <button type="button" class="btn btn-sm ${isPendingThis ? "btn-confirm-pulse" : "btn-secondary"}"
+              data-action="forge-execute" data-mode="${mode}" data-item-id="${escapeHtml(prepItem?.id || "")}" ${!check.ok || forge.isBusy() ? "disabled" : ""}>
+              ${isPendingThis ? `再點確認 (${(pending.remainingMs / 1000).toFixed(1)}s)` : escapeHtml(recipe.shortName)}
+            </button>
+          </div>
+        `;
+      };
+
+      benchHtml = `
+        <div class="rune-bench info-card">
+          <div class="card-head">
+            <strong>符文秘鑄・神語工作台（B1×B2）</strong>
+            <span class="mini-tag">總符文 ${getTotalRuneCount(persistent)}</span>
+          </div>
+          <div class="muted-sm">B1 純系神諭：同神系嚴格遞增（2:[1,2] 3:[1,2,3] 4:[1,2,3,4] 6:含T1–T4遞增），保底該系技能 +1。B2 異系共鳴：跨神系非遞減達階級總和（2:3 3:5 4:8 6:14），附帶跨系稀有詞條。</div>
+          ${
+            socketBases.length === 0
+              ? `<div class="warn-text" style="margin-top:6px">目前角色沒有已鑑定且未鎖定的有孔裝備。可於掉落撿取灰底裝備，或使用下方「底材開孔與清孔快捷區」。</div>`
+              : `<div class="forge-picker" style="margin-top:6px">${socketBases
+                  .map(({ item, tag }) => {
+                    const isSel = item.id === selBase?.id;
+                    const used = (item.socketedRunes || []).length;
+                    const rc = getItemRarityColor(item);
+                    return `
+                      <button type="button" class="${getItemCardClasses(item, ["picker-chip", isSel ? "selected" : ""])}" style="--rc:${rc}" data-action="select-socket-item" data-item-id="${escapeHtml(item.id)}">
+                        <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span></span>
+                        <small>${escapeHtml(tag)} · ${used}/${item.sockets}孔${item.ethereal ? " · 虛質" : ""}${getRunecraftKind(item) === "craft" ? " · 工藝" : ""}</small>
+                      </button>
+                    `;
+                  })
+                  .join("")}</div>`
+          }
+          ${socketStripHtml}
+          <div class="${previewClass}">${escapeHtml(previewText)}</div>
+          <div class="item-actions">
+            <button class="btn btn-sm btn-primary" data-action="socket-rune" ${!socketCheck.ok ? "disabled" : ""}>
+              鑲入所選符文${selRune ? `「${escapeHtml(selRune.glyph)} ${escapeHtml(selRune.shortName)}」` : ""}
+            </button>
+            <button class="btn btn-sm btn-ghost" data-action="switch-tab" data-tab="codex">查看符文之語池</button>
+          </div>
+          ${!socketCheck.ok && selBase ? `<div class="warn-text" style="margin-top:4px">${escapeHtml(socketCheck.reason)}</div>` : ""}
+        </div>
+
+        <div class="info-card" style="margin-bottom:9px">
+          <div class="card-head">
+            <strong>底材開孔與清孔快捷區</strong>
+            <span class="mini-tag" style="color:#e9d5ff">滿孔鑿 ${punches} 次</span>
+          </div>
+          ${
+            prepCandidates.length === 0
+              ? `<div class="muted-sm">目前角色無待開孔白底／可打孔裝備或已鑲符文裝備。</div>`
+              : `<div class="forge-picker" style="margin-top:4px">${prepCandidates
+                  .map(({ item, tag }) => {
+                    const isSel = item.id === prepItem?.id;
+                    const rc = getItemRarityColor(item);
+                    const used = (item.socketedRunes || []).length;
+                    return `
+                      <button type="button" class="${getItemCardClasses(item, ["picker-chip", isSel ? "selected" : ""])}" style="--rc:${rc}" data-action="runecraft-select-prep" data-item-id="${escapeHtml(item.id)}">
+                        <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span></span>
+                        <small>${escapeHtml(tag)} · ${used}/${item.sockets || 0}孔${item.ethereal ? " · 虛質" : ""}${getRunecraftKind(item) === "word" ? " · 神語" : ""}</small>
+                      </button>
+                    `;
+                  })
+                  .join("")}</div>`
+          }
+          <div class="runecraft-prep-grid">
+            ${buildPrepActionCard("socket_base", "白底非虛質隨機開孔")}
+            ${buildPrepActionCard("socket_punch", "白／灰滿孔；非白底 1 孔（含虛質與工藝）")}
+            ${buildPrepActionCard("clear_sockets", "神語還原空孔灰底；工藝與其他品質僅清符文、完整保留詞條")}
+          </div>
+        </div>
+      `;
+    } else {
+      // 軌道二：工藝秘鑄（藍裝＋符文 T1–T4 縮放）
+      const zeroSocketSlots = new Set(["gloves", "belt", "boots", "amulet", "ring", "ring1", "ring2"]);
+      const magicCandidates = allCharItems
+        .filter(({ item }) => item.rarity === "magic" && !item.corrupted && item.identified !== false)
+        .sort((a, b) => {
+          const za = zeroSocketSlots.has(a.item.slot) ? 0 : 1;
+          const zb = zeroSocketSlots.has(b.item.slot) ? 0 : 1;
+          if (za !== zb) return za - zb;
+          return (b.item.ilvl || 0) - (a.item.ilvl || 0);
+        });
+      if (!appState.selectedCraftItemId || !magicCandidates.some((e) => e.item.id === appState.selectedCraftItemId)) {
+        appState.selectedCraftItemId = magicCandidates[0]?.item.id || null;
+      }
+      const selCraftItem = magicCandidates.find((e) => e.item.id === appState.selectedCraftItemId)?.item || null;
+
+      if (!appState.selectedCraftStyle || !data.maps.craftStyles?.has(appState.selectedCraftStyle)) {
+        appState.selectedCraftStyle = data.forgeRules.craftStyles?.[0]?.id || "blood";
+      }
+      if (!appState.selectedCraftRuneId || getRuneCount(persistent, appState.selectedCraftRuneId) < 1) {
+        appState.selectedCraftRuneId = ownedRunes[0]?.id || "";
+      }
+      const selCraftStyleDef = data.maps.craftStyles?.get(appState.selectedCraftStyle);
+      const selCraftRune = appState.selectedCraftRuneId ? data.maps.runes.get(appState.selectedCraftRuneId) : null;
+      const craftTier = selCraftRune?.tier || 1;
+      const tierCfg = data.forgeRules?.craftRuneTiers?.[String(craftTier)] || {
+        label: "T1 符文基準",
+        affixMult: 1.0,
+        randomMin: 2,
+        randomMax: 3,
+        tierFloorBonus: 0,
+        pantheonBonus: false,
+      };
+      const mult = tierCfg.affixMult ?? 1.0;
+      const craftRecipe = data.forgeRules.recipes.craft_orange;
+      const craftCheck = selCraftItem
+        ? forge.canForge(persistent, selCraftItem.id, "craft_orange", data, {
+            craftStyle: appState.selectedCraftStyle,
+            runeId: appState.selectedCraftRuneId,
+          })
+        : { ok: false, reason: "請先準備已鑑定的秘法藍裝。" };
+      const isPendingCraft =
+        pending && selCraftItem && pending.itemId === selCraftItem.id && pending.mode === "craft_orange";
+
+      const scaledAffixPreviewHtml = (selCraftStyleDef?.fixedAffixes || [])
+        .map((fx) => {
+          const lo = formatStatValue(fx.stat, fx.min * mult, data);
+          const hi = formatStatValue(fx.stat, fx.max * mult, data);
+          return `<div>• ${escapeHtml(getStatLabel(fx.stat, data))} <strong>${escapeHtml(lo)} ~ ${escapeHtml(hi)}</strong></div>`;
+        })
+        .join("");
+      const selCraftPantheon = selCraftRune?.pantheon ? data.maps.pantheons?.get(selCraftRune.pantheon) : null;
+      const t4BonusHtml = tierCfg.pantheonBonus
+        ? `<div class="craft-tier-t4-bonus">✦ 太初神鑄加贈：${
+            selCraftPantheon?.skillLevelStat && data.affixes?.statLabels?.[selCraftPantheon.skillLevelStat]
+              ? `${escapeHtml(getStatLabel(selCraftPantheon.skillLevelStat, data))} +${tierCfg.pantheonSkillBonus ?? 1}`
+              : `全傷害 +${Math.round((tierCfg.fallbackDamagePct ?? 0.14) * 100)}%`
+          }</div>`
+        : "";
+
+      benchHtml = `
+        <div class="rune-bench info-card" style="border-color:rgba(251,146,60,0.55)">
+          <div class="card-head">
+            <strong>符文秘鑄・工藝工作台（藍裝＋符文 T1–T4 縮放）</strong>
+            <span class="mini-tag">確認窗 ${Math.round((craftRecipe?.confirmWindowMs || 4000) / 1000)}s</span>
+          </div>
+          <div class="muted-sm">推薦用於 0 孔部位（手套／腰帶／靴子／項鍊／戒指），也可對其他部位藍裝鍛造。獻祭愈高階符文，固定詞條數值與物等地板愈強；獻祭 T4 太初符文額外必出神系技能詞條！</div>
+          ${
+            magicCandidates.length === 0
+              ? `<div class="warn-text" style="margin-top:6px">目前角色身上與背包沒有已鑑定且未鎖定的秘法藍裝。</div>`
+              : `<div class="forge-picker" style="margin-top:6px">${magicCandidates
+                  .map(({ item, tag }) => {
+                    const isSel = item.id === selCraftItem?.id;
+                    const rc = getItemRarityColor(item);
+                    const isRec = zeroSocketSlots.has(item.slot);
+                    return `
+                      <button type="button" class="${getItemCardClasses(item, ["picker-chip", isSel ? "selected" : ""])}" style="--rc:${rc}" data-action="runecraft-select-craft" data-item-id="${escapeHtml(item.id)}">
+                        <span class="picker-top">${itemIconHtml(item, "mini-png")}<span style="color:${rc}">${escapeHtml(getItemDisplayName(item))}</span>${isRec ? `<span class="slot-rec-tag">無孔推薦</span>` : ""}</span>
+                        <small>${escapeHtml(tag)} · iLvl ${item.ilvl} · ${escapeHtml(data.maps.slots.get(item.slot)?.name || item.slot)}</small>
+                      </button>
+                    `;
+                  })
+                  .join("")}</div>`
+          }
+          ${
+            selCraftItem
+              ? `<div class="${getItemCardClasses(selCraftItem, ["item-card", "inspect-card"])}" style="--rc:${getItemRarityColor(selCraftItem)}; --rbg:${data.treasure.rarities[selCraftItem.rarity]?.bg || "rgba(30,58,138,0.2)"};margin:6px 0">
+                  <div class="item-head"><strong style="color:${getItemRarityColor(selCraftItem)}">${escapeHtml(getItemDisplayName(selCraftItem))}</strong><span>iLvl ${selCraftItem.ilvl} · 戰力 ${selCraftItem.powerScore}</span></div>
+                  ${renderItemStatsHtml(selCraftItem)}
+                </div>`
+              : ""
+          }
+          <div class="craft-style-row" style="margin-top:6px">
+            ${(data.forgeRules.craftStyles || [])
+              .map(
+                (cs) => `
+                  <button type="button" class="btn btn-sm ${appState.selectedCraftStyle === cs.id ? "btn-primary" : "btn-ghost"}"
+                    data-action="pick-craft-style" data-style-id="${escapeHtml(cs.id)}" title="${escapeHtml(cs.description)}">
+                    ${escapeHtml(cs.shortName)}工藝
+                  </button>
+                `
+              )
+              .join("")}
+          </div>
+          <div class="muted-sm" style="margin-bottom:4px">${escapeHtml(selCraftStyleDef?.description || "")}</div>
+          <select class="craft-rune-select" data-craft-rune-select>
+            ${
+              ownedRunes.length === 0
+                ? `<option value="">（無可用符文）</option>`
+                : ownedRunes
+                    .map((r) => {
+                      const pShort = data.maps.pantheons?.get(r.pantheon)?.shortName || r.pantheon || "";
+                      return `<option value="${escapeHtml(r.id)}" ${appState.selectedCraftRuneId === r.id ? "selected" : ""}>獻祭：${escapeHtml(r.glyph)} ${escapeHtml(r.name)}（${escapeHtml(pShort)}・T${r.tier}・×${getRuneCount(persistent, r.id)}）</option>`;
+                    })
+                    .join("")
+            }
+          </select>
+          <div class="craft-tier-preview ${tierCfg.pantheonBonus ? "is-t4" : ""}">
+            <div><strong>${escapeHtml(tierCfg.label || `T${craftTier} 符文`)}</strong>：固定詞條 <strong>×${mult.toFixed(2)}</strong> · 隨機詞條 <strong>${tierCfg.randomMin ?? 2}–${tierCfg.randomMax ?? 3} 條</strong> · 物等地板 <strong>+${tierCfg.tierFloorBonus || 0}</strong></div>
+            ${scaledAffixPreviewHtml}
+            ${t4BonusHtml}
+          </div>
+          ${renderCostRow(craftRecipe?.costs)}
+          ${!craftCheck.ok ? `<div class="warn-text">${escapeHtml(craftCheck.reason)}</div>` : ""}
+          <button type="button" class="btn ${isPendingCraft ? "btn-confirm-pulse" : "btn-primary"}"
+            data-action="forge-execute" data-mode="craft_orange" data-item-id="${escapeHtml(selCraftItem?.id || "")}" ${!craftCheck.ok || forge.isBusy() ? "disabled" : ""}>
+            ${isPendingCraft ? `再次點擊確認 工藝秘鑄 (${(pending.remainingMs / 1000).toFixed(1)}s)` : "執行工藝秘鑄"}
+          </button>
+        </div>
+      `;
+    }
 
     const upgCheck = selRune ? canUpgradeRune(persistent, selRune.id, data) : { ok: false };
     const nextRune = selRune ? getNextTierRune(selRune, data) : null;
@@ -2598,6 +2858,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       .join("");
 
     drawerBody.innerHTML = `
+      ${subBarHtml}
       ${benchHtml}
       ${selInspectorHtml}
       <div class="section-title">32 枚原創符文（帳號共享符文袋）</div>
@@ -3371,13 +3632,26 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         : lastForgeResult?.outcomeId === "mythic_ascension" || lastForgeResult?.outcomeId === "craft_orange"
           ? "mythic"
           : "ok";
-    const resultBanner = lastForgeResult
-      ? `<div class="forge-result ${resultTone}"><strong>${escapeHtml(lastForgeResult.outcomeLabel)}</strong>：${escapeHtml(lastForgeResult.message)}</div>`
-      : "";
+    const forgeResultIds = new Set(["clean_reroll", "hellforge", "fracture_brick", "mythic_ascension", "upgrade_base", "reroll_charm", "upgrade_sunder"]);
+    const resultBanner =
+      lastForgeResult && (forgeResultIds.has(lastForgeResult.outcomeId) || !["socket_base", "socket_punch", "clear_sockets", "craft_orange"].includes(lastForgeResult.outcomeId))
+        ? `<div class="forge-result ${resultTone}"><strong>${escapeHtml(lastForgeResult.outcomeLabel)}</strong>：${escapeHtml(lastForgeResult.message)}</div>`
+        : "";
+
+    const runecraftLinkCard = `
+      <div class="info-card" style="border-color:rgba(251,146,60,0.45)">
+        <div class="card-head"><strong>符文秘鑄系統已整合</strong><span class="mini-tag">總符文 ${getTotalRuneCount(persistent)}</span></div>
+        <p class="muted-sm">底材開孔／清孔、神語秘鑄、藍裝工藝秘鑄（T1–T4 縮放）與 32 符文升階轉換，皆已整合至「符文秘鑄」分頁。</p>
+        <div class="item-actions">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="switch-runecraft-sub" data-sub="word" data-open-tab="runes">前往神語秘鑄</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="switch-runecraft-sub" data-sub="craft" data-open-tab="runes">前往工藝秘鑄</button>
+        </div>
+      </div>
+    `;
 
     drawerBody.innerHTML = `
       <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
-      <div class="section-title">選擇目標裝備（目前角色 · 完整 10 配方方塊）</div>
+      <div class="section-title">選擇目標裝備（目前角色 · 重鑄方塊 5 配方）</div>
       ${pickerHtml}
       ${
         selected
@@ -3398,14 +3672,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       <div class="card-list">
         ${buildRecipeCard("clean")}
         ${buildRecipeCard("hellforge")}
-        ${buildRecipeCard("socket_base")}
-        ${buildRecipeCard("socket_punch")}
-        ${buildRecipeCard("clear_sockets")}
         ${buildRecipeCard("upgrade_base")}
-        ${buildRecipeCard("craft_orange")}
         ${buildRecipeCard("reroll_charm")}
         ${buildRecipeCard("upgrade_sunder")}
-        ${buildRecipeCard("rune_upgrade")}
+        ${runecraftLinkCard}
       </div>
     `;
   }
@@ -3931,10 +4201,31 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         forge.cancelPending();
         lastForgeResult = null;
         renderForgeTab();
+      } else if (action === "switch-runecraft-sub") {
+        appState.runecraftSubTab = btn.dataset.sub === "craft" ? "craft" : "word";
+        forge.cancelPending();
+        lastForgeResult = null;
+        if (btn.dataset.openTab === "runes") {
+          appState.drawerTab = "runes";
+          renderDrawer();
+        } else {
+          renderRunesTab();
+        }
+      } else if (action === "runecraft-select-prep") {
+        appState.selectedRunecraftPrepItemId = btn.dataset.itemId;
+        forge.cancelPending();
+        lastForgeResult = null;
+        renderRunesTab();
+      } else if (action === "runecraft-select-craft") {
+        appState.selectedCraftItemId = btn.dataset.itemId;
+        forge.cancelPending();
+        lastForgeResult = null;
+        renderRunesTab();
       } else if (action === "pick-craft-style") {
         appState.selectedCraftStyle = btn.dataset.styleId || "blood";
         forge.cancelPending();
-        renderForgeTab();
+        if (appState.drawerTab === "runes") renderRunesTab();
+        else renderForgeTab();
       } else if (action === "forge-execute") {
         const mode = btn.dataset.mode;
         const targetId =
@@ -3942,7 +4233,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             ? appState.selectedForgeCharmId
             : mode === "upgrade_sunder"
             ? appState.selectedSunderCharmId
-            : appState.selectedForgeItemId;
+            : btn.dataset.itemId || appState.selectedForgeItemId;
         const hooks =
           mode === "craft_orange"
             ? {
@@ -3970,10 +4261,17 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                 recordCodexDiscovery(appState.persistent, "mythics", res.afterItem.mythicId);
               }
               showMythicBanner(res.afterItem, res.afterItem?.mythicTier === "tc87" ? "tc87" : "mythic");
+            } else if (res.outcomeId === "craft_orange" && (res.afterItem?.craftRuneTier || 1) >= 4) {
+              showMythicBanner(res.afterItem, "craft");
             } else if (res.outcomeId === "upgrade_sunder" && res.afterItem?.sunderTier >= 3) {
               showMythicBanner(res.afterItem, "sunder");
             }
-            showToast(res.message, res.outcomeId === "mythic_ascension" || res.outcomeId === "upgrade_sunder" ? "mythic" : "info");
+            showToast(
+              res.message,
+              res.outcomeId === "mythic_ascension" || res.outcomeId === "upgrade_sunder" || res.outcomeId === "craft_orange"
+                ? "mythic"
+                : "info"
+            );
             handlers.onStatsChanged?.();
             if (appState.state === "TOWN") renderTownView();
           } else {
@@ -3982,7 +4280,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         } catch (err) {
           showToast(`重鑄發生錯誤：${err.message}`, "warn");
         }
-        renderForgeTab();
+        if (appState.drawerTab === "runes") renderRunesTab();
+        else renderForgeTab();
       } else if (action === "select-charm") {
         appState.selectedCharmId = btn.dataset.charmId;
         renderCharmsTab();
@@ -4214,10 +4513,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         const key = target.dataset.filterKey;
         if (key === "protectHighTier") return;
         shared.filter[key] = target.checked;
+        if (key === "autoSalvageRunecraft") {
+          shared.filter.autoSalvageCrafted = target.checked;
+          shared.filter.autoSalvageRuneword = target.checked;
+        }
         shared.filter.protectHighTier = !(
           shared.filter.autoSalvageSet ||
           shared.filter.autoSalvageMythicLow ||
           shared.filter.autoSalvageMythicHigh ||
+          shared.filter.autoSalvageRunecraft ||
           shared.filter.autoSalvageCrafted ||
           shared.filter.autoSalvageRuneword
         );
@@ -4232,7 +4536,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       } else if (target.dataset.craftRuneSelect !== undefined) {
         appState.selectedCraftRuneId = target.value;
         forge.cancelPending();
-        renderForgeTab();
+        if (appState.drawerTab === "runes") renderRunesTab();
+        else renderForgeTab();
       } else if (target.dataset.sunderRuneSelect !== undefined) {
         appState.selectedSunderRuneId = target.value;
         forge.cancelPending();

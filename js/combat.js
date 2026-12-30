@@ -21,7 +21,7 @@ import {
   worldToIsoScreen,
   worldVelToIsoFlipX,
 } from "./iso.js";
-import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
+import { generateUid, getRunecraftKind, isRunecraftItem, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
 import { recordBossKill, recordRunDamage, recordWaveMark, sampleRunTelemetryDps } from "./onlinePrep.js";
 import { addCoreGauge, getTreePassiveSum, getTreePassiveValue, grantHeroShield, hasTreePassiveFlag, onCoreEvent, setIndianStance, updatePantheonCore } from "./pantheonCore.js";
 import { rollRuneDrop } from "./runes.js";
@@ -6452,9 +6452,8 @@ export class CombatEngine {
         ? 0
         : d.item.mythicTier === "tc87" ? 196 :
           d.item.rarity === "mythic" ? 156 :
-          d.item.rarity === "runeword" ? 142 :
+          isRunecraftItem(d.item) ? (getRunecraftKind(d.item) === "word" ? 142 : 116) :
           d.item.rarity === "set" ? 124 :
-          d.item.rarity === "crafted" ? 104 :
           d.item.rarity === "rare" ? 86 :
           d.item.rarity === "magic" ? 48 : 24;
     }
@@ -6476,7 +6475,7 @@ export class CombatEngine {
         g.addColorStop(1, "rgba(0,0,0,0)");
       }
       ctx.save();
-      const isM = isTc87 || isSunder || (d.type === "equipment" && (d.item.rarity === "mythic" || d.item.rarity === "runeword"));
+      const isM = isTc87 || isSunder || (d.type === "equipment" && (d.item.rarity === "mythic" || isRunecraftItem(d.item)));
       const isS = (d.type === "equipment" && d.item.rarity === "set") || (d.type === "rune" && (d.tier || 1) >= 3);
       ctx.globalAlpha = isTc87 || isSunder ? 0.96 : isM ? 0.9 : isS ? 0.8 : 0.54;
       ctx.fillStyle = g;

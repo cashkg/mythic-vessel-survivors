@@ -67,15 +67,15 @@
     },
     "crafted": {
       "gold": {
-        "base": 65,
-        "perIlvl": 10
+        "base": 110,
+        "perIlvl": 15
       },
       "essence": {
-        "base": 11,
-        "perIlvl": 1.4
+        "base": 16,
+        "perIlvl": 1.9
       },
       "chaosOrb": {
-        "base": 1,
+        "base": 2,
         "perIlvl": 0
       }
     },
@@ -109,12 +109,12 @@
     },
     "runeword": {
       "gold": {
-        "base": 140,
-        "perIlvl": 18
+        "base": 110,
+        "perIlvl": 15
       },
       "essence": {
-        "base": 20,
-        "perIlvl": 2.2
+        "base": 16,
+        "perIlvl": 1.9
       },
       "chaosOrb": {
         "base": 2,
@@ -129,6 +129,20 @@
       "essence": {
         "base": 4,
         "perIlvl": 0.6
+      }
+    },
+    "runecraft": {
+      "gold": {
+        "base": 110,
+        "perIlvl": 15
+      },
+      "essence": {
+        "base": 16,
+        "perIlvl": 1.9
+      },
+      "chaosOrb": {
+        "base": 2,
+        "perIlvl": 0
       }
     }
   },
@@ -342,7 +356,8 @@
         "crafted",
         "set",
         "mythic",
-        "runeword"
+        "runeword",
+        "runecraft"
       ],
       "allowCorrupted": false,
       "costs": {
@@ -364,7 +379,8 @@
         "crafted",
         "set",
         "mythic",
-        "runeword"
+        "runeword",
+        "runecraft"
       ],
       "allowCorrupted": false,
       "costs": {
@@ -375,10 +391,10 @@
     },
     "craft_orange": {
       "id": "craft_orange",
-      "name": "手工鍛造橙裝",
-      "shortName": "鍛造橙裝",
+      "name": "工藝秘鑄（藍裝＋符文）",
+      "shortName": "工藝秘鑄",
       "targetKind": "item",
-      "description": "消耗 1 件已鑑定藍裝＋任意 1 枚符文＋通貨，依所選工藝必出 3 條保底屬性與 2–3 條隨機詞條，並享高階保障保護。",
+      "description": "消耗 1 件已鑑定藍裝（特別推薦無孔手／腰／靴／鍊／戒）＋ 1 枚 T1–T4 符文＋通貨，鑄成符文秘鑄裝備；投入符文階級越高，工藝詞條倍率越強（T4 額外附帶該神系技能 +1）。",
       "confirmWindowMs": 5000,
       "allowedRarities": [
         "magic"
@@ -415,7 +431,8 @@
         "rare",
         "crafted",
         "set",
-        "mythic"
+        "mythic",
+        "runecraft"
       ],
       "allowCorrupted": false,
       "requiresSocketPunch": true,
@@ -429,6 +446,42 @@
       "description": "將共享咒符袋中的破免咒符升階（T1 裂界 85% → T2 銘神 70% +15%追傷 → T3 太古 50% +25%追傷 +10%穿透且零代價）。",
       "confirmWindowMs": 5000,
       "costs": {}
+    }
+  },
+  "craftRuneTiers": {
+    "1": {
+      "label": "T1 凡印",
+      "affixMult": 1,
+      "randomMin": 2,
+      "randomMax": 3,
+      "tierFloorBonus": 0,
+      "pantheonBonus": false
+    },
+    "2": {
+      "label": "T2 靈印",
+      "affixMult": 1.12,
+      "randomMin": 2,
+      "randomMax": 3,
+      "tierFloorBonus": 2,
+      "pantheonBonus": false
+    },
+    "3": {
+      "label": "T3 聖印",
+      "affixMult": 1.25,
+      "randomMin": 3,
+      "randomMax": 3,
+      "tierFloorBonus": 4,
+      "pantheonBonus": false
+    },
+    "4": {
+      "label": "T4 太初神印",
+      "affixMult": 1.4,
+      "randomMin": 3,
+      "randomMax": 3,
+      "tierFloorBonus": 6,
+      "pantheonBonus": true,
+      "pantheonSkillBonus": 1,
+      "fallbackDamagePct": 0.14
     }
   }
 }

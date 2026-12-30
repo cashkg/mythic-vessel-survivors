@@ -289,8 +289,12 @@ export function evaluateRunewordSequence(slot, totalSockets, runeIds, data) {
   };
 }
 
+function isCompletedRuneword(item) {
+  return Boolean(item && (item.runecraftKind === "word" || item.runewordId || item.rarity === "runeword"));
+}
+
 export function previewNextSocket(item, nextRuneId, data) {
-  if (!item || (item.sockets || 0) <= 0 || item.rarity === "runeword") {
+  if (!item || (item.sockets || 0) <= 0 || isCompletedRuneword(item)) {
     return { canPreview: false, reason: "請選擇尚有空孔的未完成裝備。" };
   }
   const current = Array.isArray(item.socketedRunes) ? item.socketedRunes : [];
@@ -319,8 +323,8 @@ export function canSocketRuneIntoItem(persistent, item, runeId, data) {
   if (!item) return { ok: false, reason: "請先選擇裝備底材。" };
   if (item.identified === false) return { ok: false, reason: "未鑑定裝備不可鑲嵌。" };
   if (item.corrupted) return { ok: false, reason: "已被神火鎖定的裝備不可鑲嵌。" };
-  if (item.rarity === "runeword") {
-    return { ok: false, reason: "已完成之符文之語不可再鑲嵌。" };
+  if (isCompletedRuneword(item)) {
+    return { ok: false, reason: "已完成之符文秘鑄（神語）不可再鑲嵌。" };
   }
   if ((item.sockets || 0) <= 0) return { ok: false, reason: "此裝備沒有鑲孔。" };
   const current = Array.isArray(item.socketedRunes) ? item.socketedRunes : [];
@@ -398,7 +402,8 @@ export function socketRuneIntoItem(persistent, item, runeId, data, rng = Math.ra
         });
       }
 
-      item.rarity = "runeword";
+      item.rarity = "runecraft";
+      item.runecraftKind = "word";
       item.runewordId = rw.id;
       item.runewordMode = evalRes.mode;
       item.name = rw.name;

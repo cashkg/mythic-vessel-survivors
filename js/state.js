@@ -14,6 +14,7 @@ import {
   createSetItem,
   generateUid,
   getSocketedRuneBonuses,
+  isRunecraftItem,
   isSlotCompatible,
   randomInt,
   sortInventoryItems,
@@ -562,7 +563,7 @@ export function computePantheonStacks(equippedItems, activeSkills, data) {
     if (
       item &&
       item.identified !== false &&
-      (item.rarity === "mythic" || item.rarity === "runeword") &&
+      (item.rarity === "mythic" || isRunecraftItem(item)) &&
       item.pantheon
     ) {
       stacks[item.pantheon] = (stacks[item.pantheon] || 0) + 1;

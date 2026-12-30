@@ -55,13 +55,32 @@ export function isGrayBaseItem(item) {
   return Boolean(item && item.rarity === "normal" && ((item.sockets || 0) > 0 || item.ethereal || item.superior));
 }
 
+export function isRunecraftItem(item) {
+  return Boolean(
+    item &&
+      (item.rarity === "runecraft" ||
+        item.rarity === "runeword" ||
+        item.rarity === "crafted")
+  );
+}
+
+export function getRunecraftKind(item) {
+  if (!item) return null;
+  if (item.runecraftKind === "word" || Boolean(item.runewordId) || item.rarity === "runeword") {
+    return "word";
+  }
+  if (item.runecraftKind === "craft" || Boolean(item.craftedStyle) || item.rarity === "crafted") {
+    return "craft";
+  }
+  return item.rarity === "runecraft" ? "craft" : null;
+}
+
 export function isHighTierItem(item) {
   return Boolean(
     item &&
       (item.rarity === "set" ||
         item.rarity === "mythic" ||
-        item.rarity === "crafted" ||
-        item.rarity === "runeword")
+        isRunecraftItem(item))
   );
 }
 
@@ -817,22 +836,33 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
   return drops;
 }
 
-export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math.random) {
+export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math.random, runeDef = null) {
   const base = data.maps.bases.get(magicItem.baseId);
   if (!base || !styleDef) {
-    throw new Error("無效的手工鍛造參數。");
+    throw new Error("無效的工藝秘鑄參數。");
   }
   const safeIlvl = Math.max(1, Math.round(magicItem.ilvl || 1));
-  const rarityDef = data.treasure.rarities.crafted;
-  const ilvlScale = rarityDef?.ilvlScale ?? 1.14;
+  const rarityDef = data.treasure.rarities.runecraft || data.treasure.rarities.crafted;
+  const ilvlScale = rarityDef?.ilvlScale ?? 1.18;
   const ethCfg = data.treasure.etherealConfig || { reqLevelReduction: 3 };
   const ethereal = Boolean(magicItem.ethereal);
   const etherealMult = ethereal ? ethCfg.implicitMultiplier || 1.5 : 1.0;
 
+  const craftRuneTier = Math.max(1, Math.min(4, Math.round(Number(runeDef?.tier) || 1)));
+  const craftRuneId = runeDef?.id || null;
+  const tierCfg = data.forgeRules?.craftRuneTiers?.[String(craftRuneTier)] || {
+    affixMult: 1.0,
+    randomMin: 2,
+    randomMax: 3,
+    tierFloorBonus: 0,
+    pantheonBonus: false,
+  };
+  const affixMult = Number(tierCfg.affixMult) || 1.0;
+
   const usedGroups = new Set();
   const affixes = [];
   for (const fx of styleDef.fixedAffixes || []) {
-    const val = roundStatValue(fx.stat, randomFloat(fx.min, fx.max, rng), data);
+    const val = roundStatValue(fx.stat, randomFloat(fx.min, fx.max, rng) * affixMult, data);
     affixes.push({
       id: fx.id,
       name: fx.name,
@@ -845,13 +875,42 @@ export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math
     usedGroups.add(fx.stat);
   }
 
-  const randomCount = randomInt(2, 3, rng);
+  const randomCount = randomInt(tierCfg.randomMin ?? 2, tierCfg.randomMax ?? 3, rng);
+  const effIlvl = safeIlvl + 2 + (tierCfg.tierFloorBonus || 0);
   for (let i = 0; i < randomCount; i++) {
     const pool = i % 2 === 0 ? data.affixes.prefixes : data.affixes.suffixes;
-    const picked = pickAffixFromPool(pool, base.slot, safeIlvl + 2, usedGroups, "rare", rng);
+    const picked = pickAffixFromPool(pool, base.slot, effIlvl, usedGroups, "rare", rng);
     if (!picked) continue;
     usedGroups.add(picked.group);
     affixes.push(buildAffixInstance(picked, i % 2 === 0 ? "prefix" : "suffix", 1, data, rng));
+  }
+
+  if (tierCfg.pantheonBonus && runeDef?.pantheon) {
+    const pDef = data.maps?.pantheons?.get(runeDef.pantheon);
+    const skStat = pDef?.skillLevelStat;
+    if (skStat && data.affixes?.statLabels?.[skStat]) {
+      affixes.push({
+        id: "crf_t4_pantheon",
+        name: "太初神鑄",
+        kind: "crafted_t4",
+        tier: 0,
+        group: `crf_t4_${skStat}`,
+        stat: skStat,
+        value: tierCfg.pantheonSkillBonus ?? 1,
+        pantheonTag: runeDef.pantheon,
+      });
+    } else {
+      affixes.push({
+        id: "crf_t4_pantheon",
+        name: "太初神鑄",
+        kind: "crafted_t4",
+        tier: 0,
+        group: "crf_t4_dmg",
+        stat: "damagePct",
+        value: tierCfg.fallbackDamagePct ?? 0.14,
+        pantheonTag: runeDef.pantheon,
+      });
+    }
   }
 
   const item = {
@@ -880,10 +939,14 @@ export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math
     slot: base.slot,
     icon: base.icon,
     sprite: base.sprite || null,
-    rarity: "crafted",
+    rarity: "runecraft",
+    runecraftKind: "craft",
     ilvl: safeIlvl,
     reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
     ethereal,
+    superior: false,
+    superiorPct: 0,
+    failedUnique: false,
     sockets: magicItem.sockets || 0,
     maxSockets: base.maxSockets || 0,
     canSocketCube: false,
@@ -900,7 +963,9 @@ export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math
     runewordId: null,
     runewordMode: null,
     craftedStyle: styleDef.id,
-    pantheon: null,
+    craftRuneId,
+    craftRuneTier,
+    pantheon: runeDef?.pantheon || null,
     uniqueEffect: null,
     flavor: styleDef.description || "",
   };
@@ -994,13 +1059,46 @@ const RARITY_AFFIX_CAPS = Object.freeze({
   set: 12,
   mythic: 12,
   runeword: 12,
+  runecraft: 12,
 });
 
 export function sanitizeItem(rawItem, data) {
   if (!rawItem || typeof rawItem !== "object") return null;
   const base = data.maps.bases.get(rawItem.baseId);
   if (!base) return null;
-  const validRarity = data.treasure.rarities[rawItem.rarity] ? rawItem.rarity : "normal";
+  const rawRarity = rawItem.rarity;
+  const isLegacyRunecraft = rawRarity === "crafted" || rawRarity === "runeword";
+  const validRarity = isLegacyRunecraft
+    ? "runecraft"
+    : data.treasure.rarities[rawRarity]
+    ? rawRarity
+    : "normal";
+  let runecraftKind = null;
+  if (validRarity === "runecraft") {
+    if (rawItem.runecraftKind === "word" || rawItem.runecraftKind === "craft") {
+      runecraftKind = rawItem.runecraftKind;
+    } else if (rawItem.runewordId || rawRarity === "runeword") {
+      runecraftKind = "word";
+    } else {
+      runecraftKind = "craft";
+    }
+  }
+  let craftRuneId = null;
+  let craftRuneTier = null;
+  if (runecraftKind === "craft") {
+    craftRuneId =
+      typeof rawItem.craftRuneId === "string" && data.maps.runes?.has(rawItem.craftRuneId)
+        ? rawItem.craftRuneId
+        : null;
+    const inferredTier = craftRuneId ? data.maps.runes.get(craftRuneId)?.tier : null;
+    craftRuneTier = Number.isFinite(Number(rawItem.craftRuneTier))
+      ? Math.max(1, Math.min(4, Math.round(Number(rawItem.craftRuneTier))))
+      : inferredTier || 1;
+  }
+  const craftTierMult =
+    runecraftKind === "craft"
+      ? data.forgeRules?.craftRuneTiers?.[String(craftRuneTier || 1)]?.affixMult ?? 1.0
+      : 1.0;
   const safeIlvl = Math.max(1, Math.min(999, Math.round(Number(rawItem.ilvl) || 1)));
   const ethereal = Boolean(rawItem.ethereal);
   const ethCfg = data.treasure.etherealConfig || { implicitMultiplier: 1.5, reqLevelReduction: 3 };
@@ -1121,7 +1219,7 @@ export function sanitizeItem(rawItem, data) {
               clean.value = rAf.value;
             }
           } else if (cAf && Number.isFinite(cAf.min) && Number.isFinite(cAf.max)) {
-            clean.value = clampWithTolerance(clean.stat, clean.value, cAf.min, cAf.max, data);
+            clean.value = clampWithTolerance(clean.stat, clean.value, cAf.min * craftTierMult, cAf.max * craftTierMult, data);
           } else if (stdAf && Number.isFinite(stdAf.min) && Number.isFinite(stdAf.max)) {
             clean.value = clampWithTolerance(clean.stat, clean.value, stdAf.min, stdAf.max, data);
           } else if (clean.id === "rw_b1_guarantee") {
@@ -1129,6 +1227,13 @@ export function sanitizeItem(rawItem, data) {
             clean.value = clampWithTolerance(clean.stat, clean.value, 0, cap, data);
           } else if (clean.id === "rw_b1_fallback") {
             const cap = data.runewords?.triggerRules?.b1PantheonGuarantee?.fallbackDamagePct ?? 0.14;
+            clean.value = clampWithTolerance(clean.stat, clean.value, 0, cap, data);
+          } else if (clean.id === "crf_t4_pantheon") {
+            const t4Cfg = data.forgeRules?.craftRuneTiers?.["4"] || {};
+            const cap =
+              clean.stat === "damagePct"
+                ? t4Cfg.fallbackDamagePct ?? 0.14
+                : t4Cfg.pantheonSkillBonus ?? 1;
             clean.value = clampWithTolerance(clean.stat, clean.value, 0, cap, data);
           } else if (statBounds.has(clean.stat)) {
             const b = statBounds.get(clean.stat);
@@ -1255,6 +1360,9 @@ export function sanitizeItem(rawItem, data) {
     runewordId,
     runewordMode,
     craftedStyle,
+    runecraftKind,
+    craftRuneId,
+    craftRuneTier,
     pantheon,
     uniqueEffect,
     flavor,
@@ -1288,9 +1396,8 @@ export function getItemQualityRank(item) {
     if (tier === "normal") return 7;
     return 8; // exceptional or default
   }
-  if (item.rarity === "runeword") return 6;
+  if (isRunecraftItem(item)) return 6;
   if (item.rarity === "set") return 5;
-  if (item.rarity === "crafted") return 4;
   if (item.rarity === "rare") return 3;
   if (item.rarity === "magic") return 2;
   if (item.rarity === "normal") {
@@ -1351,6 +1458,10 @@ export function sortInventoryItems(items, mode = "rarity", data = null) {
 
     // Default: "rarity"
     if (qDiff !== 0) return qDiff;
+    if (isRunecraftItem(a) && isRunecraftItem(b)) {
+      const kDiff = (getRunecraftKind(a) === "word" ? 0 : 1) - (getRunecraftKind(b) === "word" ? 0 : 1);
+      if (kDiff !== 0) return kDiff;
+    }
     if (unidA !== unidB) return unidA - unidB;
     if (pDiff !== 0) return pDiff;
     return tieBreak(a, b);

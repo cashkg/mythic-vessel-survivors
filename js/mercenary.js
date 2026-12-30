@@ -2,11 +2,11 @@
  * 機械傭兵系統（v2.0 Phase 3）：
  * - 無循環依賴（僅匯入 loot.js 的基礎消毒與符文查詢函式）
  * - 3 種可切換機械型號（重裝盾衛 / 脈衝砲手 / 星核法機）
- * - 嚴格限制 3 格裝備槽（weapon / armor / helm），支援虛質 1.5× 與符文之語 50% 靈氣共享
+ * - 嚴格限制 3 格裝備槽（weapon / armor / helm），支援虛質 1.5× 與符文秘鑄 50% 靈氣共享
  * - 經典陣亡退場機制：血量歸零則當局退場並立即撤除光環，回城以金幣修復（支援掛機開局自動修復）
  */
 
-import { getSocketedRuneBonuses, sanitizeItem, sortInventoryItems } from "./loot.js";
+import { getSocketedRuneBonuses, isRunecraftItem, sanitizeItem, sortInventoryItems } from "./loot.js";
 
 export const MERC_SLOTS = Object.freeze(["weapon", "armor", "helm"]);
 
@@ -168,7 +168,7 @@ export function computeMercStats(char, data) {
     const item = char?.merc?.equipped?.[slot];
     if (!item || item.identified === false) continue;
     if (item.ethereal) stats.etherealCount += 1;
-    if (item.rarity === "runeword") stats.runewordCount += 1;
+    if (isRunecraftItem(item)) stats.runewordCount += 1;
     if (item.implicit) add(item.implicit.stat, item.implicit.value);
     for (const af of item.affixes || []) add(af.stat, af.value);
     for (const rb of getSocketedRuneBonuses(item, data)) add(rb.stat, rb.value);
@@ -244,10 +244,10 @@ export function collectMercAuraBonuses(char, run, data) {
     for (const [k, v] of Object.entries(model.aura.perLevel || {})) addBonus(k, v * lvlDelta);
   }
 
-  // 2. 傭兵穿戴符文之語靈氣共享（預設 50%，裝備神機共振核刃提升至 75%）
+  // 2. 傭兵穿戴符文秘鑄（神語／工藝皆適用）靈氣共享（預設 50%，裝備神機共振核刃提升至 75%）
   for (const slot of MERC_SLOTS) {
     const item = char?.merc?.equipped?.[slot];
-    if (!item || item.identified === false || item.rarity !== "runeword") continue;
+    if (!item || item.identified === false || !isRunecraftItem(item)) continue;
     result.runewordAuraCount += 1;
     result.runewordNames.push(item.name);
 

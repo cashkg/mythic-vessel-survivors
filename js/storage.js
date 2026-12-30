@@ -39,6 +39,10 @@ function sanitizeColorFilter(rawFilter, data) {
     typeof f.autoSalvageCrafted === "boolean" ? f.autoSalvageCrafted : Boolean(defaults.autoSalvageCrafted);
   const autoSalvageRuneword =
     typeof f.autoSalvageRuneword === "boolean" ? f.autoSalvageRuneword : Boolean(defaults.autoSalvageRuneword);
+  const autoSalvageRunecraft =
+    typeof f.autoSalvageRunecraft === "boolean"
+      ? f.autoSalvageRunecraft
+      : Boolean(autoSalvageCrafted || autoSalvageRuneword || defaults.autoSalvageRunecraft);
   return {
     filterAction: f.filterAction === "skip" ? "skip" : "salvage",
     autoSalvageWhite:
@@ -58,6 +62,7 @@ function sanitizeColorFilter(rawFilter, data) {
     autoSalvageSet,
     autoSalvageMythicLow,
     autoSalvageMythicHigh,
+    autoSalvageRunecraft,
     autoSalvageCrafted,
     autoSalvageRuneword,
     // 相容舊版檢查：未開啟任何高階過濾開關時為 true，一旦開放過濾即轉為 false
@@ -65,6 +70,7 @@ function sanitizeColorFilter(rawFilter, data) {
       autoSalvageSet ||
       autoSalvageMythicLow ||
       autoSalvageMythicHigh ||
+      autoSalvageRunecraft ||
       autoSalvageCrafted ||
       autoSalvageRuneword
     ),
