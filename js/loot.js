@@ -7,6 +7,7 @@
  */
 
 import { createCharmDrop } from "./charms.js";
+import { buildItemLineage, generateItemUid } from "./onlinePrep.js";
 import { getRuneSocketBonus, rollRuneDrop } from "./runes.js";
 
 let uidCounter = 0;
@@ -284,8 +285,17 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
 
   const identified = options.identified !== undefined ? Boolean(options.identified) : !rarityDef.needsIdentify;
 
+  const id = options.preserveId || generateUid("itm");
   const item = {
-    id: options.preserveId || generateUid("itm"),
+    id,
+    ...buildItemLineage(
+      {
+        ...(options.lineage || {}),
+        origin: options.origin || options.lineage?.origin || "drop",
+        originRunId: options.originRunId ?? options.lineage?.originRunId ?? null,
+      },
+      id
+    ),
     baseId: base.id,
     baseName: base.name,
     baseTier: base.baseTier || "normal",
@@ -339,8 +349,17 @@ export function createSetItem(pieceId, ilvl, data, options = {}) {
       : options.allowEthereal !== false && rng() < ethCfg.dropChance;
   const etherealMult = ethereal ? ethCfg.implicitMultiplier : 1.0;
 
+  const id = options.preserveId || generateUid("set");
   const item = {
-    id: options.preserveId || generateUid("set"),
+    id,
+    ...buildItemLineage(
+      {
+        ...(options.lineage || {}),
+        origin: options.origin || options.lineage?.origin || "drop",
+        originRunId: options.originRunId ?? options.lineage?.originRunId ?? null,
+      },
+      id
+    ),
     baseId: base.id,
     baseName: base.name,
     baseTier: base.baseTier || "normal",
@@ -445,8 +464,17 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
   });
   const { perfectionPct, isPerfectRoll } = computeMythicPerfection(rolledAffixes);
 
+  const id = options.preserveId || generateUid("myt");
   const item = {
-    id: options.preserveId || generateUid("myt"),
+    id,
+    ...buildItemLineage(
+      {
+        ...(options.lineage || {}),
+        origin: options.origin || options.lineage?.origin || "drop",
+        originRunId: options.originRunId ?? options.lineage?.originRunId ?? null,
+      },
+      id
+    ),
     baseId: base.id,
     baseName: base.name,
     baseTier: base.baseTier || "normal",
@@ -517,6 +545,8 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
   const diffId = context?.difficultyId || "mortal";
   const mode = context?.mode || "campaign";
   const fearTier = Number(context?.fearTier) || 0;
+  const dropOrigin = context?.origin || "drop";
+  const dropRunId = context?.runId || null;
   if (rarity === "mythic") {
     const pool = data.maps.activeMythics.filter((m) => {
       if ((m.minIlvl || 1) > ilvl) return false;
@@ -546,7 +576,7 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
       rng
     );
     if (chosen) {
-      return createMythicItem(chosen.id, ilvl, data, { rng, identified: false });
+      return createMythicItem(chosen.id, ilvl, data, { rng, identified: false, origin: dropOrigin, originRunId: dropRunId });
     }
   }
   if (rarity === "set") {
@@ -564,7 +594,7 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
       rng
     );
     if (chosen) {
-      return createSetItem(chosen.id, ilvl, data, { rng, identified: false });
+      return createSetItem(chosen.id, ilvl, data, { rng, identified: false, origin: dropOrigin, originRunId: dropRunId });
     }
   }
 
@@ -577,7 +607,7 @@ export function createEquipmentDrop(ilvl, rarityWeights, magicFind, data, rng = 
     ) || data.bases.bases[0];
 
   const finalRarity = rarity === "mythic" || rarity === "set" ? "rare" : rarity;
-  return createItemFromBase(chosenBase.id, ilvl, finalRarity, data, { rng });
+  return createItemFromBase(chosenBase.id, ilvl, finalRarity, data, { rng, origin: dropOrigin, originRunId: dropRunId });
 }
 
 export function rollTreasureClass(tcId, context, data, depth = 0) {
@@ -624,7 +654,12 @@ export function rollTreasureClass(tcId, context, data, depth = 0) {
       }
     } else if (entry.type === "charm") {
       const itemIlvl = Math.max(1, ilvl + (entry.ilvlOffset || 0));
-      const charm = createCharmDrop(itemIlvl, data, { rng, identified: false });
+      const charm = createCharmDrop(itemIlvl, data, {
+        rng,
+        identified: false,
+        origin: context.origin || "drop",
+        originRunId: context.runId || null,
+      });
       if (charm) {
         drops.push({ type: "charm", charm });
       }
@@ -672,6 +707,22 @@ export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math
 
   const item = {
     id: magicItem.id,
+    ...buildItemLineage(
+      {
+        itemUid: magicItem.itemUid || magicItem.id,
+        seasonId: magicItem.seasonId || "offline",
+        mode: magicItem.mode || "offline",
+        origin: "forge",
+        originRunId: magicItem.originRunId ?? null,
+        tradeCount: magicItem.tradeCount || 0,
+        maxTrades: magicItem.maxTrades ?? null,
+        boundAccountId: magicItem.boundAccountId ?? null,
+        escrowListingId: magicItem.escrowListingId ?? null,
+        schemaVersion: magicItem.schemaVersion || 2,
+        version: Math.max(1, Math.round(Number(magicItem.version) || 1)) + 1,
+      },
+      magicItem.id
+    ),
     baseId: base.id,
     baseName: base.name,
     baseTier: base.baseTier || "normal",
@@ -720,48 +771,95 @@ export function calculateSalvageYield(item, data) {
   return result;
 }
 
+const statBoundsCache = new WeakMap();
+
+function getStatUpperBounds(data) {
+  if (data && typeof data === "object" && statBoundsCache.has(data)) {
+    return statBoundsCache.get(data);
+  }
+  const bounds = new Map();
+  const expand = (stat, lo, hi) => {
+    if (typeof stat !== "string" || !stat) return;
+    const nLo = Number(lo);
+    const nHi = Number(hi);
+    if (!Number.isFinite(nLo) && !Number.isFinite(nHi)) return;
+    const vLo = Number.isFinite(nLo) ? nLo : nHi;
+    const vHi = Number.isFinite(nHi) ? nHi : nLo;
+    const minV = Math.min(vLo, vHi);
+    const maxV = Math.max(vLo, vHi);
+    const cur = bounds.get(stat);
+    if (!cur) bounds.set(stat, { min: minV, max: maxV });
+    else {
+      cur.min = Math.min(cur.min, minV);
+      cur.max = Math.max(cur.max, maxV);
+    }
+  };
+  const scanAffixList = (list) => {
+    for (const af of list || []) {
+      if (!af) continue;
+      if (Number.isFinite(Number(af.min)) || Number.isFinite(Number(af.max))) {
+        expand(af.stat, af.min ?? af.max, af.max ?? af.min);
+      } else if (Number.isFinite(Number(af.value))) {
+        expand(af.stat, af.value, af.value);
+      }
+    }
+  };
+  scanAffixList(data?.affixes?.prefixes);
+  scanAffixList(data?.affixes?.suffixes);
+  for (const m of data?.mythics?.mythics || []) scanAffixList(m?.fixedAffixes);
+  for (const s of data?.sets?.equipmentSets || []) {
+    for (const p of s?.pieces || []) scanAffixList(p?.fixedAffixes);
+  }
+  for (const st of data?.forgeRules?.craftStyles || []) scanAffixList(st?.fixedAffixes);
+  for (const rw of data?.runewords?.runewords || []) scanAffixList(rw?.affixes);
+  const tr = data?.runewords?.triggerRules;
+  if (tr?.b1PantheonGuarantee) {
+    const skBonus = tr.b1PantheonGuarantee.skillLevelBonus ?? 1;
+    for (const p of data?.pantheons?.pantheons || []) {
+      if (p?.skillLevelStat) expand(p.skillLevelStat, 0, skBonus);
+    }
+    expand("damagePct", 0, tr.b1PantheonGuarantee.fallbackDamagePct ?? 0.14);
+  }
+  scanAffixList(tr?.b2BonusAffixes);
+
+  if (data && typeof data === "object") {
+    statBoundsCache.set(data, bounds);
+  }
+  return bounds;
+}
+
+function clampWithTolerance(stat, value, minV, maxV, data) {
+  const meta = getStatMeta(stat, data);
+  const pad = meta.format === "int" ? 0.5 : meta.format === "pct" ? 0.002 : 0.2;
+  const lo = Math.min(minV, maxV);
+  const hi = Math.max(minV, maxV);
+  const clamped = Math.max(lo - pad, Math.min(hi + pad, value));
+  return roundStatValue(stat, clamped, data);
+}
+
+const RARITY_AFFIX_CAPS = Object.freeze({
+  normal: 0,
+  magic: 2,
+  rare: 6,
+  crafted: 8,
+  set: 12,
+  mythic: 12,
+  runeword: 12,
+});
+
 export function sanitizeItem(rawItem, data) {
   if (!rawItem || typeof rawItem !== "object") return null;
   const base = data.maps.bases.get(rawItem.baseId);
   if (!base) return null;
   const validRarity = data.treasure.rarities[rawItem.rarity] ? rawItem.rarity : "normal";
   const safeIlvl = Math.max(1, Math.min(999, Math.round(Number(rawItem.ilvl) || 1)));
+  const ethereal = Boolean(rawItem.ethereal);
+  const ethCfg = data.treasure.etherealConfig || { implicitMultiplier: 1.5, reqLevelReduction: 3 };
+  const ethMult = ethereal ? ethCfg.implicitMultiplier || 1.5 : 1.0;
 
-  const cleanAffixes = Array.isArray(rawItem.affixes)
-    ? rawItem.affixes
-        .filter((af) => af && typeof af.stat === "string" && Number.isFinite(Number(af.value)))
-        .map((af) => ({
-          id: String(af.id || af.stat),
-          name: String(af.name || getStatLabel(af.stat, data)),
-          kind: String(af.kind || "prefix"),
-          tier: Number.isFinite(Number(af.tier)) ? Number(af.tier) : 3,
-          group: String(af.group || af.stat),
-          stat: af.stat,
-          value: Number(af.value),
-          ...(af.pantheonTag ? { pantheonTag: String(af.pantheonTag) } : {}),
-          ...(af.magicOnly ? { magicOnly: true } : {}),
-          ...(Number.isFinite(Number(af.rollMin)) ? { rollMin: Number(af.rollMin) } : {}),
-          ...(Number.isFinite(Number(af.rollMax)) ? { rollMax: Number(af.rollMax) } : {}),
-        }))
-    : [];
-
-  const implicit =
-    rawItem.implicit && typeof rawItem.implicit.stat === "string" && Number.isFinite(Number(rawItem.implicit.value))
-      ? { stat: rawItem.implicit.stat, value: Number(rawItem.implicit.value) }
-      : { stat: base.implicit.stat, value: base.implicit.min };
-
-  const corruption =
-    rawItem.corruption &&
-    typeof rawItem.corruption.stat === "string" &&
-    Number.isFinite(Number(rawItem.corruption.value))
-      ? {
-          id: String(rawItem.corruption.id || "cor"),
-          label: String(rawItem.corruption.label || "神火侵蝕"),
-          stat: rawItem.corruption.stat,
-          value: Number(rawItem.corruption.value),
-        }
-      : null;
-
+  let mythicDef = null;
+  let setDef = null;
+  let rwDef = null;
   let mythicId = null;
   let mythicTier = null;
   let mythicTierLabel = null;
@@ -778,45 +876,34 @@ export function sanitizeItem(rawItem, data) {
   let flavor = rawItem.flavor ? String(rawItem.flavor) : null;
   let sprite = base.sprite || null;
   let innateSockets = 0;
-
   let name = typeof rawItem.name === "string" && rawItem.name ? rawItem.name : base.name;
+
   if (rawItem.mythicId && data.maps.mythics.has(rawItem.mythicId)) {
-    const mDef = data.maps.mythics.get(rawItem.mythicId);
-    mythicId = mDef.id;
-    mythicTier = mDef.mythicTier || "exceptional";
-    mythicTierLabel = mDef.mythicTierLabel || "靈品暗金";
-    innateSockets = Math.min(base.maxSockets || 0, Math.max(0, Math.round(mDef.innateSockets || 0)));
-    name = mDef.name;
-    pantheon = mDef.pantheon;
-    uniqueEffect = JSON.parse(JSON.stringify(mDef.uniqueEffect));
-    flavor = mDef.flavor || flavor;
-    sprite = mDef.sprite || sprite;
-    // 回填舊存檔暗金浮動區間
-    for (const af of cleanAffixes) {
-      const mAf = (mDef.fixedAffixes || []).find((x) => x.id === af.id) || (mDef.fixedAffixes || []).find((x) => x.stat === af.stat);
-      if (mAf && Number.isFinite(mAf.min) && Number.isFinite(mAf.max)) {
-        if (!Number.isFinite(af.rollMin)) af.rollMin = mAf.min;
-        if (!Number.isFinite(af.rollMax)) af.rollMax = mAf.max;
-      }
-    }
-    const perf = computeMythicPerfection(cleanAffixes);
-    perfectionPct = perf.perfectionPct;
-    isPerfectRoll = perf.isPerfectRoll;
+    mythicDef = data.maps.mythics.get(rawItem.mythicId);
+    mythicId = mythicDef.id;
+    mythicTier = mythicDef.mythicTier || "exceptional";
+    mythicTierLabel = mythicDef.mythicTierLabel || "靈品暗金";
+    innateSockets = Math.min(base.maxSockets || 0, Math.max(0, Math.round(mythicDef.innateSockets || 0)));
+    name = mythicDef.name;
+    pantheon = mythicDef.pantheon;
+    uniqueEffect = JSON.parse(JSON.stringify(mythicDef.uniqueEffect));
+    flavor = mythicDef.flavor || flavor;
+    sprite = mythicDef.sprite || sprite;
   }
 
   if (rawItem.setPieceId && data.maps.setPiecesById.has(rawItem.setPieceId)) {
-    const sDef = data.maps.setPiecesById.get(rawItem.setPieceId);
-    setId = sDef.setId;
-    setPieceId = sDef.id;
-    setName = sDef.setName;
-    name = sDef.name;
-    pantheon = sDef.pantheon || null;
-    flavor = sDef.flavor || flavor;
-    sprite = sDef.sprite || sprite;
+    setDef = data.maps.setPiecesById.get(rawItem.setPieceId);
+    setId = setDef.setId;
+    setPieceId = setDef.id;
+    setName = setDef.setName;
+    name = setDef.name;
+    pantheon = setDef.pantheon || null;
+    flavor = setDef.flavor || flavor;
+    sprite = setDef.sprite || sprite;
   }
 
   if (rawItem.runewordId && data.maps.runewords?.has(rawItem.runewordId)) {
-    const rwDef = data.maps.runewords.get(rawItem.runewordId);
+    rwDef = data.maps.runewords.get(rawItem.runewordId);
     runewordId = rwDef.id;
     if (rwDef.uniqueEffect) {
       uniqueEffect = JSON.parse(JSON.stringify(rwDef.uniqueEffect));
@@ -824,25 +911,161 @@ export function sanitizeItem(rawItem, data) {
     flavor = rwDef.flavor || flavor;
   }
 
+  const statBounds = getStatUpperBounds(data);
+  const craftStyleDef = craftedStyle ? data.maps.craftStyles?.get(craftedStyle) : null;
+  const maxAffixLen = rwDef ? 12 : (RARITY_AFFIX_CAPS[validRarity] ?? 6);
+  const cleanAffixes = Array.isArray(rawItem.affixes)
+    ? rawItem.affixes
+        .filter((af) => af && typeof af.stat === "string" && Number.isFinite(Number(af.value)))
+        .slice(0, maxAffixLen)
+        .map((af) => {
+          const clean = {
+            id: String(af.id || af.stat),
+            name: String(af.name || getStatLabel(af.stat, data)),
+            kind: String(af.kind || "prefix"),
+            tier: Number.isFinite(Number(af.tier)) ? Number(af.tier) : 3,
+            group: String(af.group || af.stat),
+            stat: af.stat,
+            value: Number(af.value),
+            ...(af.pantheonTag ? { pantheonTag: String(af.pantheonTag) } : {}),
+            ...(af.magicOnly ? { magicOnly: true } : {}),
+            ...(Number.isFinite(Number(af.rollMin)) ? { rollMin: Number(af.rollMin) } : {}),
+            ...(Number.isFinite(Number(af.rollMax)) ? { rollMax: Number(af.rollMax) } : {}),
+          };
+
+          // 依官方資料表進行 Level 1 詞綴數值防呆夾制
+          const mAf = mythicDef
+            ? (mythicDef.fixedAffixes || []).find((x) => x.id === clean.id) ||
+              (mythicDef.fixedAffixes || []).find((x) => x.stat === clean.stat)
+            : null;
+          const sAf = setDef
+            ? (setDef.fixedAffixes || []).find((x) => x.id === clean.id) ||
+              (setDef.fixedAffixes || []).find((x) => x.stat === clean.stat)
+            : null;
+          const rAf = rwDef
+            ? (rwDef.affixes || []).find((x) => x.id === clean.id) ||
+              (rwDef.affixes || []).find((x) => x.stat === clean.stat)
+            : null;
+          const cAf = craftStyleDef
+            ? (craftStyleDef.fixedAffixes || []).find((x) => x.id === clean.id)
+            : null;
+          const stdAf = data.maps.affixesById?.get(clean.id) || null;
+
+          if (mAf) {
+            if (Number.isFinite(mAf.min) && Number.isFinite(mAf.max)) {
+              clean.value = clampWithTolerance(clean.stat, clean.value, mAf.min, mAf.max, data);
+              clean.rollMin = mAf.min;
+              clean.rollMax = mAf.max;
+            } else if (Number.isFinite(mAf.value)) {
+              clean.value = mAf.value;
+            }
+          } else if (sAf) {
+            if (Number.isFinite(sAf.min) && Number.isFinite(sAf.max)) {
+              clean.value = clampWithTolerance(clean.stat, clean.value, sAf.min, sAf.max, data);
+            } else if (Number.isFinite(sAf.value)) {
+              clean.value = sAf.value;
+            }
+          } else if (rAf) {
+            if (Number.isFinite(rAf.min) && Number.isFinite(rAf.max)) {
+              clean.value = clampWithTolerance(clean.stat, clean.value, rAf.min, rAf.max, data);
+            } else if (Number.isFinite(rAf.value)) {
+              clean.value = rAf.value;
+            }
+          } else if (cAf && Number.isFinite(cAf.min) && Number.isFinite(cAf.max)) {
+            clean.value = clampWithTolerance(clean.stat, clean.value, cAf.min, cAf.max, data);
+          } else if (stdAf && Number.isFinite(stdAf.min) && Number.isFinite(stdAf.max)) {
+            clean.value = clampWithTolerance(clean.stat, clean.value, stdAf.min, stdAf.max, data);
+          } else if (clean.id === "rw_b1_guarantee") {
+            const cap = data.runewords?.triggerRules?.b1PantheonGuarantee?.skillLevelBonus ?? 1;
+            clean.value = clampWithTolerance(clean.stat, clean.value, 0, cap, data);
+          } else if (clean.id === "rw_b1_fallback") {
+            const cap = data.runewords?.triggerRules?.b1PantheonGuarantee?.fallbackDamagePct ?? 0.14;
+            clean.value = clampWithTolerance(clean.stat, clean.value, 0, cap, data);
+          } else if (statBounds.has(clean.stat)) {
+            const b = statBounds.get(clean.stat);
+            clean.value = clampWithTolerance(clean.stat, clean.value, Math.min(0, b.min), b.max * 1.05, data);
+          } else if (data.affixes?.statLabels?.[clean.stat]) {
+            clean.value = clampWithTolerance(clean.stat, clean.value, 0, 1000, data);
+          } else {
+            return null;
+          }
+          return clean;
+        })
+        .filter(Boolean)
+    : [];
+
+  if (mythicDef) {
+    const perf = computeMythicPerfection(cleanAffixes);
+    perfectionPct = perf.perfectionPct;
+    isPerfectRoll = perf.isPerfectRoll;
+  }
+
+  let maxRarityScale = 1.25;
+  for (const r of Object.values(data.treasure?.rarities || {})) {
+    if (Number.isFinite(r?.ilvlScale)) maxRarityScale = Math.max(maxRarityScale, r.ilvlScale);
+  }
+  const impMaxRaw = (base.implicit.max + (base.implicit.perIlvl || 0) * Math.max(0, safeIlvl - 1)) * maxRarityScale * ethMult * 1.08;
+  const impMinRaw = base.implicit.min < 0 ? base.implicit.min * maxRarityScale * ethMult * 1.08 : 0;
+  const rawImpVal =
+    rawItem.implicit && typeof rawItem.implicit.stat === "string" && Number.isFinite(Number(rawItem.implicit.value))
+      ? Number(rawItem.implicit.value)
+      : Number(base.implicit.min);
+  const impStat =
+    rawItem.implicit && typeof rawItem.implicit.stat === "string" && rawItem.implicit.stat === base.implicit.stat
+      ? rawItem.implicit.stat
+      : base.implicit.stat;
+  const implicit = {
+    stat: impStat,
+    value: clampWithTolerance(impStat, rawImpVal, impMinRaw, impMaxRaw, data),
+  };
+
+  let corruption = null;
+  if (
+    rawItem.corruption &&
+    typeof rawItem.corruption.stat === "string" &&
+    Number.isFinite(Number(rawItem.corruption.value))
+  ) {
+    const corList = data.affixes?.hellforgeCorruptions || [];
+    const exactCor = corList.find((c) => c.id === rawItem.corruption.id);
+    const sameStatCors = corList.filter((c) => c.stat === rawItem.corruption.stat);
+    if (exactCor && Number.isFinite(exactCor.min) && Number.isFinite(exactCor.max)) {
+      corruption = {
+        id: String(exactCor.id),
+        label: String(rawItem.corruption.label || exactCor.label || "神火侵蝕"),
+        stat: exactCor.stat,
+        value: clampWithTolerance(exactCor.stat, Number(rawItem.corruption.value), exactCor.min, exactCor.max, data),
+      };
+    } else if (sameStatCors.length > 0) {
+      const cMin = Math.min(...sameStatCors.map((c) => Number(c.min)));
+      const cMax = Math.max(...sameStatCors.map((c) => Number(c.max)));
+      corruption = {
+        id: String(rawItem.corruption.id || "cor"),
+        label: String(rawItem.corruption.label || "神火侵蝕"),
+        stat: rawItem.corruption.stat,
+        value: clampWithTolerance(rawItem.corruption.stat, Number(rawItem.corruption.value), cMin, cMax, data),
+      };
+    }
+  }
+
   const maxSockets = Math.max(0, Math.round(base.maxSockets || 0));
   const sockets = Math.max(innateSockets, Math.min(maxSockets, Math.round(Number(rawItem.sockets) || 0)));
   const socketedRunes = Array.isArray(rawItem.socketedRunes)
     ? rawItem.socketedRunes.filter((rid) => typeof rid === "string" && data.maps.runes?.has(rid)).slice(0, sockets)
     : [];
-  const ethereal = Boolean(rawItem.ethereal);
   const canSocketCube =
     typeof rawItem.canSocketCube === "boolean"
       ? rawItem.canSocketCube
       : validRarity === "normal" && !ethereal && sockets === 0 && maxSockets > 0;
   // 舊存檔沒有 identified 欄位時預設視為已鑑定，避免升級後突然不能穿
   const identified = typeof rawItem.identified === "boolean" ? rawItem.identified : true;
-  const ethCfg = data.treasure.etherealConfig || { reqLevelReduction: 3 };
   const reqLevel = Number.isFinite(Number(rawItem.reqLevel))
     ? Math.max(1, Math.round(Number(rawItem.reqLevel)))
     : Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0));
 
+  const id = typeof rawItem.id === "string" && rawItem.id ? rawItem.id : generateUid("itm");
   const item = {
-    id: typeof rawItem.id === "string" && rawItem.id ? rawItem.id : generateUid("itm"),
+    id,
+    ...buildItemLineage(rawItem, id),
     baseId: base.id,
     baseName: base.name,
     baseTier: base.baseTier || "normal",

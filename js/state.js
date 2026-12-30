@@ -19,6 +19,7 @@ import {
   sortInventoryItems,
 } from "./loot.js";
 import { collectMercAuraBonuses, computeMercStats, createDefaultMercState } from "./mercenary.js";
+import { RULES_VERSION, createBuildSnapshot, createRunTelemetry, generateItemUid, isDevBotUnlocked } from "./onlinePrep.js";
 import { getCoreStatModifiers, initPantheonCore } from "./pantheonCore.js";
 import { getCharacterBonusSkillPoints, getCharacterQuestBonuses } from "./quests.js";
 
@@ -73,13 +74,14 @@ export function createCharacter(bloodlineId, customName, data) {
   for (const spec of bl.starterItems || data.vessels.starterItems || []) {
     const item =
       spec.type === "mythic"
-        ? createMythicItem(spec.mythicId, spec.ilvl || 1, data, { identified: true, ethereal: false })
+        ? createMythicItem(spec.mythicId, spec.ilvl || 1, data, { identified: true, ethereal: false, origin: "starter" })
         : spec.type === "set"
-        ? createSetItem(spec.pieceId, spec.ilvl || 1, data, { identified: true, ethereal: false })
+        ? createSetItem(spec.pieceId, spec.ilvl || 1, data, { identified: true, ethereal: false, origin: "starter" })
         : createItemFromBase(spec.baseId, spec.ilvl || 1, spec.rarity || "normal", data, {
             identified: true,
             ethereal: false,
             sockets: 0,
+            origin: "starter",
           });
     if (spec.equip) {
       const targetSlot = findCompatibleEquipSlot(equipped, item.slot, data);
@@ -171,6 +173,7 @@ export function createInitialSharedState(data) {
       bosses: [],
     },
     altarRanks: {},
+    recentRunSummaries: [],
     filter: JSON.parse(JSON.stringify(data.treasure.defaultFilter)),
     bot: JSON.parse(JSON.stringify(data.vessels.botDefaults)),
     audio: {
@@ -1482,6 +1485,8 @@ export function createRunState(persistent, stageId, data, options = {}) {
     : [{ mobCount: 280, miniBossId: null }];
 
   const run = {
+    runId: generateItemUid("run"),
+    rulesVersion: RULES_VERSION,
     characterId: char.id,
     pantheonId: char.pantheonId,
     bloodlineId: char.bloodlineId,
@@ -1618,12 +1623,17 @@ export function createRunState(persistent, stageId, data, options = {}) {
     currenciesEarned: {},
     recentLoot: [],
     heroStats: null,
+    buildSnapshot: null,
+    telemetry: null,
+    summary: null,
   };
 
   run.core = initPantheonCore(run, char, data);
   run.heroStats = computeHeroStats(persistent, run, data);
   run.player.hp = run.heroStats.maxHp;
   run.player.maxShield = Math.round(run.heroStats.maxHp * 0.45);
+  run.buildSnapshot = createBuildSnapshot(char, run, data);
+  run.telemetry = createRunTelemetry(run);
   return run;
 }
 
@@ -1803,13 +1813,14 @@ export function getNextStageId(currentStageId, data) {
   return order[idx + 1].id;
 }
 
-export function createAppState(persistent, data) {
+export function createAppState(persistent, data, options = {}) {
   return {
     state: GAME_STATES.TITLE,
     stateEnteredAt: typeof performance !== "undefined" ? performance.now() : Date.now(),
     persistent,
     run: null,
     data,
+    devBotAllowed: isDevBotUnlocked(options.devBotAllowed),
     listeners: new Set(),
     lastError: null,
     fullscreenActive: false,

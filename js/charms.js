@@ -5,6 +5,8 @@
  * - 放入角色的 4×4 咒符匣才生效（未鑑定咒符阻擋放入與重洗）
  */
 
+import { buildItemLineage, bumpItemVersion } from "./onlinePrep.js";
+
 let charmUid = 0;
 
 function generateCharmUid() {
@@ -113,8 +115,17 @@ export function createCharmDrop(ilvl, data, options = {}) {
   if (!shape) return null;
 
   const rolled = rollCharmAffixes(shape, safeIlvl, data, rng);
+  const id = options.preserveId || generateCharmUid();
   const charm = {
-    id: options.preserveId || generateCharmUid(),
+    id,
+    ...buildItemLineage(
+      {
+        ...(options.lineage || {}),
+        origin: options.origin || options.lineage?.origin || "drop",
+        originRunId: options.originRunId ?? options.lineage?.originRunId ?? null,
+      },
+      id
+    ),
     name: rolled.name,
     shapeId: shape.id,
     w: shape.w,
@@ -145,8 +156,17 @@ export function createSunderCharm(element, tier = 1, data, options = {}) {
       ? `自身承傷 +${Math.round((tierDef.physicalTakenPenalty || 0) * 100)}%`
       : `狀態抗性 ${Math.round((tierDef.elementStatusResistPenalty || 0) * 100)}%、護甲 ${tierDef.elementArmorPenalty || 0}`;
   const defaultIlvl = safeTier === 3 ? 85 : safeTier === 2 ? 70 : 55;
+  const id = options.preserveId || generateCharmUid();
   const charm = {
-    id: options.preserveId || generateCharmUid(),
+    id,
+    ...buildItemLineage(
+      {
+        ...(options.lineage || {}),
+        origin: options.origin || options.lineage?.origin || "drop",
+        originRunId: options.originRunId ?? options.lineage?.originRunId ?? null,
+      },
+      id
+    ),
     name: `${tierDef.prefix}・${def.name}`,
     baseName: def.name,
     shapeId: cfg.shapeId || "tall_1x3",
@@ -185,44 +205,86 @@ export function upgradeSunderCharm(charm, data) {
     preserveId: charm.id,
     identified: true,
     ilvl: Math.max(charm.ilvl || 55, curTier + 1 === 3 ? 85 : 70),
+    lineage: {
+      itemUid: charm.itemUid || charm.id,
+      seasonId: charm.seasonId || "offline",
+      mode: charm.mode || "offline",
+      origin: charm.origin || "drop",
+      originRunId: charm.originRunId ?? null,
+      tradeCount: charm.tradeCount || 0,
+      maxTrades: charm.maxTrades ?? null,
+      boundAccountId: charm.boundAccountId ?? null,
+      escrowListingId: charm.escrowListingId ?? null,
+      schemaVersion: charm.schemaVersion || 2,
+      version: Math.max(1, Math.round(Number(charm.version) || 1)),
+    },
   });
   if (!next) return null;
   Object.assign(charm, next);
+  bumpItemVersion(charm, "forge");
   return charm;
+}
+
+function clampCharmAffixValue(af, shape, ilvl, data) {
+  const val = Number(af.value);
+  if (!Number.isFinite(val)) return 0;
+  const pools = [...(data.charms?.prefixes || []), ...(data.charms?.suffixes || [])];
+  const exact = pools.find((p) => p.id === af.id);
+  const scale = (shape?.scale || 1.0) * (1 + Math.max(0, ilvl - 1) * 0.045) * 1.05;
+  const isInt = data.affixes?.statLabels?.[af.stat]?.format === "int";
+  if (exact && Number.isFinite(Number(exact.max))) {
+    const minV = Number.isFinite(Number(exact.min)) ? Number(exact.min) : 0;
+    const maxV = isInt ? Number(exact.max) : Number(exact.max) * scale;
+    const lo = Math.min(0, minV);
+    return roundStat(af.stat, Math.max(lo, Math.min(maxV, val)), data);
+  }
+  const sameStat = pools.filter((p) => p.stat === af.stat && Number.isFinite(Number(p.max)));
+  if (sameStat.length > 0) {
+    const rawMax = Math.max(...sameStat.map((p) => Number(p.max)));
+    const maxV = isInt ? rawMax : rawMax * scale;
+    return roundStat(af.stat, Math.max(0, Math.min(maxV, val)), data);
+  }
+  return roundStat(af.stat, Math.max(0, val), data);
 }
 
 export function sanitizeCharm(raw, data) {
   if (!raw || typeof raw !== "object") return null;
   if (raw.isSunder && raw.sunderElement && data.maps?.sunderCharmsByElement?.has(raw.sunderElement)) {
+    const id = typeof raw.id === "string" && raw.id ? raw.id : undefined;
     return createSunderCharm(raw.sunderElement, Math.max(1, Math.min(3, Math.round(Number(raw.sunderTier) || 1))), data, {
-      preserveId: typeof raw.id === "string" && raw.id ? raw.id : undefined,
+      preserveId: id,
       identified: typeof raw.identified === "boolean" ? raw.identified : true,
       ilvl: Math.max(1, Math.min(999, Math.round(Number(raw.ilvl) || 55))),
+      lineage: raw,
     });
   }
   const shape = data.maps?.charmShapes?.get(raw.shapeId) || data.charms?.shapes?.[0];
   if (!shape) return null;
+  const safeIlvl = Math.max(1, Math.min(999, Math.round(Number(raw.ilvl) || 1)));
   const affixes = Array.isArray(raw.affixes)
     ? raw.affixes
         .filter((a) => a && typeof a.stat === "string" && Number.isFinite(Number(a.value)))
+        .slice(0, 4)
         .map((a) => ({
           id: String(a.id || a.stat),
           name: String(a.name || a.stat),
           kind: String(a.kind || "prefix"),
           group: String(a.group || a.stat),
           stat: a.stat,
-          value: Number(a.value),
+          value: clampCharmAffixValue(a, shape, safeIlvl, data),
           ...(a.pantheonTag ? { pantheonTag: String(a.pantheonTag) } : {}),
         }))
     : [];
   const rarity = raw.rarity === "rare" ? "rare" : "magic";
+  const id = typeof raw.id === "string" && raw.id ? raw.id : generateCharmUid();
   const charm = {
-    id: typeof raw.id === "string" && raw.id ? raw.id : generateCharmUid(),
+    id,
+    ...buildItemLineage(raw, id),
     name: typeof raw.name === "string" && raw.name ? raw.name : shape.name,
     shapeId: shape.id,
     w: shape.w,
     h: shape.h,
-    ilvl: Math.max(1, Math.min(999, Math.round(Number(raw.ilvl) || 1))),
+    ilvl: safeIlvl,
     rarity,
     icon: shape.icon || "◆",
     color: rarity === "rare" ? "#facc15" : shape.color || "#60a5fa",
@@ -326,6 +388,7 @@ export function rerollCharm(charm, data, rng = Math.random) {
   charm.color = rolled.rarity === "rare" ? "#facc15" : shape.color || "#60a5fa";
   charm.affixes = rolled.affixes;
   charm.identified = true;
+  bumpItemVersion(charm, "forge");
   charm.powerScore = computeCharmPower(charm, data);
   return charm;
 }

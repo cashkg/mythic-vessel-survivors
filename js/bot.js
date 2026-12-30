@@ -298,6 +298,10 @@ export function createBotController() {
 
   function update(appState, rawDt, actions = {}) {
     const dtMs = Math.max(0, Math.min(100, rawDt * 1000));
+    if (appState?.devBotAllowed === false) {
+      resetTimers();
+      return { x: 0, y: 0 };
+    }
     const botCfg = getBotConfig(appState);
 
     if (appState.state !== lastState) {
@@ -350,6 +354,7 @@ export function createBotController() {
   }
 
   function getCountdownInfo(appState) {
+    if (appState?.devBotAllowed === false) return null;
     const botCfg = getBotConfig(appState);
     if (!botCfg.enabled) return null;
     if (appState.state === "LEVEL_UP") {

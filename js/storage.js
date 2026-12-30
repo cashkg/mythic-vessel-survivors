@@ -11,6 +11,7 @@ import { backfillCodexFromState, ensureCodex } from "./codex.js";
 import { INVENTORY_SORT_MODES, isSlotCompatible, sanitizeItem, sortInventoryItems } from "./loot.js";
 import { sanitizeMercState } from "./mercenary.js";
 import { getCharacterBonusSkillPoints } from "./quests.js";
+import { computeSaveIntegrity, verifySaveIntegrity } from "./onlinePrep.js";
 import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState, sortAllInventories } from "./state.js";
 
 export const SAVE_KEY = "mvs_save_v2";
@@ -113,18 +114,22 @@ function sanitizeShared(rawShared, data, usedIds) {
   if (rawShared.currencies && typeof rawShared.currencies === "object") {
     for (const c of data.forgeRules.currencies) {
       if (Number.isFinite(Number(rawShared.currencies[c.id]))) {
-        currencies[c.id] = Math.max(0, Math.round(Number(rawShared.currencies[c.id])));
+        const cap = c.id === "gold" ? 999_999_999 : 9_999_999;
+        currencies[c.id] = Math.min(cap, Math.max(0, Math.round(Number(rawShared.currencies[c.id]))));
       }
     }
   }
 
+  const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
   const stash = [];
   if (Array.isArray(rawShared.stash)) {
     for (const rawItem of rawShared.stash) {
+      if (stash.length >= stashCap) break;
       const cleaned = sanitizeItem(rawItem, data);
-      if (cleaned && !usedIds.has(cleaned.id)) {
+      if (cleaned && !usedIds.has(cleaned.id) && !usedIds.has(cleaned.itemUid)) {
         stash.push(cleaned);
         usedIds.add(cleaned.id);
+        usedIds.add(cleaned.itemUid);
       }
     }
   }
@@ -134,7 +139,7 @@ function sanitizeShared(rawShared, data, usedIds) {
   if (rawShared.runes && typeof rawShared.runes === "object") {
     for (const [rid, amt] of Object.entries(rawShared.runes)) {
       if (data.maps.runes?.has(rid) && Number.isFinite(Number(amt)) && Number(amt) > 0) {
-        runes[rid] = Math.round(Number(amt));
+        runes[rid] = Math.min(999_999, Math.round(Number(amt)));
       }
     }
   } else {
@@ -145,16 +150,18 @@ function sanitizeShared(rawShared, data, usedIds) {
   if (Array.isArray(rawShared.charmBag)) {
     for (const rawCharm of rawShared.charmBag) {
       const cleaned = sanitizeCharm(rawCharm, data);
-      if (cleaned && !usedIds.has(cleaned.id)) {
+      if (cleaned && !usedIds.has(cleaned.id) && !usedIds.has(cleaned.itemUid)) {
         charmBag.push(cleaned);
         usedIds.add(cleaned.id);
+        usedIds.add(cleaned.itemUid);
       }
     }
   } else {
     for (const starter of base.charmBag) {
-      if (!usedIds.has(starter.id)) {
+      if (!usedIds.has(starter.id) && !usedIds.has(starter.itemUid)) {
         charmBag.push(starter);
         usedIds.add(starter.id);
+        if (starter.itemUid) usedIds.add(starter.itemUid);
       }
     }
   }
@@ -176,6 +183,36 @@ function sanitizeShared(rawShared, data, usedIds) {
       altarRanks[up.id] = Math.min(up.maxRank, Math.round(r));
     }
   }
+
+  const recentRunSummaries = Array.isArray(rawShared.recentRunSummaries)
+    ? rawShared.recentRunSummaries
+        .filter((s) => s && typeof s === "object" && typeof s.runId === "string")
+        .slice(0, 10)
+        .map((s) => ({
+          runId: String(s.runId).slice(0, 64),
+          rulesVersion: String(s.rulesVersion || "2.0.0-p0").slice(0, 32),
+          outcome: s.outcome === "FAILED" ? "FAILED" : "CLEARED",
+          startedAtMs: Number.isFinite(Number(s.startedAtMs)) ? Math.round(Number(s.startedAtMs)) : 0,
+          finishedAtMs: Number.isFinite(Number(s.finishedAtMs)) ? Math.round(Number(s.finishedAtMs)) : 0,
+          clearTimeMs: Number.isFinite(Number(s.clearTimeMs)) ? Math.max(0, Math.round(Number(s.clearTimeMs))) : 0,
+          elapsedSec: Number.isFinite(Number(s.elapsedSec)) ? Math.max(0, Number(s.elapsedSec)) : 0,
+          stageId: typeof s.stageId === "string" ? s.stageId : null,
+          difficultyId: typeof s.difficultyId === "string" ? s.difficultyId : "mortal",
+          mode: typeof s.mode === "string" ? s.mode : "campaign",
+          fearTier: Number.isFinite(Number(s.fearTier)) ? Math.max(0, Math.round(Number(s.fearTier))) : 0,
+          botUsed: Boolean(s.botUsed),
+          kills: Math.max(0, Math.round(Number(s.kills) || 0)),
+          elitesKilled: Math.max(0, Math.round(Number(s.elitesKilled) || 0)),
+          miniBossesKilled: Math.max(0, Math.round(Number(s.miniBossesKilled) || 0)),
+          damageDealt: Math.max(0, Math.round(Number(s.damageDealt) || 0)),
+          peakDps: Math.max(0, Math.round(Number(s.peakDps) || 0)),
+          avgDps: Math.max(0, Math.round(Number(s.avgDps) || 0)),
+          waveMarks: Array.isArray(s.waveMarks) ? s.waveMarks.slice(0, 32) : [],
+          bossKills: Array.isArray(s.bossKills) ? s.bossKills.slice(0, 24) : [],
+          dropTriggers: s.dropTriggers && typeof s.dropTriggers === "object" ? { ...s.dropTriggers } : {},
+          buildSnapshot: s.buildSnapshot && typeof s.buildSnapshot === "object" ? s.buildSnapshot : null,
+        }))
+    : [];
 
   const stats = { ...base.stats };
   if (rawShared.stats && typeof rawShared.stats === "object") {
@@ -199,6 +236,7 @@ function sanitizeShared(rawShared, data, usedIds) {
     charmBag,
     codex,
     altarRanks,
+    recentRunSummaries,
     filter: sanitizeColorFilter(rawShared.filter, data),
     bot: sanitizeBot(rawShared.bot, data),
     audio: sanitizeAudio(rawShared.audio, data),
@@ -233,20 +271,24 @@ function sanitizeCharacter(rawChar, data, usedIds) {
   if (rawChar.equipped && typeof rawChar.equipped === "object") {
     for (const slotDef of data.vessels.equipmentSlots) {
       const cleaned = sanitizeItem(rawChar.equipped[slotDef.id], data);
-      if (cleaned && isSlotCompatible(cleaned.slot, slotDef.id) && !usedIds.has(cleaned.id)) {
+      if (cleaned && isSlotCompatible(cleaned.slot, slotDef.id) && !usedIds.has(cleaned.id) && !usedIds.has(cleaned.itemUid)) {
         equipped[slotDef.id] = cleaned;
         usedIds.add(cleaned.id);
+        usedIds.add(cleaned.itemUid);
       }
     }
   }
 
+  const bagCap = data.vessels.characterProgression?.characterBagCapacity ?? 100;
   const bag = [];
   if (Array.isArray(rawChar.bag)) {
     for (const rawItem of rawChar.bag) {
+      if (bag.length >= bagCap) break;
       const cleaned = sanitizeItem(rawItem, data);
-      if (cleaned && !usedIds.has(cleaned.id)) {
+      if (cleaned && !usedIds.has(cleaned.id) && !usedIds.has(cleaned.itemUid)) {
         bag.push(cleaned);
         usedIds.add(cleaned.id);
+        usedIds.add(cleaned.itemUid);
       }
     }
   }
@@ -259,8 +301,8 @@ function sanitizeCharacter(rawChar, data, usedIds) {
   const claimedQuestIds = Array.isArray(rawChar.claimedQuestIds)
     ? [...new Set(rawChar.claimedQuestIds.filter((qid) => validQuestIds.has(qid)))]
     : [];
-  const freeRespecs = Math.max(0, Math.round(Number(rawChar.freeRespecs) || 0));
-  const socketPunches = Math.max(0, Math.round(Number(rawChar.socketPunches) || 0));
+  const freeRespecs = Math.min(99, Math.max(0, Math.round(Number(rawChar.freeRespecs) || 0)));
+  const socketPunches = Math.min(99, Math.max(0, Math.round(Number(rawChar.socketPunches) || 0)));
   const bonusSkillPoints = getCharacterBonusSkillPoints({ claimedQuestIds }, data);
   const totalSkillPoints = level + bonusSkillPoints;
 
@@ -576,7 +618,13 @@ export function saveGame(persistent, storageObj) {
   if (!store || !persistent) return false;
   try {
     persistent.updatedAt = Date.now();
-    store.setItem(SAVE_KEY, JSON.stringify(persistent));
+    const cleanPayload = { ...persistent };
+    delete cleanPayload.integrityStatus;
+    delete cleanPayload.tamperDetected;
+    const integrity = computeSaveIntegrity(cleanPayload);
+    persistent.integrity = integrity;
+    cleanPayload.integrity = integrity;
+    store.setItem(SAVE_KEY, JSON.stringify(cleanPayload));
     return true;
   } catch {
     return false;
@@ -589,11 +637,21 @@ export function loadGame(data, storageObj) {
   try {
     const rawV2Text = store.getItem(SAVE_KEY);
     if (rawV2Text) {
-      return sanitizePersistentState(JSON.parse(rawV2Text), data);
+      const parsed = JSON.parse(rawV2Text);
+      const integrityStatus = verifySaveIntegrity(parsed, parsed?.integrity);
+      const sanitized = sanitizePersistentState(parsed, data);
+      sanitized.integrityStatus = integrityStatus;
+      sanitized.integrity = computeSaveIntegrity(sanitized);
+      if (integrityStatus === "tampered") {
+        sanitized.tamperDetected = true;
+      }
+      return sanitized;
     }
     const rawV1Text = store.getItem(LEGACY_SAVE_KEY);
     if (rawV1Text) {
       const migrated = migrateV1ToV2(JSON.parse(rawV1Text), data);
+      migrated.integrity = computeSaveIntegrity(migrated);
+      migrated.integrityStatus = "legacy_unsigned";
       store.setItem(SAVE_KEY, JSON.stringify(migrated));
       return migrated;
     }
@@ -616,12 +674,18 @@ export function clearSave(storageObj) {
 }
 
 export function exportSaveJson(persistent) {
+  const cleanPayload = { ...persistent };
+  delete cleanPayload.integrityStatus;
+  delete cleanPayload.tamperDetected;
+  const integrity = computeSaveIntegrity(cleanPayload);
+  cleanPayload.integrity = integrity;
   return JSON.stringify(
     {
       format: "mythic-vessel-survivors-save",
       version: 2,
       exportedAt: new Date().toISOString(),
-      data: persistent,
+      integrity,
+      data: cleanPayload,
     },
     null,
     2
@@ -654,14 +718,30 @@ export function importSaveJson(rawText, data) {
   if (!parsed || typeof parsed !== "object") {
     return { ok: false, error: "存檔必須為 JSON 物件。" };
   }
-  const payload = parsed.format === "mythic-vessel-survivors-save" && parsed.data ? parsed.data : parsed;
+  const hasEnvelope = parsed.format === "mythic-vessel-survivors-save" && parsed.data;
+  const payload = hasEnvelope ? parsed.data : parsed;
   const looksV2 = Array.isArray(payload.characters) && payload.shared;
   const looksV1 = Boolean(payload.currencies || payload.equipped || payload.bag);
   if (!payload || typeof payload !== "object" || (!looksV2 && !looksV1)) {
     return { ok: false, error: "無法識別存檔欄位（缺少 characters/shared 或舊版欄位）。" };
   }
+  const storedIntegrity =
+    typeof parsed.integrity === "string" && parsed.integrity.trim()
+      ? parsed.integrity
+      : typeof payload.integrity === "string" && payload.integrity.trim()
+      ? payload.integrity
+      : null;
+  const integrityStatus = looksV2 ? verifySaveIntegrity(payload, storedIntegrity) : "legacy_unsigned";
   const sanitized = sanitizePersistentState(payload, data);
-  return { ok: true, persistent: sanitized, migratedFromV1: !looksV2 };
+  sanitized.integrityStatus = integrityStatus;
+  sanitized.integrity = computeSaveIntegrity(sanitized);
+  return {
+    ok: true,
+    persistent: sanitized,
+    migratedFromV1: !looksV2,
+    integrityStatus,
+    tamperDetected: integrityStatus === "tampered",
+  };
 }
 
 export function saveFabPosition(pos, storageObj) {

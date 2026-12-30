@@ -222,6 +222,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   }
 
   function updateFabVisual() {
+    if (!botFab) return;
+    if (!appState.devBotAllowed) {
+      botFab.hidden = true;
+      botFab.style.display = "none";
+      botFab.setAttribute("aria-pressed", "false");
+      return;
+    }
+    botFab.hidden = false;
+    botFab.style.display = "";
     const on = Boolean(getShared().bot?.enabled);
     botFab.classList.toggle("active", on);
     botFab.setAttribute("aria-pressed", String(on));
@@ -229,6 +238,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   }
 
   function initDraggableFab() {
+    if (!botFab || !appState.devBotAllowed) {
+      if (botFab) {
+        botFab.hidden = true;
+        botFab.style.display = "none";
+      }
+      const onFullscreenChange = () => {
+        appState.fullscreenActive = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        updateFullscreenButtons();
+      };
+      document.addEventListener("fullscreenchange", onFullscreenChange);
+      document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+      return;
+    }
     let dragging = false;
     let moved = false;
     let pointerId = null;
@@ -1574,10 +1596,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           </button>
         </div>
         <div class="muted-sm">${escapeHtml(activeModel?.description || "")}</div>
-        <label class="toggle-row" style="margin-top:6px;font-size:0.78rem">
+        ${
+          appState.devBotAllowed
+            ? `<label class="toggle-row" style="margin-top:6px;font-size:0.78rem">
           <input type="checkbox" data-bot-key="autoRepairMerc" ${autoRepair ? "checked" : ""}>
           掛機開局自動花金幣修復破損傭兵（目前金幣 ${gold}）
-        </label>
+        </label>`
+            : ""
+        }
         <div class="merc-stats-grid">
           <div><span>生命</span><strong>${mStats.maxHp}</strong></div>
           <div><span>護甲</span><strong>${mStats.armor}</strong></div>
@@ -2190,7 +2216,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         </div>
       </div>
 
-      <div class="section-title">原生掛機設定（帳號共享）</div>
+      ${
+        appState.devBotAllowed
+          ? `<div class="section-title">原生掛機設定（帳號共享）</div>
       <div class="info-card">
         <label class="field-row">自動喝水血量門檻：<strong>${Math.round(b.potionHpThreshold * 100)}%</strong>
           <input type="range" min="15" max="90" step="5" value="${Math.round(b.potionHpThreshold * 100)}" data-bot-range="potionHpThreshold">
@@ -2202,7 +2230,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             ${data.maps.activePantheons.map((p) => `<option value="${escapeHtml(p.id)}" ${b.preferredPantheon === p.id ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
           </select>
         </label>
-      </div>
+      </div>`
+          : ""
+      }
     `;
   }
 

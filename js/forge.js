@@ -24,6 +24,7 @@ import {
   sortInventoryItems,
   weightedPick,
 } from "./loot.js";
+import { bumpItemVersion } from "./onlinePrep.js";
 import { getRuneCount } from "./runes.js";
 import { getActiveCharacter } from "./state.js";
 
@@ -258,6 +259,19 @@ export function createForgeController() {
       sockets: prev.sockets || 0,
       canSocketCube: Boolean(prev.canSocketCube),
       identified: true,
+      lineage: {
+        itemUid: prev.itemUid || prev.id,
+        seasonId: prev.seasonId || "offline",
+        mode: prev.mode || "offline",
+        origin: "forge",
+        originRunId: prev.originRunId ?? null,
+        tradeCount: prev.tradeCount || 0,
+        maxTrades: prev.maxTrades ?? null,
+        boundAccountId: prev.boundAccountId ?? null,
+        escrowListingId: prev.escrowListingId ?? null,
+        schemaVersion: prev.schemaVersion || 2,
+        version: Math.max(1, Math.round(Number(prev.version) || 1)) + 1,
+      },
     };
   }
 
@@ -595,6 +609,21 @@ export function createForgeController() {
       else if (mode === "upgrade_base") res = executeUpgradeBase(located, data, rng);
       else if (mode === "craft_orange") res = executeCraftOrange(persistent, located, effectiveExtra, data, rng);
       else res = executeClean(located, recipe, data, rng);
+
+      if (res?.item) {
+        const prevVer = Math.max(1, Math.round(Number(beforeItem.version) || 1));
+        res.item.itemUid = beforeItem.itemUid || beforeItem.id;
+        res.item.seasonId = beforeItem.seasonId || "offline";
+        res.item.mode = beforeItem.mode || "offline";
+        res.item.origin = "forge";
+        res.item.originRunId = beforeItem.originRunId ?? null;
+        res.item.tradeCount = beforeItem.tradeCount || 0;
+        res.item.maxTrades = beforeItem.maxTrades ?? null;
+        res.item.boundAccountId = beforeItem.boundAccountId ?? null;
+        res.item.escrowListingId = beforeItem.escrowListingId ?? null;
+        res.item.schemaVersion = beforeItem.schemaVersion || 2;
+        res.item.version = Math.max(prevVer + 1, Math.round(Number(res.item.version) || 1));
+      }
 
       const { relocatedToBag } = replaceItemRef(located, res.item);
       sortInventoryItems(located.owner.bag, shared.inventorySortMode || "rarity", data);

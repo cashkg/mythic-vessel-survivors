@@ -7,6 +7,8 @@
  *         兩者皆從對應孔數／部位的八神系混合符文之語池隨機開出 1 件。
  */
 
+import { bumpItemVersion } from "./onlinePrep.js";
+
 function localRandomInt(min, max, rng = Math.random) {
   const lo = Math.ceil(Math.min(min, max));
   const hi = Math.floor(Math.max(min, max));
@@ -400,6 +402,7 @@ export function socketRuneIntoItem(persistent, item, runeId, data, rng = Math.ra
   if (typeof computePowerFn === "function") {
     item.powerScore = computePowerFn(item, data);
   }
+  bumpItemVersion(item, runewordFormed ? "forge" : null);
 
   if (runewordFormed) {
     return {

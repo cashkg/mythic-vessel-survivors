@@ -15,6 +15,7 @@ import { applyLootToInventory, grantCurrency, identifyAllInList } from "./filter
 import { createForgeController } from "./forge.js";
 import { computeItemPower, identifyItem, rollTreasureClass } from "./loot.js";
 import { equipItemToMerc, repairMercenary, switchMercModel, unequipItemFromMerc } from "./mercenary.js";
+import { finalizeRunSummary, recordDropTrigger } from "./onlinePrep.js";
 import { grantHeroShield } from "./pantheonCore.js";
 import { claimQuestReward, getClaimableQuests } from "./quests.js";
 import { convertRuneCrossPantheon, getTotalRuneCount, grantRune, socketRuneIntoItem, upgradeRune } from "./runes.js";
@@ -84,9 +85,17 @@ async function bootstrap() {
     delete persistent.migratedTreeV2;
     saveGame(persistent);
   }
+  const tamperNotice = Boolean(persistent.tamperDetected);
+  if (tamperNotice) {
+    delete persistent.tamperDetected;
+  }
 
   const audio = createAudioEngine(persistent.shared.audio || data.vessels.audioDefaults);
   const appState = createAppState(persistent, data);
+  const devBotAllowed = Boolean(appState.devBotAllowed);
+  if (!devBotAllowed && appState.persistent.shared?.bot) {
+    appState.persistent.shared.bot.enabled = false;
+  }
 
   const preloadPromise = assets.preloadAll(data);
 
@@ -115,6 +124,7 @@ async function bootstrap() {
   function handleLootPickup(drop) {
     const run = appState.run;
     if (!run) return;
+    recordDropTrigger(run, drop);
     if (drop.type === "gold") {
       const bonusMult = (1 + (run.heroStats?.goldGainPct || 0)) * (run.goldMult || 1);
       const amt = Math.max(1, Math.round(drop.amount * bonusMult));
@@ -265,9 +275,22 @@ async function bootstrap() {
     const clearDrops = rollTreasureClass(run.stage.clearTcId, {
       ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId,
       difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+      runId: run.runId,
     }, data);
     for (const drop of clearDrops) {
       handleLootPickup(drop);
+    }
+
+    const summary = finalizeRunSummary(run, "CLEARED", char);
+    if (summary) {
+      run.summary = summary;
+      if (!Array.isArray(appState.persistent.shared.recentRunSummaries)) {
+        appState.persistent.shared.recentRunSummaries = [];
+      }
+      appState.persistent.shared.recentRunSummaries.unshift(summary);
+      if (appState.persistent.shared.recentRunSummaries.length > 10) {
+        appState.persistent.shared.recentRunSummaries.length = 10;
+      }
     }
 
     if (progressRes.unlockedDifficultyId) {
@@ -291,6 +314,21 @@ async function bootstrap() {
   }
 
   function finishGameOver() {
+    const run = appState.run;
+    const char = getActiveCharacter(appState.persistent);
+    if (run) {
+      const summary = finalizeRunSummary(run, "FAILED", char);
+      if (summary) {
+        run.summary = summary;
+        if (!Array.isArray(appState.persistent.shared.recentRunSummaries)) {
+          appState.persistent.shared.recentRunSummaries = [];
+        }
+        appState.persistent.shared.recentRunSummaries.unshift(summary);
+        if (appState.persistent.shared.recentRunSummaries.length > 10) {
+          appState.persistent.shared.recentRunSummaries.length = 10;
+        }
+      }
+    }
     transitionState(appState, GAME_STATES.GAME_OVER);
     persist();
     ui.renderAll(true);
@@ -376,6 +414,7 @@ async function bootstrap() {
       else startRun(run?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: run?.difficultyId });
     },
     onToggleBot: () => {
+      if (!appState.devBotAllowed) return;
       audio.unlock();
       appState.persistent.shared.bot.enabled = !appState.persistent.shared.bot.enabled;
       bot.resetTimers();
@@ -710,6 +749,9 @@ async function bootstrap() {
       const res = importSaveJson(rawText, data);
       if (res.ok) {
         appState.persistent = res.persistent;
+        if (!appState.devBotAllowed && appState.persistent.shared?.bot) {
+          appState.persistent.shared.bot.enabled = false;
+        }
         audio.setMuted(appState.persistent.shared.audio.muted);
         audio.setVolume(appState.persistent.shared.audio.volume);
         appState.selectedGearItemId = null;
@@ -721,6 +763,9 @@ async function bootstrap() {
         bot.resetTimers();
         persist();
         recalculateStats();
+        if (res.tamperDetected) {
+          ui.showToast("⚠️ 偵測到存檔校驗不符，已執行數值合法性消毒並標記異常。", "warn");
+        }
       }
       return res;
     },
@@ -757,12 +802,17 @@ async function bootstrap() {
   if (migratedTreeNotice) {
     ui.showToast("神格樹已升級至八神系 240 招！已免費自動洗點並返還所有神格點數，請重新配置。", "mythic");
   }
+  if (tamperNotice) {
+    ui.showToast("⚠️ 偵測到存檔校驗不符，已執行數值合法性消毒並標記異常。", "warn");
+  }
 
   const bootLoading = document.getElementById("boot-loading");
   if (bootLoading) bootLoading.remove();
 
   // 唯讀除錯檢視介面
   window.__MVS_DEBUG__ = {
+    devBotAllowed: () => Boolean(appState.devBotAllowed),
+    lastRunSummary: () => appState.run?.summary || appState.persistent.shared.recentRunSummaries?.[0] || null,
     getState: () => appState.state,
     getAssets: () => assets.getSummary(),
     getCharacterSummary: () => {
@@ -973,16 +1023,27 @@ async function bootstrap() {
     lastTs = ts;
     const safeDt = Math.min(data.vessels.combatRules.maxFrameDt, Math.max(0, rawDt));
 
-    const botMove = bot.update(appState, safeDt, {
-      drinkPotion: () => tryDrinkPotion(appState, audio),
-      selectLevelUp: (idx) => selectLevelUp(idx),
-      autoNextStage: () => autoNextStage(),
-      restartCurrentStage: () => {
-        const r = appState.run;
-        if (r?.mode === "fear") startRun(null, { mode: "fear", fearTier: r.fearTier });
-        else startRun(r?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: r?.difficultyId });
-      },
-    });
+    const botActive =
+      Boolean(appState.devBotAllowed) && Boolean(appState.persistent.shared?.bot?.enabled);
+    if (
+      botActive &&
+      appState.state === GAME_STATES.PLAYING &&
+      appState.run?.telemetry
+    ) {
+      appState.run.telemetry.botUsed = true;
+    }
+    const botMove = appState.devBotAllowed
+      ? bot.update(appState, safeDt, {
+          drinkPotion: () => tryDrinkPotion(appState, audio),
+          selectLevelUp: (idx) => selectLevelUp(idx),
+          autoNextStage: () => autoNextStage(),
+          restartCurrentStage: () => {
+            const r = appState.run;
+            if (r?.mode === "fear") startRun(null, { mode: "fear", fearTier: r.fearTier });
+            else startRun(r?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: r?.difficultyId });
+          },
+        })
+      : { x: 0, y: 0 };
 
     combat.update(appState, safeDt, botMove, {
       onLevelUp: () => {

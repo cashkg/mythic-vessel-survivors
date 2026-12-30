@@ -22,6 +22,7 @@ import {
   worldVelToIsoFlipX,
 } from "./iso.js";
 import { generateUid, randomFloat, randomInt, rollTreasureClass, weightedPick } from "./loot.js";
+import { recordBossKill, recordRunDamage, recordWaveMark, sampleRunTelemetryDps } from "./onlinePrep.js";
 import { addCoreGauge, getTreePassiveValue, grantHeroShield, onCoreEvent, setIndianStance, updatePantheonCore } from "./pantheonCore.js";
 import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getActiveCharacter, getEffectiveSkillParams, grantCharacterXp } from "./state.js";
 
@@ -418,6 +419,7 @@ export class CombatEngine {
     run.elapsed += dt;
 
     // 神龕增益計時 & 寒冰減速計時
+    sampleRunTelemetryDps(run, dt);
     let buffsChanged = false;
     for (let i = run.shrineBuffs.length - 1; i >= 0; i--) {
       run.shrineBuffs[i].remaining -= dt;
@@ -893,6 +895,7 @@ export class CombatEngine {
           wave.waveDefeated = 0;
           wave.phase = "WAVE_COMBAT";
           run.spawnTimer = 0.25;
+          recordWaveMark(run, wave.currentWave);
           callbacks.onWaveStart?.(wave.currentWave, wave.totalWaves);
         } else {
           const bossTier = stage.finalBossTier || "final";
@@ -2636,6 +2639,7 @@ export class CombatEngine {
         pushFloatingText(run, target.x, target.y - target.radius - 4, `${vsShield}`, "#60a5fa", false, data);
         target.hitFlash = 0.08;
         run.damageDealt += vsShield;
+        recordRunDamage(run, vsShield);
         this.audio?.playHit(false);
         return vsShield;
       }
@@ -2647,6 +2651,7 @@ export class CombatEngine {
     target.hitFlash = 0.11;
     target.hitSquash = isCrit ? 1.0 : 0.65;
     run.damageDealt += dmg;
+    recordRunDamage(run, dealt > 0 ? dealt : dmg);
     const hitAngle = Math.atan2(target.y - srcY, target.x - srcX);
     pushHitSpark(
       run,
@@ -2832,6 +2837,7 @@ export class CombatEngine {
     const drops = rollTreasureClass(gb.tcId, {
       ilvl: run.stage.ilvl + 1, magicFind: effMf, pantheonId: run.pantheonId,
       difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+      runId: run.runId,
     }, data);
     for (const drop of drops) {
       const ang = randomFloat(0, Math.PI * 2);
@@ -2894,6 +2900,7 @@ export class CombatEngine {
     const dropCtx = {
       ilvl: run.stage.ilvl, magicFind: effMf, pantheonId: run.pantheonId,
       difficultyId: run.difficultyId, mode: run.mode, fearTier: run.fearTier,
+      runId: run.runId,
     };
     const drops = [];
     if (enemy.isMiniBoss) {
@@ -2930,6 +2937,7 @@ export class CombatEngine {
 
     if (enemy.isMiniBoss) {
       run.miniBossesKilled = (run.miniBossesKilled || 0) + 1;
+      recordBossKill(run, enemy);
       if (run.wave) {
         run.wave.miniBossesDefeated += 1;
         run.wave.bossNamesDefeated.push(enemy.name);
@@ -2942,6 +2950,7 @@ export class CombatEngine {
       this._dissolveEscorts(run, data);
       callbacks.onMiniBossDefeated?.(enemy, run.wave?.currentWave || 1, run.wave?.totalWaves || 4);
     } else if (enemy.isBoss) {
+      recordBossKill(run, enemy);
       this._dissolveEscorts(run, data);
       run.bossDefeated = true;
       run.bossIdRef = null;
