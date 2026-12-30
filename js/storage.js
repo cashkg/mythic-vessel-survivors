@@ -8,7 +8,7 @@
 
 import { canPlaceCharmInBox, sanitizeCharm } from "./charms.js";
 import { backfillCodexFromState, ensureCodex } from "./codex.js";
-import { INVENTORY_SORT_MODES, isSlotCompatible, sanitizeItem, sortInventoryItems } from "./loot.js";
+import { INVENTORY_SORT_MODES, isSlotCompatible, resolveMythicId, resolveRunewordId, sanitizeItem, sortInventoryItems } from "./loot.js";
 import { sanitizeMercState } from "./mercenary.js";
 import { getCharacterBonusSkillPoints } from "./quests.js";
 import { computeSaveIntegrity, verifySaveIntegrity } from "./onlinePrep.js";
@@ -175,9 +175,21 @@ function sanitizeShared(rawShared, data, usedIds) {
   const rawCodex = ensureCodex({ codex: rawShared.codex ? JSON.parse(JSON.stringify(rawShared.codex)) : undefined });
   const codex = {
     runes: [...new Set(rawCodex.runes.filter((id) => data.maps.runes?.has(id)))],
-    runewords: [...new Set(rawCodex.runewords.filter((id) => data.maps.runewords?.has(id)))],
+    runewords: [
+      ...new Set(
+        rawCodex.runewords
+          .map((id) => resolveRunewordId(id, data))
+          .filter((id) => data.maps.runewords?.has(id))
+      ),
+    ],
     setPieces: [...new Set(rawCodex.setPieces.filter((id) => data.maps.setPiecesById?.has(id)))],
-    mythics: [...new Set(rawCodex.mythics.filter((id) => data.maps.mythics?.has(id)))],
+    mythics: [
+      ...new Set(
+        rawCodex.mythics
+          .map((id) => resolveMythicId(id, data))
+          .filter((id) => data.maps.mythics?.has(id))
+      ),
+    ],
     bosses: [...new Set(rawCodex.bosses.filter((id) => data.maps.enemies?.get(id)?.ai === "boss"))],
   };
 

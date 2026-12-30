@@ -458,12 +458,117 @@ export function computeMythicPerfection(affixes) {
   };
 }
 
+export const LEGACY_MYTHIC_ID_MAP = Object.freeze({
+  // Normal (14) — exact same-slot mapping
+  mythic_n_frost_fang: "mythic_r_damascus_blade", // weapon
+  mythic_n_dawn_lamp: "mythic_r_alexandria_lamp", // offhand
+  mythic_n_wanderer_hood: "mythic_r_silkroad_hood", // helm
+  mythic_n_ironbark_coat: "mythic_r_gopher_armor", // armor
+  mythic_n_ember_grips: "mythic_greek_midas_gloves", // gloves
+  mythic_n_blood_grips: "mythic_r_sumer_gauntlets", // gloves
+  mythic_n_gale_wrap: "mythic_goe_baghdad_battery", // belt
+  mythic_n_gold_sash: "mythic_r_phoenician_sash", // belt
+  mythic_n_swift_sandals: "mythic_greek_hermes_sandals", // boots
+  mythic_n_fortune_boots: "mythic_r_nazca_boots", // boots
+  mythic_n_oak_charm: "mythic_egypt_khepri_scarab", // amulet
+  mythic_n_spark_pendant: "mythic_east_heshi_bi", // amulet
+  mythic_n_leech_band: "mythic_ind_cintamani", // ring
+  mythic_n_frost_loop: "mythic_norse_draupnir", // ring
+  // Exceptional pantheon (16) — exact same-slot mapping
+  mythic_valhalla_heart: "mythic_norse_tyr_blade", // weapon
+  mythic_bifrost_amulet: "mythic_norse_brisingamen", // amulet
+  mythic_kunlun_mirror: "mythic_east_kunlun_mirror", // offhand
+  mythic_taiji_belt: "mythic_east_huntianling", // belt
+  mythic_apollo_starbow: "mythic_greek_apollo_starbow", // weapon
+  mythic_athena_aegis: "mythic_greek_pandora_box", // offhand
+  mythic_duat_sundisk: "mythic_egypt_ankh_key", // offhand
+  mythic_khepri_scepter: "mythic_egypt_tut_dagger", // weapon
+  mythic_michael_codex: "mythic_ang_menorah", // offhand
+  mythic_seraph_harp: "mythic_ang_aaron_rod", // weapon
+  mythic_hyakki_scroll: "mythic_jp_himiko_mirror", // offhand
+  mythic_amenomurakumo_katana: "mythic_jp_ame_no_habakiri", // weapon
+  mythic_garuda_bracers: "mythic_ind_garuda_bracers", // gloves
+  mythic_vishnu_chakra: "mythic_tc87_sudarshana", // weapon
+  mythic_void_astrolabe_robe: "mythic_goe_stolas_robe", // armor
+  mythic_solomon_72_crown: "mythic_goe_bael_crown", // helm
+  // Exceptional neutral (10) — exact same-slot mapping
+  mythic_x_serpent_scale: "mythic_r_atlantis_scale", // armor
+  mythic_x_soul_visage: "mythic_r_crystal_skull", // helm
+  mythic_x_voyager_boots: "mythic_r_avalon_boots", // boots
+  mythic_x_warden_plate: "mythic_ind_delhi_armor", // armor
+  mythic_x_titan_gauntlets: "mythic_r_sumer_gauntlets", // gloves
+  mythic_x_star_sovereign_ring: "mythic_r_babylon_garden_ring", // ring
+  mythic_x_prism_amulet: "mythic_r_phaistos_disc", // amulet
+  mythic_x_emerald_crown: "mythic_norse_mimir_crown", // helm
+  mythic_x_silk_chrono_sash: "mythic_r_stonehenge_belt", // belt
+  mythic_x_reaper_halberd: "mythic_r_rhongomyniad", // weapon
+  // Elite pantheon (8) — exact same-slot mapping
+  mythic_odin_eye_ring: "mythic_norse_draupnir", // ring
+  mythic_nuwa_scroll_helm: "mythic_east_nuwa_crown", // helm
+  mythic_moirai_greaves: "mythic_norse_vidar_boots", // boots
+  mythic_thoth_crown: "mythic_egypt_rosetta_crown", // helm
+  mythic_saint_cube_belt: "mythic_ang_ophanim_belt", // belt
+  mythic_tsukuyomi_mask: "mythic_tc87_amaterasu_crown", // helm
+  mythic_sumeru_mala: "mythic_ind_sumeru_mala", // amulet
+  mythic_philosopher_ring: "mythic_tc87_philosopher_stone", // ring
+  // Elite neutral (8) — exact same-slot mapping
+  mythic_e_skybreaker_edge: "mythic_goe_asmodeus_staff", // weapon
+  mythic_e_eclipse_astrolabe: "mythic_r_voynich_manuscript", // offhand
+  mythic_e_storm_claws: "mythic_r_corinthian_claws", // gloves
+  mythic_e_radiant_diadem: "mythic_ang_deadsea_crown", // helm
+  mythic_e_celestial_greaves: "mythic_r_avalon_boots", // boots
+  mythic_e_valkyrie_aegis: "mythic_norse_bifrost_aegis", // armor
+  mythic_e_colossus_girdle: "mythic_r_excalibur_scabbard", // belt
+  mythic_e_sentinel_core_blade: "mythic_r_thule_resonance_blade", // weapon
+  // TC87 (4) — exact same-slot mapping
+  mythic_tc87_dual_crown: "mythic_tc87_eldorado_crown", // helm
+  mythic_tc87_eternal_aegis: "mythic_tc87_atlantis_orichalcum", // armor
+  mythic_tc87_verdict_scepter: "mythic_tc87_sudarshana", // weapon
+  mythic_tc87_pantheon_nexus: "mythic_tc87_philosopher_stone", // ring
+});
+
+export const LEGACY_RUNEWORD_ID_MAP = Object.freeze({
+  rw_frost_oath: "rw_norse_ulfberht",
+  rw_cloud_seal: "rw_east_ganjiang",
+  rw_dawn_spark: "rw_ang_gabriel_horn",
+  rw_star_whisper: "rw_greek_archimedes",
+  rw_thunder_song: "rw_norse_hermod",
+  rw_taiji_shroud: "rw_east_armillary",
+  rw_shinto_scroll: "rw_jp_hyakki_haori",
+  rw_lotus_ward: "rw_ind_padma_robe",
+  rw_ragnarok_aegis: "rw_norse_gleipnir",
+  rw_kunlun_dominion: "rw_east_fantian_robe",
+  rw_duat_judgment: "rw_egypt_osiris_armor",
+  rw_seraph_bulwark: "rw_ang_cherub_bulwark",
+  rw_olympus_tempest: "rw_greek_poseidon_trident",
+  rw_goetia_sovereign: "rw_goe_72_sovereign",
+  rw_bifrost_apex: "rw_norse_gungnir",
+  rw_xuanzhou_immortal: "rw_east_zhuxian",
+});
+
+export function resolveMythicId(id, data) {
+  if (!id || typeof id !== "string") return id;
+  if (data?.maps?.mythics?.has(id)) return id;
+  const mapped = LEGACY_MYTHIC_ID_MAP[id];
+  if (mapped && data?.maps?.mythics?.has(mapped)) return mapped;
+  return id;
+}
+
+export function resolveRunewordId(id, data) {
+  if (!id || typeof id !== "string") return id;
+  if (data?.maps?.runewords?.has(id)) return id;
+  const mapped = LEGACY_RUNEWORD_ID_MAP[id];
+  if (mapped && data?.maps?.runewords?.has(mapped)) return mapped;
+  return id;
+}
+
 export function createMythicItem(mythicId, ilvl, data, options = {}) {
   const rng = options.rng || Math.random;
-  const mythic = data.maps.mythics.get(mythicId);
+  const resolvedId = resolveMythicId(mythicId, data);
+  const mythic = data.maps.mythics.get(resolvedId);
   if (!mythic) throw new Error(`找不到神話裝備：${mythicId}`);
   const base = data.maps.bases.get(mythic.baseId);
-  if (!base) throw new Error(`神話裝備 ${mythicId} 參照不存在底材：${mythic.baseId}`);
+  if (!base) throw new Error(`神話裝備 ${resolvedId} 參照不存在底材：${mythic.baseId}`);
 
   const safeIlvl = Math.max(mythic.minIlvl || 1, Math.round(ilvl || 1));
   const rarityDef = data.treasure.rarities.mythic;
@@ -1064,7 +1169,21 @@ const RARITY_AFFIX_CAPS = Object.freeze({
 
 export function sanitizeItem(rawItem, data) {
   if (!rawItem || typeof rawItem !== "object") return null;
-  const base = data.maps.bases.get(rawItem.baseId);
+  const resolvedMythicId = rawItem.mythicId ? resolveMythicId(rawItem.mythicId, data) : null;
+  const migratedMythic = Boolean(
+    resolvedMythicId && resolvedMythicId !== rawItem.mythicId && data.maps.mythics?.has(resolvedMythicId)
+  );
+  const resolvedRunewordId = rawItem.runewordId ? resolveRunewordId(rawItem.runewordId, data) : null;
+  const migratedRuneword = Boolean(
+    resolvedRunewordId && resolvedRunewordId !== rawItem.runewordId && data.maps.runewords?.has(resolvedRunewordId)
+  );
+
+  let base = data.maps.bases.get(rawItem.baseId);
+  if (migratedMythic) {
+    const newMDef = data.maps.mythics.get(resolvedMythicId);
+    const newBase = newMDef ? data.maps.bases.get(newMDef.baseId) : null;
+    if (newBase) base = newBase;
+  }
   if (!base) return null;
   const rawRarity = rawItem.rarity;
   const isLegacyRunecraft = rawRarity === "crafted" || rawRarity === "runeword";
@@ -1125,8 +1244,8 @@ export function sanitizeItem(rawItem, data) {
   let innateSockets = 0;
   let name = typeof rawItem.name === "string" && rawItem.name ? rawItem.name : base.name;
 
-  if (rawItem.mythicId && data.maps.mythics.has(rawItem.mythicId)) {
-    mythicDef = data.maps.mythics.get(rawItem.mythicId);
+  if (resolvedMythicId && data.maps.mythics.has(resolvedMythicId)) {
+    mythicDef = data.maps.mythics.get(resolvedMythicId);
     mythicId = mythicDef.id;
     mythicTier = mythicDef.mythicTier || "exceptional";
     mythicTierLabel = mythicDef.mythicTierLabel || "靈品暗金";
@@ -1149,9 +1268,13 @@ export function sanitizeItem(rawItem, data) {
     sprite = setDef.sprite || sprite;
   }
 
-  if (rawItem.runewordId && data.maps.runewords?.has(rawItem.runewordId)) {
-    rwDef = data.maps.runewords.get(rawItem.runewordId);
+  if (resolvedRunewordId && data.maps.runewords?.has(resolvedRunewordId)) {
+    rwDef = data.maps.runewords.get(resolvedRunewordId);
     runewordId = rwDef.id;
+    if (migratedRuneword) {
+      name = rwDef.name;
+      pantheon = rwDef.themePantheon && rwDef.themePantheon !== "relic" ? rwDef.themePantheon : null;
+    }
     if (rwDef.uniqueEffect) {
       uniqueEffect = JSON.parse(JSON.stringify(rwDef.uniqueEffect));
     }
@@ -1161,8 +1284,44 @@ export function sanitizeItem(rawItem, data) {
   const statBounds = getStatUpperBounds(data);
   const craftStyleDef = craftedStyle ? data.maps.craftStyles?.get(craftedStyle) : null;
   const maxAffixLen = rwDef ? 12 : (RARITY_AFFIX_CAPS[validRarity] ?? 6);
-  const cleanAffixes = Array.isArray(rawItem.affixes)
-    ? rawItem.affixes
+  let rawAffixList = Array.isArray(rawItem.affixes) ? rawItem.affixes : [];
+  if (migratedMythic && mythicDef) {
+    rawAffixList = (mythicDef.fixedAffixes || []).map((af) => {
+      const prevMatch = rawAffixList.find((x) => x && x.stat === af.stat && Number.isFinite(Number(x.value)));
+      const rawVal = prevMatch ? Number(prevMatch.value) : Number(af.value);
+      const val =
+        Number.isFinite(af.min) && Number.isFinite(af.max)
+          ? clampWithTolerance(af.stat, rawVal, af.min, af.max, data)
+          : rawVal;
+      return {
+        ...af,
+        value: val,
+        kind: "mythic",
+        group: af.stat,
+        ...(Number.isFinite(af.min) && Number.isFinite(af.max) ? { rollMin: af.min, rollMax: af.max } : {}),
+      };
+    });
+  } else if (migratedRuneword && rwDef) {
+    const rwBonusAffixes = rawAffixList.filter(
+      (x) => x && (x.id === "rw_b1_guarantee" || x.id === "rw_b1_fallback" || String(x.id || "").startsWith("b2_"))
+    );
+    const mappedCore = (rwDef.affixes || []).map((af) => {
+      const prevMatch = rawAffixList.find((x) => x && x.stat === af.stat && Number.isFinite(Number(x.value)));
+      const mid = (af.min + af.max) / 2;
+      const rawVal = prevMatch ? Number(prevMatch.value) : mid;
+      return {
+        id: af.id,
+        name: af.name,
+        kind: "runeword",
+        tier: 0,
+        group: af.stat,
+        stat: af.stat,
+        value: clampWithTolerance(af.stat, rawVal, af.min, af.max, data),
+      };
+    });
+    rawAffixList = [...mappedCore, ...rwBonusAffixes];
+  }
+  const cleanAffixes = rawAffixList
         .filter((af) => af && typeof af.stat === "string" && Number.isFinite(Number(af.value)))
         .slice(0, maxAffixLen)
         .map((af) => {
@@ -1189,7 +1348,12 @@ export function sanitizeItem(rawItem, data) {
             ? (setDef.fixedAffixes || []).find((x) => x.id === clean.id) ||
               (setDef.fixedAffixes || []).find((x) => x.stat === clean.stat)
             : null;
-          const rAf = rwDef
+          const isSpecialRwBonus =
+            clean.id === "rw_b1_guarantee" ||
+            clean.id === "rw_b1_fallback" ||
+            clean.id === "crf_t4_pantheon" ||
+            clean.id.startsWith("b2_");
+          const rAf = rwDef && !isSpecialRwBonus
             ? (rwDef.affixes || []).find((x) => x.id === clean.id) ||
               (rwDef.affixes || []).find((x) => x.stat === clean.stat)
             : null;
@@ -1245,8 +1409,7 @@ export function sanitizeItem(rawItem, data) {
           }
           return clean;
         })
-        .filter(Boolean)
-    : [];
+        .filter(Boolean);
 
   if (mythicDef) {
     const perf = computeMythicPerfection(cleanAffixes);

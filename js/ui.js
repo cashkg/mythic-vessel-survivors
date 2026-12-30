@@ -2600,7 +2600,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <strong>符文秘鑄・神語工作台（B1×B2）</strong>
             <span class="mini-tag">總符文 ${getTotalRuneCount(persistent)}</span>
           </div>
-          <div class="muted-sm">B1 純系神諭：同神系嚴格遞增（2:[1,2] 3:[1,2,3] 4:[1,2,3,4] 6:含T1–T4遞增），保底該系技能 +1。B2 異系共鳴：跨神系非遞減達階級總和（2:3 3:5 4:8 6:14），附帶跨系稀有詞條。</div>
+          <div class="muted-sm">B1 純系神諭：同神系嚴格遞增（2:[1,2] 3:[1,2,3] 4:[1,2,3,4] 6:含T1–T4遞增），100% 鎖定鑄出該神系神話名器並保底技能 +1。B2 異系共鳴：跨神系非遞減達階級總和（2:3 3:5 4:8 6:14），55% 鑄出世界傳說古物專屬神語／45% 八神系混池，附帶跨系稀有詞條。</div>
           ${
             socketBases.length === 0
               ? `<div class="warn-text" style="margin-top:6px">目前角色沒有已鑑定且未鎖定的有孔裝備。可於掉落撿取灰底裝備，或使用下方「底材開孔與清孔快捷區」。</div>`
@@ -2958,20 +2958,40 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="card-list">${questCardsHtml || `<div class="muted-sm">此篩選下無任務。</div>`}</div>
       `;
     } else if (sub === "runewords") {
-      const rwCards = (data.runewords?.runewords || [])
+      const allRws = data.runewords?.runewords || [];
+      const rwFilter = appState.codexRwFilter || "all";
+      const relicCount = allRws.filter((rw) => rw.themePantheon === "relic").length;
+      const rwFilterChips = [
+        `<button class="codex-filter-chip ${rwFilter === "all" ? "active" : ""}" data-action="filter-codex-rw" data-rw-filter="all">全部 (${allRws.length})</button>`,
+        ...(data.maps.activePantheons || []).map((p) => {
+          const cnt = allRws.filter((rw) => rw.themePantheon === p.id).length;
+          return `<button class="codex-filter-chip ${rwFilter === p.id ? "active" : ""}" style="--fc:${p.color || "#38bdf8"}" data-action="filter-codex-rw" data-rw-filter="${escapeHtml(p.id)}">${escapeHtml(p.icon || "")} ${escapeHtml(p.shortName || p.name)} (${cnt})</button>`;
+        }),
+        `<button class="codex-filter-chip ${rwFilter === "relic" ? "active" : ""}" style="--fc:#fde68a" data-action="filter-codex-rw" data-rw-filter="relic">🏛 傳說古物 (${relicCount})</button>`,
+      ].join("");
+
+      const filteredRws = allRws.filter((rw) => {
+        if (rwFilter === "all") return true;
+        return rw.themePantheon === rwFilter;
+      });
+      const rwCards = filteredRws
         .map((rw) => {
           const found = prog.runewords.ids.has(rw.id);
           const slotNames = (rw.slots || []).map((sl) => data.maps.slots.get(sl)?.name || sl).join("/");
+          const isRelic = rw.themePantheon === "relic";
+          const pDef = !isRelic && rw.themePantheon ? data.maps.pantheons.get(rw.themePantheon) : null;
+          const themeTag = isRelic ? "🏛 傳說古物" : pDef?.shortName || "";
+          const themeColor = isRelic ? "#fde68a" : pDef?.color || "#cbd5e1";
           const affText = (rw.affixes || [])
             .map((a) => `${getStatLabel(a.stat, data)} ${formatStatValue(a.stat, a.min, data)}~${formatStatValue(a.stat, a.max, data)}`)
             .join(" · ");
           return `
-            <div class="info-card codex-card ${found ? "" : "undiscovered"}" style="border-color:${found ? "#e2b857" : "rgba(148,163,184,0.28)"}">
+            <div class="info-card codex-card ${found ? "" : "undiscovered"}" style="border-color:${found ? "#e2b857" : isRelic ? "rgba(253,230,138,0.42)" : "rgba(148,163,184,0.28)"}">
               <div class="card-head">
-                <strong style="color:${found ? "#fde68a" : "#94a3b8"}">${found ? "✦ " : "？ "}${escapeHtml(rw.name)}</strong>
-                <span class="mini-tag">${rw.sockets} 孔 · ${escapeHtml(slotNames)}</span>
+                <strong style="color:${found ? "#fde68a" : "#cbd5e1"}">${found ? "✦ " : "？ "}${escapeHtml(rw.name)}</strong>
+                <span class="mini-tag" style="color:${themeColor}">${escapeHtml(themeTag)} · ${rw.sockets} 孔</span>
               </div>
-              <div class="muted-sm">階級總和門檻 ${rw.minTierSum || 0} · ${escapeHtml(rw.flavor || "")}</div>
+              <div class="muted-sm">適用：${escapeHtml(slotNames)} · 階級門檻 ${rw.minTierSum || 0} · ${escapeHtml(rw.flavor || "")}</div>
               <div class="stat-line">${escapeHtml(affText)}</div>
               ${rw.uniqueEffect?.label ? `<div class="stat-unique">★ ${escapeHtml(rw.uniqueEffect.label)}</div>` : ""}
             </div>
@@ -3009,16 +3029,17 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         <div class="codex-bar-row">
           <div class="bp-head"><span>符文收錄進度</span><strong>${prog.runes.found} / ${prog.runes.total}</strong></div>
           <div class="bp-track"><div class="bp-fill" style="width:${(prog.runes.found / Math.max(1, prog.runes.total)) * 100}%"></div></div>
-          <div class="bp-head"><span>符文之語收錄進度</span><strong>${prog.runewords.found} / ${prog.runewords.total}</strong></div>
+          <div class="bp-head"><span>符文秘鑄・神語收錄進度</span><strong>${prog.runewords.found} / ${prog.runewords.total}</strong></div>
           <div class="bp-track"><div class="bp-fill" style="width:${(prog.runewords.found / Math.max(1, prog.runewords.total)) * 100}%"></div></div>
         </div>
         <div class="info-card" style="margin-bottom:8px">
-          <strong>2AB1 觸發法則（八神系混合隨機池）</strong>
-          <div class="muted-sm">・B1 純系神諭：同神系嚴格遞增（2:[1,2]、3:[1,2,3]、4:[1,2,3,4]、6:含 T1–T4 遞增），保底該神系技能 +1。</div>
-          <div class="muted-sm">・B2 異系共鳴：2 種以上神系非遞減，階級總和達標（2孔≥3、3孔≥5、4孔≥8、6孔≥14），隨機追加 1 條跨系詞條。</div>
+          <strong>B1／B2 符文秘鑄・神語觸發法則</strong>
+          <div class="muted-sm">・B1 純系神諭：同神系嚴格遞增（2:[1,2]、3:[1,2,3]、4:[1,2,3,4]、6:含 T1–T4 遞增），100% 鎖定鑄出該神系專屬神語並保底技能 +1。</div>
+          <div class="muted-sm">・B2 異系共鳴：2 種以上神系非遞減，階級總和達標（2孔≥3、3孔≥5、4孔≥8、6孔≥14），55% 鑄出世界傳說古物專屬神語／45% 八神系混池，並加贈跨系稀有詞條。</div>
         </div>
-        <div class="section-title">16 件原創符文之語</div>
-        <div class="card-list">${rwCards}</div>
+        <div class="section-title">${allRws.length} 件神話與傳說古物神語（符文之語）</div>
+        <div class="codex-filter-bar">${rwFilterChips}</div>
+        <div class="card-list">${rwCards || `<div class="muted-sm">此篩選下無神語。</div>`}</div>
         <div class="section-title" style="margin-top:10px">32 枚神系符文圖鑑</div>
         <div class="rune-pantheon-list">${runeCatalog}</div>
       `;
@@ -3029,7 +3050,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           (p) =>
             `<button class="codex-filter-chip ${pFilter === p.id ? "active" : ""}" style="--fc:${p.color || "#38bdf8"}" data-action="filter-codex-pantheon" data-pantheon="${escapeHtml(p.id)}">${escapeHtml(p.icon || "")} ${escapeHtml(p.shortName || p.name)}</button>`
         ),
-        `<button class="codex-filter-chip ${pFilter === "generic" ? "active" : ""}" style="--fc:#4ade80" data-action="filter-codex-pantheon" data-pantheon="generic">通用</button>`,
+        `<button class="codex-filter-chip ${pFilter === "generic" ? "active" : ""}" style="--fc:#4ade80" data-action="filter-codex-pantheon" data-pantheon="generic">🏛 傳說古物／通用</button>`,
       ].join("");
 
       const allSets = [...(data.maps.equipmentSets?.values() || [])].filter((s) => s.enabled);
@@ -3118,7 +3139,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <div class="info-card codex-card ${found ? "" : "undiscovered"}" style="border-color:${mTier === "tc87" ? "#e879f9" : found ? "#d97706" : "rgba(148,163,184,0.28)"}">
               <div class="card-head">
                 <strong style="color:${mTier === "tc87" ? "#fef08a" : found ? "#fbbf24" : "#cbd5e1"}">${found ? "★ " : "？ "}${escapeHtml(m.name)}</strong>
-                <span class="mini-tag" style="color:${pDef?.color || "#fbbf24"}">${escapeHtml(pDef?.shortName || "通用")} · ${escapeHtml(slName)}</span>
+                <span class="mini-tag" style="color:${pDef?.color || "#fbbf24"}">${escapeHtml(pDef?.shortName || "🏛 傳說古物")} · ${escapeHtml(slName)}</span>
               </div>
               <div class="mythic-tier-row">
                 <span class="mythic-tier-badge tier-${escapeHtml(mTier)}">${escapeHtml(mTierLabel)}</span>
@@ -4387,6 +4408,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         renderCodexTab();
       } else if (action === "filter-codex-pantheon") {
         appState.codexPantheonFilter = btn.dataset.pantheon || "all";
+        renderCodexTab();
+      } else if (action === "filter-codex-rw") {
+        appState.codexRwFilter = btn.dataset.rwFilter || "all";
         renderCodexTab();
       } else if (action === "filter-codex-mythic-tier") {
         appState.codexMythicTierFilter = btn.dataset.tier || "all";

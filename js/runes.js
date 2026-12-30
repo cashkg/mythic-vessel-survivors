@@ -270,10 +270,37 @@ export function evaluateRunewordSequence(slot, totalSockets, runeIds, data) {
     (rw) => rw.sockets === totalSockets && rw.slots.includes(slot) && (rw.minTierSum || 0) <= tierSum
   );
   const slotPool = allRw.filter((rw) => rw.sockets === totalSockets && rw.slots.includes(slot));
-  const candidates = exactPool.length > 0 ? exactPool : slotPool;
+  const basePool = exactPool.length > 0 ? exactPool : slotPool;
 
-  if (candidates.length === 0) {
+  if (basePool.length === 0) {
     return { matched: false, mode: null, tierSum, reason: "找不到對應孔數與部位的符文之語。" };
+  }
+
+  let candidates = basePool;
+  let relicCandidates = [];
+  let pantheonCandidates = [];
+  let reason = "";
+
+  if (mode === "B1" && b1Pantheon) {
+    const pDef = data.maps?.pantheons?.get(b1Pantheon);
+    const pShort = pDef?.shortName || b1Pantheon;
+    const locked = rules.b1LockPantheonPool !== false
+      ? basePool.filter((rw) => rw.themePantheon === b1Pantheon)
+      : [];
+    candidates = locked.length > 0 ? locked : basePool;
+    reason =
+      candidates.length === 1
+        ? `將觸發 B1「${pShort}純系神諭」→ 必鑄成【${candidates[0].name}】（保底${pShort}技能 +1）！`
+        : `將觸發 B1「${pShort}純系神諭」！（${candidates.length} 件本系神話池隨機＋保底${pShort}技能 +1）`;
+  } else {
+    relicCandidates = basePool.filter((rw) => rw.themePantheon === "relic");
+    pantheonCandidates = basePool.filter((rw) => rw.themePantheon !== "relic");
+    const relicPct = Math.round((rules.b2RelicPoolChance ?? 0.55) * 100);
+    if (relicCandidates.length > 0 && pantheonCandidates.length > 0) {
+      reason = `將觸發 B2「異系共鳴」！（${relicPct}% 傳說古物池 [${relicCandidates.length} 件]／${100 - relicPct}% 八神系混池 [${pantheonCandidates.length} 件]＋跨神系稀有詞條）`;
+    } else {
+      reason = `將觸發 B2「異系共鳴」！（${basePool.length} 件混池隨機＋跨神系稀有詞條）`;
+    }
   }
 
   return {
@@ -282,10 +309,9 @@ export function evaluateRunewordSequence(slot, totalSockets, runeIds, data) {
     pantheonId: b1Pantheon,
     tierSum,
     candidates,
-    reason:
-      mode === "B1"
-        ? `將觸發 B1「純系神諭」！（${candidates.length} 件混池隨機＋保底該神系技能 +1）`
-        : `將觸發 B2「異系共鳴」！（${candidates.length} 件混池隨機＋跨神系稀有詞條）`,
+    relicCandidates,
+    pantheonCandidates,
+    reason,
   };
 }
 
@@ -352,8 +378,19 @@ export function socketRuneIntoItem(persistent, item, runeId, data, rng = Math.ra
   if (item.rarity === "normal" && item.socketedRunes.length === item.sockets) {
     const evalRes = evaluateRunewordSequence(item.slot, item.sockets, item.socketedRunes, data);
     if (evalRes.matched) {
-      const rw = localWeightedPick(evalRes.candidates, (x) => x.weight || 1, rng) || evalRes.candidates[0];
       const rules = data.runewords.triggerRules;
+      let pickPool = evalRes.candidates;
+      if (
+        evalRes.mode === "B2" &&
+        Array.isArray(evalRes.relicCandidates) &&
+        evalRes.relicCandidates.length > 0 &&
+        Array.isArray(evalRes.pantheonCandidates) &&
+        evalRes.pantheonCandidates.length > 0
+      ) {
+        const relicChance = rules.b2RelicPoolChance ?? 0.55;
+        pickPool = rng() < relicChance ? evalRes.relicCandidates : evalRes.pantheonCandidates;
+      }
+      const rw = localWeightedPick(pickPool, (x) => x.weight || 1, rng) || pickPool[0];
       const rolledAffixes = (rw.affixes || []).map((af) => ({
         id: af.id,
         name: af.name,
@@ -407,7 +444,12 @@ export function socketRuneIntoItem(persistent, item, runeId, data, rng = Math.ra
       item.runewordId = rw.id;
       item.runewordMode = evalRes.mode;
       item.name = rw.name;
-      item.pantheon = evalRes.mode === "B1" ? evalRes.pantheonId : rw.themePantheon || null;
+      item.pantheon =
+        evalRes.mode === "B1"
+          ? evalRes.pantheonId
+          : rw.themePantheon && rw.themePantheon !== "relic"
+          ? rw.themePantheon
+          : null;
       item.affixes = rolledAffixes;
       item.uniqueEffect = rw.uniqueEffect ? JSON.parse(JSON.stringify(rw.uniqueEffect)) : null;
       item.flavor = rw.flavor || "";
@@ -430,7 +472,7 @@ export function socketRuneIntoItem(persistent, item, runeId, data, rng = Math.ra
       runewordFormed: true,
       runeword: runewordFormed,
       mode,
-      message: `${mode === "B1" ? "B1 純系神諭" : "B2 異系共鳴"}降臨！組成符文之語「${runewordFormed.name}」！`,
+      message: `${mode === "B1" ? "B1 純系神諭" : "B2 異系共鳴"}降臨！鑄成符文秘鑄「${runewordFormed.name}」！`,
     };
   }
   return {

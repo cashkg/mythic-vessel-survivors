@@ -1,18 +1,40 @@
 {
   "schemaVersion": 2,
   "triggerRules": {
-    "validSocketCounts": [2, 3, 4, 6],
+    "validSocketCounts": [
+      2,
+      3,
+      4,
+      6
+    ],
     "b1ExactTierSequences": {
-      "2": [1, 2],
-      "3": [1, 2, 3],
-      "4": [1, 2, 3, 4]
+      "2": [
+        1,
+        2
+      ],
+      "3": [
+        1,
+        2,
+        3
+      ],
+      "4": [
+        1,
+        2,
+        3,
+        4
+      ]
     },
     "b1SixSocketRule": {
       "requireSamePantheon": true,
       "requireNonDecreasing": true,
       "mustStartTier": 1,
       "mustEndTier": 4,
-      "mustContainTiers": [1, 2, 3, 4],
+      "mustContainTiers": [
+        1,
+        2,
+        3,
+        4
+      ],
       "hint": "同神系 6 孔遞增且涵蓋 T1–T4（例：T1→T2→T3→T3→T4→T4）"
     },
     "b1PantheonGuarantee": {
@@ -26,300 +48,2330 @@
       "6": 14
     },
     "b2BonusAffixes": [
-      { "id": "b2_allskill", "name": "萬象共鳴", "stat": "allSkillLevel", "value": 1 },
-      { "id": "b2_leech", "name": "異血汲取", "stat": "lifeLeechPct", "value": 0.03 },
-      { "id": "b2_cdr", "name": "諸界流轉", "stat": "cooldownReduction", "value": 0.08 },
-      { "id": "b2_mf", "name": "星圖尋蹤", "stat": "magicFind", "value": 0.25 },
-      { "id": "b2_cdmg", "name": "混元破擊", "stat": "critDamage", "value": 0.28 }
-    ]
+      {
+        "id": "b2_allskill",
+        "name": "萬象共鳴",
+        "stat": "allSkillLevel",
+        "value": 1
+      },
+      {
+        "id": "b2_leech",
+        "name": "異血汲取",
+        "stat": "lifeLeechPct",
+        "value": 0.03
+      },
+      {
+        "id": "b2_cdr",
+        "name": "諸界流轉",
+        "stat": "cooldownReduction",
+        "value": 0.08
+      },
+      {
+        "id": "b2_mf",
+        "name": "星圖尋蹤",
+        "stat": "magicFind",
+        "value": 0.25
+      },
+      {
+        "id": "b2_cdmg",
+        "name": "混元破擊",
+        "stat": "critDamage",
+        "value": 0.28
+      }
+    ],
+    "b1LockPantheonPool": true,
+    "b2RelicPoolChance": 0.55
   },
   "runewords": [
     {
-      "id": "rw_frost_oath",
-      "name": "寒霜誓約",
+      "id": "rw_norse_ulfberht",
+      "name": "烏爾夫伯特神鋼銘",
       "themePantheon": "norse",
       "sockets": 2,
-      "slots": ["weapon", "offhand", "helm", "armor"],
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
       "minTierSum": 3,
-      "weight": 50,
-      "flavor": "北境初雪刻下的雙印短銘，能凝聚導體寒息。",
+      "weight": 48,
+      "flavor": "維京坩堝銘文鋼劍遺緒，雙印刻入即顯北境寒鋒。",
       "affixes": [
-        { "id": "rw_fo_dmg", "name": "霜鋒", "stat": "damagePct", "min": 0.12, "max": 0.2 },
-        { "id": "rw_fo_hp", "name": "寒軀", "stat": "maxHp", "min": 35, "max": 60 },
-        { "id": "rw_fo_crit", "name": "凝眸", "stat": "critChance", "min": 0.04, "max": 0.07 }
+        {
+          "id": "rwa_norse_ulfberht_1",
+          "name": "霜鋒",
+          "stat": "damagePct",
+          "min": 0.13,
+          "max": 0.21
+        },
+        {
+          "id": "rwa_norse_ulfberht_2",
+          "name": "鐵軀",
+          "stat": "maxHp",
+          "min": 38,
+          "max": 64
+        },
+        {
+          "id": "rwa_norse_ulfberht_3",
+          "name": "凝眸",
+          "stat": "critChance",
+          "min": 0.04,
+          "max": 0.07
+        }
       ]
     },
     {
-      "id": "rw_cloud_seal",
-      "name": "青雲印訣",
-      "themePantheon": "eastern",
-      "sockets": 2,
-      "slots": ["weapon", "offhand", "helm", "armor"],
-      "minTierSum": 3,
-      "weight": 50,
-      "flavor": "兩儀簡篆隱於器紋，身法與回氣皆順暢一分。",
-      "affixes": [
-        { "id": "rw_cs_cdr", "name": "流雲", "stat": "cooldownReduction", "min": 0.05, "max": 0.09 },
-        { "id": "rw_cs_spd", "name": "御風", "stat": "moveSpeed", "min": 14, "max": 24 },
-        { "id": "rw_cs_aspd", "name": "疾手", "stat": "attackSpeedPct", "min": 0.08, "max": 0.14 }
-      ]
-    },
-    {
-      "id": "rw_dawn_spark",
-      "name": "曦光微芒",
-      "themePantheon": "angelic",
-      "sockets": 2,
-      "slots": ["helm", "armor", "offhand"],
-      "minTierSum": 3,
-      "weight": 42,
-      "flavor": "雙羽庇護凡胎之軀，細水長流修復傷勢。",
-      "affixes": [
-        { "id": "rw_ds_armor", "name": "光甲", "stat": "armor", "min": 14, "max": 24 },
-        { "id": "rw_ds_regen", "name": "曦泉", "stat": "hpRegen", "min": 2.4, "max": 4.2 },
-        { "id": "rw_ds_hp", "name": "淨體", "stat": "maxHp", "min": 42, "max": 72 }
-      ]
-    },
-    {
-      "id": "rw_star_whisper",
-      "name": "星語羅盤",
-      "themePantheon": "greek",
-      "sockets": 2,
-      "slots": ["weapon", "offhand", "helm", "armor"],
-      "minTierSum": 3,
-      "weight": 44,
-      "flavor": "愛琴星軌引導尋寶直覺，令戰利品更常顯現。",
-      "affixes": [
-        { "id": "rw_sw_mf", "name": "星眷", "stat": "magicFind", "min": 0.18, "max": 0.3 },
-        { "id": "rw_sw_gold", "name": "金潮", "stat": "goldGainPct", "min": 0.18, "max": 0.3 },
-        { "id": "rw_sw_area", "name": "星擴", "stat": "areaPct", "min": 0.07, "max": 0.12 }
-      ]
-    },
-    {
-      "id": "rw_thunder_song",
-      "name": "奔雷長歌",
+      "id": "rw_norse_hermod",
+      "name": "赫爾墨德霜誓鎧",
       "themePantheon": "norse",
       "sockets": 3,
-      "slots": ["weapon", "offhand", "helm", "armor"],
-      "minTierSum": 5,
-      "weight": 48,
-      "flavor": "三枚戰紋齊鳴如雷鼓，爆發技能得以激盪迴響。",
-      "affixes": [
-        { "id": "rw_ts_dmg", "name": "雷嘯", "stat": "damagePct", "min": 0.2, "max": 0.3 },
-        { "id": "rw_ts_cdmg", "name": "裂空", "stat": "critDamage", "min": 0.22, "max": 0.38 },
-        { "id": "rw_ts_cdr", "name": "震脈", "stat": "cooldownReduction", "min": 0.06, "max": 0.1 }
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
       ],
-      "uniqueEffect": {
-        "id": "rw_thunder_echo",
-        "label": "爆發迴響機率 +14%。",
-        "burstEchoChance": 0.14
-      }
-    },
-    {
-      "id": "rw_taiji_shroud",
-      "name": "太極玄衣",
-      "themePantheon": "eastern",
-      "sockets": 3,
-      "slots": ["armor", "helm", "offhand"],
       "minTierSum": 5,
-      "weight": 48,
-      "flavor": "三印輪轉化勁消力，攻守兼備之道統重器。",
+      "weight": 46,
+      "flavor": "深入冥界尋回光明的誓約戰衣，寒霜越盛愈顯堅韌。",
       "affixes": [
-        { "id": "rw_tjs_armor", "name": "圓融", "stat": "armor", "min": 20, "max": 34 },
-        { "id": "rw_tjs_hp", "name": "氣海", "stat": "maxHp", "min": 70, "max": 110 },
-        { "id": "rw_tjs_leech", "name": "納靈", "stat": "lifeLeechPct", "min": 0.02, "max": 0.04 }
+        {
+          "id": "rwa_norse_hermod_1",
+          "name": "霜甲",
+          "stat": "armor",
+          "min": 20,
+          "max": 34
+        },
+        {
+          "id": "rwa_norse_hermod_2",
+          "name": "堅生",
+          "stat": "maxHp",
+          "min": 72,
+          "max": 112
+        },
+        {
+          "id": "rwa_norse_hermod_3",
+          "name": "霜減",
+          "stat": "damageReductionPct",
+          "min": 0.05,
+          "max": 0.08
+        },
+        {
+          "id": "rwa_norse_hermod_4",
+          "name": "飲血",
+          "stat": "lifeLeechPct",
+          "min": 0.02,
+          "max": 0.04
+        }
       ]
     },
     {
-      "id": "rw_shinto_scroll",
-      "name": "百鬼繪卷",
-      "themePantheon": "japanese",
-      "sockets": 3,
-      "slots": ["weapon", "offhand", "helm", "armor"],
-      "minTierSum": 5,
-      "weight": 44,
-      "flavor": "葦原秘傳的三印咒卷，喚起銳利無匹的暴擊煞意。",
-      "affixes": [
-        { "id": "rw_ss_crit", "name": "鬼眼", "stat": "critChance", "min": 0.06, "max": 0.11 },
-        { "id": "rw_ss_cdmg", "name": "穢斬", "stat": "critDamage", "min": 0.25, "max": 0.42 },
-        { "id": "rw_ss_lok", "name": "噬魄", "stat": "lifeOnKill", "min": 2.5, "max": 5.0 }
-      ]
-    },
-    {
-      "id": "rw_lotus_ward",
-      "name": "梵林蓮障",
-      "themePantheon": "indian",
-      "sockets": 3,
-      "slots": ["weapon", "offhand", "helm", "armor"],
-      "minTierSum": 5,
-      "weight": 44,
-      "flavor": "三印化蓮舒展四方，擴大領域並兼顧續戰。",
-      "affixes": [
-        { "id": "rw_lw_area", "name": "蓮開", "stat": "areaPct", "min": 0.12, "max": 0.2 },
-        { "id": "rw_lw_spd", "name": "風步", "stat": "moveSpeed", "min": 16, "max": 28 },
-        { "id": "rw_lw_regen", "name": "甘露", "stat": "hpRegen", "min": 3.0, "max": 5.2 }
-      ],
-      "uniqueEffect": {
-        "id": "rw_lotus_spin",
-        "label": "環繞轉速 +12%。",
-        "orbitSpeedBonus": 0.12
-      }
-    },
-    {
-      "id": "rw_ragnarok_aegis",
-      "name": "諸神破曉鎧",
+      "id": "rw_norse_gleipnir",
+      "name": "格萊普尼爾縛狼鎧",
       "themePantheon": "norse",
       "sockets": 4,
-      "slots": ["armor", "offhand", "weapon"],
+      "slots": [
+        "armor",
+        "offhand"
+      ],
       "minTierSum": 8,
       "weight": 42,
-      "flavor": "四階戰印合一鑄就的末世神甲，進退皆有雷霆護航。",
+      "flavor": "以六種無物織就之神鎖化作鎧甲，進退之間雷霆迴響。",
       "affixes": [
-        { "id": "rw_ra_all", "name": "神馭", "stat": "allSkillLevel", "min": 1, "max": 1 },
-        { "id": "rw_ra_hp", "name": "不倒", "stat": "maxHp", "min": 95, "max": 150 },
-        { "id": "rw_ra_armor", "name": "霜壁", "stat": "armor", "min": 28, "max": 48 },
-        { "id": "rw_ra_dmg", "name": "終戰", "stat": "damagePct", "min": 0.22, "max": 0.34 }
+        {
+          "id": "rwa_norse_gleipnir_1",
+          "name": "神馭",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_norse_gleipnir_2",
+          "name": "不倒",
+          "stat": "maxHp",
+          "min": 100,
+          "max": 156
+        },
+        {
+          "id": "rwa_norse_gleipnir_3",
+          "name": "霜壁",
+          "stat": "armor",
+          "min": 30,
+          "max": 50
+        },
+        {
+          "id": "rwa_norse_gleipnir_4",
+          "name": "緩抗",
+          "stat": "statusResist",
+          "min": 0.14,
+          "max": 0.22
+        }
       ],
       "uniqueEffect": {
-        "id": "rw_ragnarok_echo",
+        "id": "rw_gleipnir_fx",
         "label": "爆發迴響機率 +18%。",
         "burstEchoChance": 0.18
       }
     },
     {
-      "id": "rw_kunlun_dominion",
-      "name": "崑崙御界",
-      "themePantheon": "eastern",
+      "id": "rw_norse_mjolnir",
+      "name": "妙爾尼爾雷神之鎚",
+      "themePantheon": "norse",
       "sockets": 4,
-      "slots": ["weapon", "offhand", "armor"],
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
       "minTierSum": 8,
       "weight": 42,
-      "flavor": "四象定乾坤，額外引出一道周天環繞法器。",
+      "flavor": "矮人匠師鍛造之短柄神鎚，雷鼓轟鳴處萬敵灰飛。",
       "affixes": [
-        { "id": "rw_kd_all", "name": "萬法", "stat": "allSkillLevel", "min": 1, "max": 1 },
-        { "id": "rw_kd_cdr", "name": "周天", "stat": "cooldownReduction", "min": 0.08, "max": 0.13 },
-        { "id": "rw_kd_aspd", "name": "連劍", "stat": "attackSpeedPct", "min": 0.12, "max": 0.2 },
-        { "id": "rw_kd_area", "name": "鎮界", "stat": "areaPct", "min": 0.14, "max": 0.22 }
+        {
+          "id": "rwa_norse_mjolnir_1",
+          "name": "北歐",
+          "stat": "norseSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_norse_mjolnir_2",
+          "name": "雷裂",
+          "stat": "damagePct",
+          "min": 0.24,
+          "max": 0.36
+        },
+        {
+          "id": "rwa_norse_mjolnir_3",
+          "name": "霆擊",
+          "stat": "critDamage",
+          "min": 0.3,
+          "max": 0.48
+        },
+        {
+          "id": "rwa_norse_mjolnir_4",
+          "name": "震脈",
+          "stat": "cooldownReduction",
+          "min": 0.06,
+          "max": 0.1
+        }
       ],
       "uniqueEffect": {
-        "id": "rw_kunlun_extra_orbit",
-        "label": "所有環繞神力數量 +1、轉速 +15%。",
-        "extraOrbitCount": 1,
-        "orbitSpeedBonus": 0.15
+        "id": "rw_mjolnir_fx",
+        "label": "神鎚額外彈跳 +1，爆發迴響 +20%。",
+        "burstEchoChance": 0.2,
+        "specialEffects": {
+          "hammerExtraBounces": 1
+        }
       }
     },
     {
-      "id": "rw_duat_judgment",
-      "name": "日輪天秤",
-      "themePantheon": "egyptian",
-      "sockets": 4,
-      "slots": ["weapon", "offhand", "armor"],
-      "minTierSum": 8,
-      "weight": 38,
-      "flavor": "衡量生者與亡魂的太陽律法，以戰養戰財富滾滾。",
-      "affixes": [
-        { "id": "rw_dj_leech", "name": "冥汲", "stat": "lifeLeechPct", "min": 0.035, "max": 0.06 },
-        { "id": "rw_dj_mf", "name": "金瞳", "stat": "magicFind", "min": 0.28, "max": 0.45 },
-        { "id": "rw_dj_gold", "name": "豐庫", "stat": "goldGainPct", "min": 0.3, "max": 0.48 },
-        { "id": "rw_dj_dmg", "name": "灼裁", "stat": "damagePct", "min": 0.18, "max": 0.28 }
-      ]
-    },
-    {
-      "id": "rw_seraph_bulwark",
-      "name": "熾羽聖壁",
-      "themePantheon": "angelic",
-      "sockets": 4,
-      "slots": ["armor", "offhand"],
-      "minTierSum": 8,
-      "weight": 38,
-      "flavor": "四重誓約化作不碎光幕，讓凡人得以直面首領狂潮。",
-      "affixes": [
-        { "id": "rw_sb_all", "name": "聖詠", "stat": "allSkillLevel", "min": 1, "max": 1 },
-        { "id": "rw_sb_armor", "name": "光壘", "stat": "armor", "min": 35, "max": 58 },
-        { "id": "rw_sb_hp", "name": "神恩", "stat": "maxHp", "min": 110, "max": 165 },
-        { "id": "rw_sb_regen", "name": "羽療", "stat": "hpRegen", "min": 4.5, "max": 7.5 }
-      ]
-    },
-    {
-      "id": "rw_olympus_tempest",
-      "name": "星穹風暴",
-      "themePantheon": "greek",
-      "sockets": 4,
-      "slots": ["weapon", "offhand", "armor"],
-      "minTierSum": 8,
-      "weight": 38,
-      "flavor": "愛琴群星串聯雷電，暴擊傷害與攻速同時飆升。",
-      "affixes": [
-        { "id": "rw_ot_crit", "name": "銳星", "stat": "critChance", "min": 0.08, "max": 0.13 },
-        { "id": "rw_ot_cdmg", "name": "天崩", "stat": "critDamage", "min": 0.35, "max": 0.55 },
-        { "id": "rw_ot_aspd", "name": "流星", "stat": "attackSpeedPct", "min": 0.14, "max": 0.22 },
-        { "id": "rw_ot_spd", "name": "追月", "stat": "moveSpeed", "min": 20, "max": 32 }
-      ]
-    },
-    {
-      "id": "rw_goetia_sovereign",
-      "name": "星鑰萬柱印",
-      "themePantheon": "goetia",
-      "sockets": 6,
-      "slots": ["weapon"],
-      "minTierSum": 14,
-      "weight": 35,
-      "flavor": "六枚星契刻滿太古鋒刃，堪稱凡人所能駕馭的終極神權。",
-      "affixes": [
-        { "id": "rw_gs_all", "name": "萬柱統御", "stat": "allSkillLevel", "min": 2, "max": 2 },
-        { "id": "rw_gs_dmg", "name": "裂界威能", "stat": "damagePct", "min": 0.42, "max": 0.62 },
-        { "id": "rw_gs_cdr", "name": "時空折躍", "stat": "cooldownReduction", "min": 0.12, "max": 0.18 },
-        { "id": "rw_gs_cdmg", "name": "終焉暴鳴", "stat": "critDamage", "min": 0.48, "max": 0.72 }
-      ],
-      "uniqueEffect": {
-        "id": "rw_goetia_apex",
-        "label": "所有環繞神力數量 +1，爆發迴響機率 +25%。",
-        "extraOrbitCount": 1,
-        "burstEchoChance": 0.25
-      }
-    },
-    {
-      "id": "rw_bifrost_apex",
-      "name": "虹橋滅世鋒",
+      "id": "rw_norse_gungnir",
+      "name": "岡格尼爾永恆之槍",
       "themePantheon": "norse",
       "sockets": 6,
-      "slots": ["weapon"],
+      "slots": [
+        "weapon"
+      ],
       "minTierSum": 14,
-      "weight": 35,
-      "flavor": "貫穿九界橋樑的六印雷槍，揮落之處天罰齊降。",
+      "weight": 36,
+      "flavor": "世界樹枝幹削成之必中神槍，貫穿九界天罰齊降。",
       "affixes": [
-        { "id": "rw_ba_all", "name": "九界共鳴", "stat": "allSkillLevel", "min": 2, "max": 2 },
-        { "id": "rw_ba_dmg", "name": "雷霆萬鈞", "stat": "damagePct", "min": 0.45, "max": 0.68 },
-        { "id": "rw_ba_crit", "name": "宿命之眼", "stat": "critChance", "min": 0.1, "max": 0.16 },
-        { "id": "rw_ba_leech", "name": "英靈飲血", "stat": "lifeLeechPct", "min": 0.04, "max": 0.07 }
+        {
+          "id": "rwa_norse_gungnir_1",
+          "name": "九界",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_norse_gungnir_2",
+          "name": "萬鈞",
+          "stat": "damagePct",
+          "min": 0.46,
+          "max": 0.68
+        },
+        {
+          "id": "rwa_norse_gungnir_3",
+          "name": "宿命",
+          "stat": "critChance",
+          "min": 0.1,
+          "max": 0.16
+        },
+        {
+          "id": "rwa_norse_gungnir_4",
+          "name": "飲血",
+          "stat": "lifeLeechPct",
+          "min": 0.04,
+          "max": 0.07
+        }
       ],
       "uniqueEffect": {
-        "id": "rw_bifrost_echo",
+        "id": "rw_gungnir_fx",
         "label": "爆發迴響機率 +32%，北歐傷害 +25%。",
         "burstEchoChance": 0.32,
-        "pantheonDamageBonus": { "norse": 0.25 }
+        "pantheonDamageBonus": {
+          "norse": 0.25
+        }
       }
     },
     {
-      "id": "rw_xuanzhou_immortal",
-      "name": "玄洲萬劍訣",
+      "id": "rw_east_ganjiang",
+      "name": "干將莫邪雌雄銘",
       "themePantheon": "eastern",
-      "sockets": 6,
-      "slots": ["weapon"],
-      "minTierSum": 14,
-      "weight": 35,
-      "flavor": "六印歸於一鋒，劍氣長河奔騰不息，化劫火為仙輝。",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "採五山鐵精合鑄之春秋名劍銘文，身法與出招流暢無礙。",
       "affixes": [
-        { "id": "rw_xi_all", "name": "登仙道果", "stat": "allSkillLevel", "min": 2, "max": 2 },
-        { "id": "rw_xi_dmg", "name": "誅邪劍威", "stat": "damagePct", "min": 0.42, "max": 0.64 },
-        { "id": "rw_xi_aspd", "name": "萬劍飛馳", "stat": "attackSpeedPct", "min": 0.2, "max": 0.32 },
-        { "id": "rw_xi_area", "name": "玄穹劍域", "stat": "areaPct", "min": 0.2, "max": 0.3 }
+        {
+          "id": "rwa_east_ganjiang_1",
+          "name": "流雲",
+          "stat": "cooldownReduction",
+          "min": 0.05,
+          "max": 0.09
+        },
+        {
+          "id": "rwa_east_ganjiang_2",
+          "name": "御風",
+          "stat": "moveSpeed",
+          "min": 14,
+          "max": 24
+        },
+        {
+          "id": "rwa_east_ganjiang_3",
+          "name": "疾手",
+          "stat": "attackSpeedPct",
+          "min": 0.08,
+          "max": 0.14
+        }
+      ]
+    },
+    {
+      "id": "rw_east_armillary",
+      "name": "張衡渾天星儀",
+      "themePantheon": "eastern",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "漢代青銅渾儀測盡天星，引動周天環繞法器倍速旋轉。",
+      "affixes": [
+        {
+          "id": "rwa_east_armillary_1",
+          "name": "圓融",
+          "stat": "armor",
+          "min": 20,
+          "max": 34
+        },
+        {
+          "id": "rwa_east_armillary_2",
+          "name": "氣海",
+          "stat": "maxHp",
+          "min": 70,
+          "max": 110
+        },
+        {
+          "id": "rwa_east_armillary_3",
+          "name": "納靈",
+          "stat": "lifeLeechPct",
+          "min": 0.02,
+          "max": 0.04
+        }
       ],
       "uniqueEffect": {
-        "id": "rw_xuanzhou_orbit",
+        "id": "rw_armillary_fx",
+        "label": "環繞轉速 +12%。",
+        "orbitSpeedBonus": 0.12
+      }
+    },
+    {
+      "id": "rw_east_fantian_robe",
+      "name": "番天玉印玄袍",
+      "themePantheon": "eastern",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "不周山神石法印化作重袍，四象定乾坤並多引一器護體。",
+      "affixes": [
+        {
+          "id": "rwa_east_fantian_robe_1",
+          "name": "萬法",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_east_fantian_robe_2",
+          "name": "厚德",
+          "stat": "maxHp",
+          "min": 98,
+          "max": 152
+        },
+        {
+          "id": "rwa_east_fantian_robe_3",
+          "name": "玄甲",
+          "stat": "armor",
+          "min": 30,
+          "max": 48
+        },
+        {
+          "id": "rwa_east_fantian_robe_4",
+          "name": "周天",
+          "stat": "cooldownReduction",
+          "min": 0.07,
+          "max": 0.12
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_fantian_fx",
+        "label": "所有環繞神力數量 +1。",
+        "extraOrbitCount": 1
+      }
+    },
+    {
+      "id": "rw_east_xuanyuan",
+      "name": "軒轅夏禹神劍",
+      "themePantheon": "eastern",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "黃帝採首山之銅鑄就聖劍，劍氣橫掃乾坤分裂無窮。",
+      "affixes": [
+        {
+          "id": "rwa_east_xuanyuan_1",
+          "name": "東方",
+          "stat": "easternSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_east_xuanyuan_2",
+          "name": "連劍",
+          "stat": "attackSpeedPct",
+          "min": 0.14,
+          "max": 0.22
+        },
+        {
+          "id": "rwa_east_xuanyuan_3",
+          "name": "聖鋒",
+          "stat": "critDamage",
+          "min": 0.28,
+          "max": 0.46
+        },
+        {
+          "id": "rwa_east_xuanyuan_4",
+          "name": "鎮界",
+          "stat": "areaPct",
+          "min": 0.14,
+          "max": 0.22
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_xuanyuan_fx",
+        "label": "飛劍額外分裂 +1，環繞轉速 +15%。",
+        "orbitSpeedBonus": 0.15,
+        "specialEffects": {
+          "swordExtraSplit": 1
+        }
+      }
+    },
+    {
+      "id": "rw_east_zhuxian",
+      "name": "誅仙四劍歸元陣",
+      "themePantheon": "eastern",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "誅、戮、陷、絕四劍齊鳴歸元，化劫火為萬丈仙輝。",
+      "affixes": [
+        {
+          "id": "rwa_east_zhuxian_1",
+          "name": "道果",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_east_zhuxian_2",
+          "name": "誅邪",
+          "stat": "damagePct",
+          "min": 0.44,
+          "max": 0.65
+        },
+        {
+          "id": "rwa_east_zhuxian_3",
+          "name": "飛馳",
+          "stat": "attackSpeedPct",
+          "min": 0.2,
+          "max": 0.32
+        },
+        {
+          "id": "rwa_east_zhuxian_4",
+          "name": "玄穹",
+          "stat": "areaPct",
+          "min": 0.2,
+          "max": 0.3
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_zhuxian_fx",
         "label": "所有環繞神力數量 +2、轉速 +25%，東方傷害 +25%。",
         "extraOrbitCount": 2,
         "orbitSpeedBonus": 0.25,
-        "pantheonDamageBonus": { "eastern": 0.25 }
+        "pantheonDamageBonus": {
+          "eastern": 0.25
+        }
+      }
+    },
+    {
+      "id": "rw_greek_archimedes",
+      "name": "阿基米德灼日銅鏡",
+      "themePantheon": "greek",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "敘拉古智者聚光燒船的傳奇銅鏡，暴擊之間引燃烈炎。",
+      "affixes": [
+        {
+          "id": "rwa_greek_archimedes_1",
+          "name": "星眷",
+          "stat": "magicFind",
+          "min": 0.18,
+          "max": 0.3
+        },
+        {
+          "id": "rwa_greek_archimedes_2",
+          "name": "灼廣",
+          "stat": "areaPct",
+          "min": 0.08,
+          "max": 0.14
+        },
+        {
+          "id": "rwa_greek_archimedes_3",
+          "name": "金潮",
+          "stat": "goldGainPct",
+          "min": 0.16,
+          "max": 0.28
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_archimedes_fx",
+        "label": "暴擊附帶燃燒效果。",
+        "specialEffects": {
+          "emberCritBurn": 1
+        }
+      }
+    },
+    {
+      "id": "rw_greek_artemis",
+      "name": "阿爾忒彌斯月銀獵冠",
+      "themePantheon": "greek",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "狩獵女神月銀冠印，令每一次狙擊皆迅疾致命。",
+      "affixes": [
+        {
+          "id": "rwa_greek_artemis_1",
+          "name": "月眸",
+          "stat": "critChance",
+          "min": 0.07,
+          "max": 0.11
+        },
+        {
+          "id": "rwa_greek_artemis_2",
+          "name": "銀箭",
+          "stat": "critDamage",
+          "min": 0.24,
+          "max": 0.4
+        },
+        {
+          "id": "rwa_greek_artemis_3",
+          "name": "獵速",
+          "stat": "attackSpeedPct",
+          "min": 0.1,
+          "max": 0.16
+        },
+        {
+          "id": "rwa_greek_artemis_4",
+          "name": "輕步",
+          "stat": "moveSpeed",
+          "min": 14,
+          "max": 24
+        }
+      ]
+    },
+    {
+      "id": "rw_greek_aegis_shield",
+      "name": "埃癸斯蛇髮神盾",
+      "themePantheon": "greek",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "雅典娜雷鳴聖盾化鎧，護盾震波令群敵甲胄崩裂。",
+      "affixes": [
+        {
+          "id": "rwa_greek_aegis_shield_1",
+          "name": "神庇",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_greek_aegis_shield_2",
+          "name": "雷壁",
+          "stat": "armor",
+          "min": 34,
+          "max": 56
+        },
+        {
+          "id": "rwa_greek_aegis_shield_3",
+          "name": "不摧",
+          "stat": "damageReductionPct",
+          "min": 0.07,
+          "max": 0.11
+        },
+        {
+          "id": "rwa_greek_aegis_shield_4",
+          "name": "神體",
+          "stat": "maxHp",
+          "min": 95,
+          "max": 148
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_aegis_fx",
+        "label": "護盾反傷大幅強化，開啟全場破甲光環。",
+        "specialEffects": {
+          "shieldReflectBonus": 0.3,
+          "radiantArmorShredAura": 0.18
+        }
+      }
+    },
+    {
+      "id": "rw_greek_poseidon_trident",
+      "name": "波塞冬撼海三叉戟",
+      "themePantheon": "greek",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "獨眼巨人打造的撼海神戟，揮落之處巨浪破甲碎盾。",
+      "affixes": [
+        {
+          "id": "rwa_greek_poseidon_trident_1",
+          "name": "希臘",
+          "stat": "greekSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_greek_poseidon_trident_2",
+          "name": "天崩",
+          "stat": "critDamage",
+          "min": 0.34,
+          "max": 0.54
+        },
+        {
+          "id": "rwa_greek_poseidon_trident_3",
+          "name": "潮速",
+          "stat": "attackSpeedPct",
+          "min": 0.14,
+          "max": 0.22
+        },
+        {
+          "id": "rwa_greek_poseidon_trident_4",
+          "name": "海威",
+          "stat": "damagePct",
+          "min": 0.22,
+          "max": 0.34
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_poseidon_fx",
+        "label": "破盾 +35%，命中削弱目標護甲 20%。",
+        "specialEffects": {
+          "verdictShieldBreak": 0.35,
+          "reaperArmorShred": 0.2
+        }
+      }
+    },
+    {
+      "id": "rw_greek_zeus_astrape",
+      "name": "宙斯阿斯特拉沛雷霆",
+      "themePantheon": "greek",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "塔耳塔羅斯淬煉之至高霹靂，引動群星連鎖電暴轟鳴。",
+      "affixes": [
+        {
+          "id": "rwa_greek_zeus_astrape_1",
+          "name": "天父",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_greek_zeus_astrape_2",
+          "name": "至雷",
+          "stat": "damagePct",
+          "min": 0.45,
+          "max": 0.66
+        },
+        {
+          "id": "rwa_greek_zeus_astrape_3",
+          "name": "銳星",
+          "stat": "critChance",
+          "min": 0.1,
+          "max": 0.15
+        },
+        {
+          "id": "rwa_greek_zeus_astrape_4",
+          "name": "星崩",
+          "stat": "critDamage",
+          "min": 0.44,
+          "max": 0.68
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_zeus_fx",
+        "label": "命中觸發連鎖閃電，爆發迴響 +28%，希臘傷害 +25%。",
+        "burstEchoChance": 0.28,
+        "pantheonDamageBonus": {
+          "greek": 0.25
+        },
+        "specialEffects": {
+          "stormClawChain": 1
+        }
+      }
+    },
+    {
+      "id": "rw_egypt_book_dead",
+      "name": "亡靈書莎草咒卷",
+      "themePantheon": "egyptian",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "指引亡魂穿越杜阿特的古莎草卷，兼顧生息汲取與尋寶。",
+      "affixes": [
+        {
+          "id": "rwa_egypt_book_dead_1",
+          "name": "冥汲",
+          "stat": "lifeLeechPct",
+          "min": 0.025,
+          "max": 0.04
+        },
+        {
+          "id": "rwa_egypt_book_dead_2",
+          "name": "金瞳",
+          "stat": "magicFind",
+          "min": 0.18,
+          "max": 0.3
+        },
+        {
+          "id": "rwa_egypt_book_dead_3",
+          "name": "護命",
+          "stat": "maxHp",
+          "min": 42,
+          "max": 70
+        }
+      ]
+    },
+    {
+      "id": "rw_egypt_bes_mask",
+      "name": "貝斯守護神金面",
+      "themePantheon": "egyptian",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "古埃及家宅守護神威嚴金面，驅逐陰邪與緩速詛咒。",
+      "affixes": [
+        {
+          "id": "rwa_egypt_bes_mask_1",
+          "name": "金面",
+          "stat": "armor",
+          "min": 22,
+          "max": 36
+        },
+        {
+          "id": "rwa_egypt_bes_mask_2",
+          "name": "驅邪",
+          "stat": "maxHp",
+          "min": 75,
+          "max": 118
+        },
+        {
+          "id": "rwa_egypt_bes_mask_3",
+          "name": "抗緩",
+          "stat": "statusResist",
+          "min": 0.12,
+          "max": 0.2
+        },
+        {
+          "id": "rwa_egypt_bes_mask_4",
+          "name": "暖泉",
+          "stat": "hpRegen",
+          "min": 2.8,
+          "max": 4.8
+        }
+      ]
+    },
+    {
+      "id": "rw_egypt_osiris_armor",
+      "name": "奧西里斯冥界重生鎧",
+      "themePantheon": "egyptian",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "冥王復活金縷不朽壽甲，每次斬殺皆喚回磅礴生機。",
+      "affixes": [
+        {
+          "id": "rwa_egypt_osiris_armor_1",
+          "name": "冥王",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_egypt_osiris_armor_2",
+          "name": "金縷",
+          "stat": "armor",
+          "min": 32,
+          "max": 52
+        },
+        {
+          "id": "rwa_egypt_osiris_armor_3",
+          "name": "重生",
+          "stat": "maxHp",
+          "min": 105,
+          "max": 162
+        },
+        {
+          "id": "rwa_egypt_osiris_armor_4",
+          "name": "噬魂",
+          "stat": "lifeOnKill",
+          "min": 4,
+          "max": 7
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_osiris_fx",
+        "label": "陵墓召喚單位額外提供宿主減傷。",
+        "specialEffects": {
+          "egyptianMinionDrPerUnit": 0.03
+        }
+      }
+    },
+    {
+      "id": "rw_egypt_isis_scepter",
+      "name": "伊西斯天翼權杖",
+      "themePantheon": "egyptian",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "魔法與治癒女神的蓮花神杖，以戰養戰財富與威能並進。",
+      "affixes": [
+        {
+          "id": "rwa_egypt_isis_scepter_1",
+          "name": "埃及",
+          "stat": "egyptianSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_egypt_isis_scepter_2",
+          "name": "豐庫",
+          "stat": "goldGainPct",
+          "min": 0.32,
+          "max": 0.5
+        },
+        {
+          "id": "rwa_egypt_isis_scepter_3",
+          "name": "慧瞳",
+          "stat": "magicFind",
+          "min": 0.28,
+          "max": 0.44
+        },
+        {
+          "id": "rwa_egypt_isis_scepter_4",
+          "name": "汲靈",
+          "stat": "lifeLeechPct",
+          "min": 0.035,
+          "max": 0.06
+        }
+      ]
+    },
+    {
+      "id": "rw_egypt_ra_heliopolis",
+      "name": "拉之赫利奧波利斯日輪戟",
+      "themePantheon": "egyptian",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "太陽城至高神權黃金權戟，烈陽照臨處敵陣防線盡數消融。",
+      "affixes": [
+        {
+          "id": "rwa_egypt_ra_heliopolis_1",
+          "name": "太陽",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_egypt_ra_heliopolis_2",
+          "name": "烈炎",
+          "stat": "damagePct",
+          "min": 0.44,
+          "max": 0.66
+        },
+        {
+          "id": "rwa_egypt_ra_heliopolis_3",
+          "name": "金耀",
+          "stat": "critDamage",
+          "min": 0.44,
+          "max": 0.68
+        },
+        {
+          "id": "rwa_egypt_ra_heliopolis_4",
+          "name": "日灼",
+          "stat": "critChance",
+          "min": 0.09,
+          "max": 0.14
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_ra_fx",
+        "label": "全場破甲光環，太陽球傷害 +35%，埃及傷害 +25%。",
+        "pantheonDamageBonus": {
+          "egyptian": 0.25
+        },
+        "specialEffects": {
+          "radiantArmorShredAura": 0.22,
+          "sunBallBoostPct": 0.35
+        }
+      }
+    },
+    {
+      "id": "rw_ang_gabriel_horn",
+      "name": "加百列晨星號角",
+      "themePantheon": "angelic",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "宣諭天使銀白聖號餘音繞樑，庇護凡軀細水長流修復傷勢。",
+      "affixes": [
+        {
+          "id": "rwa_ang_gabriel_horn_1",
+          "name": "光甲",
+          "stat": "armor",
+          "min": 15,
+          "max": 25
+        },
+        {
+          "id": "rwa_ang_gabriel_horn_2",
+          "name": "曦泉",
+          "stat": "hpRegen",
+          "min": 2.5,
+          "max": 4.4
+        },
+        {
+          "id": "rwa_ang_gabriel_horn_3",
+          "name": "淨體",
+          "stat": "maxHp",
+          "min": 45,
+          "max": 76
+        }
+      ]
+    },
+    {
+      "id": "rw_ang_raphael_robe",
+      "name": "拉斐爾聖泉癒衣",
+      "themePantheon": "angelic",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "治癒天使庇護之純白聖袍，洗淨毒霧、緩速與詛咒。",
+      "affixes": [
+        {
+          "id": "rwa_ang_raphael_robe_1",
+          "name": "聖軀",
+          "stat": "maxHp",
+          "min": 78,
+          "max": 122
+        },
+        {
+          "id": "rwa_ang_raphael_robe_2",
+          "name": "潔甲",
+          "stat": "armor",
+          "min": 22,
+          "max": 36
+        },
+        {
+          "id": "rwa_ang_raphael_robe_3",
+          "name": "甘泉",
+          "stat": "hpRegen",
+          "min": 3.6,
+          "max": 6
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_raphael_fx",
+        "label": "免疫緩速與詛咒。",
+        "specialEffects": {
+          "immuneSlowAndCurse": 1
+        }
+      }
+    },
+    {
+      "id": "rw_ang_cherub_bulwark",
+      "name": "智天使伊甸光壁",
+      "themePantheon": "angelic",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "守衛生命樹東門的旋轉光輪聖壁，讓凡人得以直面狂潮。",
+      "affixes": [
+        {
+          "id": "rwa_ang_cherub_bulwark_1",
+          "name": "聖詠",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_ang_cherub_bulwark_2",
+          "name": "光壘",
+          "stat": "armor",
+          "min": 36,
+          "max": 58
+        },
+        {
+          "id": "rwa_ang_cherub_bulwark_3",
+          "name": "神恩",
+          "stat": "maxHp",
+          "min": 112,
+          "max": 168
+        },
+        {
+          "id": "rwa_ang_cherub_bulwark_4",
+          "name": "羽療",
+          "stat": "hpRegen",
+          "min": 4.6,
+          "max": 7.6
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_cherub_fx",
+        "label": "護盾反傷大幅提升。",
+        "specialEffects": {
+          "shieldReflectBonus": 0.35
+        }
+      }
+    },
+    {
+      "id": "rw_ang_metatron_codex",
+      "name": "梅塔特隆天界書記典",
+      "themePantheon": "angelic",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "記錄宇宙萬律的黃金法典，敕令落雷激盪雙重聖音。",
+      "affixes": [
+        {
+          "id": "rwa_ang_metatron_codex_1",
+          "name": "天使",
+          "stat": "angelicSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_ang_metatron_codex_2",
+          "name": "法典",
+          "stat": "cooldownReduction",
+          "min": 0.08,
+          "max": 0.13
+        },
+        {
+          "id": "rwa_ang_metatron_codex_3",
+          "name": "聖裁",
+          "stat": "damagePct",
+          "min": 0.22,
+          "max": 0.34
+        },
+        {
+          "id": "rwa_ang_metatron_codex_4",
+          "name": "曜光",
+          "stat": "areaPct",
+          "min": 0.14,
+          "max": 0.22
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_metatron_fx",
+        "label": "爆發迴響機率 +18%，律法雷罰傷害 +24%。",
+        "burstEchoChance": 0.18,
+        "specialEffects": {
+          "edictThunderDmgBonus": 0.24
+        }
+      }
+    },
+    {
+      "id": "rw_ang_uriel_flame",
+      "name": "烏列爾伊甸烈焰之劍",
+      "themePantheon": "angelic",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "四面轉動守護聖園的熾焰神劍，一劍破盾斬斷萬惡。",
+      "affixes": [
+        {
+          "id": "rwa_ang_uriel_flame_1",
+          "name": "熾翼",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_ang_uriel_flame_2",
+          "name": "聖炎",
+          "stat": "damagePct",
+          "min": 0.44,
+          "max": 0.65
+        },
+        {
+          "id": "rwa_ang_uriel_flame_3",
+          "name": "審判",
+          "stat": "critDamage",
+          "min": 0.42,
+          "max": 0.64
+        },
+        {
+          "id": "rwa_ang_uriel_flame_4",
+          "name": "純輝",
+          "stat": "bossDamagePct",
+          "min": 0.22,
+          "max": 0.34
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_uriel_fx",
+        "label": "爆發迴響 +25%，破盾斬殺線強化，天界傷害 +25%。",
+        "burstEchoChance": 0.25,
+        "pantheonDamageBonus": {
+          "angelic": 0.25
+        },
+        "specialEffects": {
+          "verdictShieldBreak": 0.4,
+          "verdictExecutePct": 0.18
+        }
+      }
+    },
+    {
+      "id": "rw_jp_amakuni_tachi",
+      "name": "天國初銘古太刀",
+      "themePantheon": "japanese",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "大和鍛刀始祖所刻第一道銘文，簡練凌厲一擊斷甲。",
+      "affixes": [
+        {
+          "id": "rwa_jp_amakuni_tachi_1",
+          "name": "初銘",
+          "stat": "critChance",
+          "min": 0.05,
+          "max": 0.08
+        },
+        {
+          "id": "rwa_jp_amakuni_tachi_2",
+          "name": "拔刀",
+          "stat": "attackSpeedPct",
+          "min": 0.08,
+          "max": 0.13
+        },
+        {
+          "id": "rwa_jp_amakuni_tachi_3",
+          "name": "古鋒",
+          "stat": "damagePct",
+          "min": 0.12,
+          "max": 0.19
+        }
+      ]
+    },
+    {
+      "id": "rw_jp_hyakki_haori",
+      "name": "百鬼夜行繪卷衣",
+      "themePantheon": "japanese",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "葦原秘傳陰陽狩衣，墨影之中喚起銳利無匹的暴擊煞意。",
+      "affixes": [
+        {
+          "id": "rwa_jp_hyakki_haori_1",
+          "name": "鬼眼",
+          "stat": "critChance",
+          "min": 0.06,
+          "max": 0.11
+        },
+        {
+          "id": "rwa_jp_hyakki_haori_2",
+          "name": "穢斬",
+          "stat": "critDamage",
+          "min": 0.26,
+          "max": 0.42
+        },
+        {
+          "id": "rwa_jp_hyakki_haori_3",
+          "name": "噬魄",
+          "stat": "lifeOnKill",
+          "min": 2.8,
+          "max": 5.2
+        },
+        {
+          "id": "rwa_jp_hyakki_haori_4",
+          "name": "墨擴",
+          "stat": "areaPct",
+          "min": 0.09,
+          "max": 0.15
+        }
+      ]
+    },
+    {
+      "id": "rw_jp_yata_armor",
+      "name": "八咫神鏡神道鎧",
+      "themePantheon": "japanese",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "三神器之一神鏡光影織成鎧甲，反照敵鋒並激發神道迴響。",
+      "affixes": [
+        {
+          "id": "rwa_jp_yata_armor_1",
+          "name": "神代",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_jp_yata_armor_2",
+          "name": "鏡壁",
+          "stat": "armor",
+          "min": 34,
+          "max": 54
+        },
+        {
+          "id": "rwa_jp_yata_armor_3",
+          "name": "神護",
+          "stat": "maxHp",
+          "min": 98,
+          "max": 152
+        },
+        {
+          "id": "rwa_jp_yata_armor_4",
+          "name": "明鏡",
+          "stat": "damageReductionPct",
+          "min": 0.06,
+          "max": 0.1
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_yata_fx",
+        "label": "爆發迴響 +14%，護盾反傷強化。",
+        "burstEchoChance": 0.14,
+        "specialEffects": {
+          "shieldReflectBonus": 0.3
+        }
+      }
+    },
+    {
+      "id": "rw_jp_kusanagi",
+      "name": "天叢雲草薙神劍",
+      "themePantheon": "japanese",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "八岐大蛇尾中所出三神器神劍，墨韻橫掃拓寬破盡重甲。",
+      "affixes": [
+        {
+          "id": "rwa_jp_kusanagi_1",
+          "name": "日本",
+          "stat": "japaneseSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_jp_kusanagi_2",
+          "name": "草薙",
+          "stat": "critDamage",
+          "min": 0.34,
+          "max": 0.52
+        },
+        {
+          "id": "rwa_jp_kusanagi_3",
+          "name": "神速",
+          "stat": "attackSpeedPct",
+          "min": 0.14,
+          "max": 0.22
+        },
+        {
+          "id": "rwa_jp_kusanagi_4",
+          "name": "雲刃",
+          "stat": "damagePct",
+          "min": 0.22,
+          "max": 0.34
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_kusanagi_fx",
+        "label": "墨韻寬度擴大 28%，暴擊施加破甲。",
+        "specialEffects": {
+          "inkWidthPct": 0.28,
+          "titanCritShred": 0.22
+        }
+      }
+    },
+    {
+      "id": "rw_jp_amenonuhoko",
+      "name": "天沼矛創世神槍",
+      "themePantheon": "japanese",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "攪動混沌海水凝出島嶼的創世寶矛，一擊撼動神代乾坤。",
+      "affixes": [
+        {
+          "id": "rwa_jp_amenonuhoko_1",
+          "name": "創世",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_jp_amenonuhoko_2",
+          "name": "天沼",
+          "stat": "damagePct",
+          "min": 0.44,
+          "max": 0.66
+        },
+        {
+          "id": "rwa_jp_amenonuhoko_3",
+          "name": "神鋒",
+          "stat": "critDamage",
+          "min": 0.48,
+          "max": 0.72
+        },
+        {
+          "id": "rwa_jp_amenonuhoko_4",
+          "name": "銳影",
+          "stat": "critChance",
+          "min": 0.1,
+          "max": 0.15
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_amenonuhoko_fx",
+        "label": "所有環繞 +1，爆發迴響 +28%，日本傷害 +25%。",
+        "extraOrbitCount": 1,
+        "burstEchoChance": 0.28,
+        "pantheonDamageBonus": {
+          "japanese": 0.25
+        }
+      }
+    },
+    {
+      "id": "rw_ind_vajra",
+      "name": "因陀羅金剛杵銘",
+      "themePantheon": "indian",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "帝釋天百節金剛雷杵短銘，揮動之間迸射烈電。",
+      "affixes": [
+        {
+          "id": "rwa_ind_vajra_1",
+          "name": "雷杵",
+          "stat": "damagePct",
+          "min": 0.13,
+          "max": 0.21
+        },
+        {
+          "id": "rwa_ind_vajra_2",
+          "name": "明眼",
+          "stat": "critChance",
+          "min": 0.04,
+          "max": 0.08
+        },
+        {
+          "id": "rwa_ind_vajra_3",
+          "name": "剛軀",
+          "stat": "maxHp",
+          "min": 38,
+          "max": 62
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_vajra_fx",
+        "label": "命中機率觸發連鎖閃電。",
+        "specialEffects": {
+          "stormClawChain": 1
+        }
+      }
+    },
+    {
+      "id": "rw_ind_padma_robe",
+      "name": "梵林千瓣蓮華衣",
+      "themePantheon": "indian",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "曼荼羅淨蓮法袍舒展四方，擴大領域並兼顧甘露續戰。",
+      "affixes": [
+        {
+          "id": "rwa_ind_padma_robe_1",
+          "name": "蓮開",
+          "stat": "areaPct",
+          "min": 0.12,
+          "max": 0.2
+        },
+        {
+          "id": "rwa_ind_padma_robe_2",
+          "name": "風步",
+          "stat": "moveSpeed",
+          "min": 16,
+          "max": 28
+        },
+        {
+          "id": "rwa_ind_padma_robe_3",
+          "name": "甘露",
+          "stat": "hpRegen",
+          "min": 3,
+          "max": 5.2
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_padma_fx",
+        "label": "環繞轉速 +12%。",
+        "orbitSpeedBonus": 0.12
+      }
+    },
+    {
+      "id": "rw_ind_kavacha",
+      "name": "卡瓦查太陽不壞鎧",
+      "themePantheon": "indian",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "史詩相傳與身相生的黃金聖甲，極致防禦搭配穩固汲血。",
+      "affixes": [
+        {
+          "id": "rwa_ind_kavacha_1",
+          "name": "不壞",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_ind_kavacha_2",
+          "name": "金甲",
+          "stat": "armor",
+          "min": 38,
+          "max": 62
+        },
+        {
+          "id": "rwa_ind_kavacha_3",
+          "name": "護體",
+          "stat": "damageReductionPct",
+          "min": 0.08,
+          "max": 0.12
+        },
+        {
+          "id": "rwa_ind_kavacha_4",
+          "name": "長存",
+          "stat": "lifeLeechPct",
+          "min": 0.03,
+          "max": 0.05
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_kavacha_fx",
+        "label": "每秒回復 1.5% 最大生命。",
+        "specialEffects": {
+          "eternalHpRegenPct": 0.015
+        }
+      }
+    },
+    {
+      "id": "rw_ind_trishula",
+      "name": "特里舒拉濕婆三叉戟",
+      "themePantheon": "indian",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "三相神毀滅與再生的至高聖戟，脈衝激盪間必現致命暴擊。",
+      "affixes": [
+        {
+          "id": "rwa_ind_trishula_1",
+          "name": "印度",
+          "stat": "indianSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_ind_trishula_2",
+          "name": "三叉",
+          "stat": "critDamage",
+          "min": 0.34,
+          "max": 0.54
+        },
+        {
+          "id": "rwa_ind_trishula_3",
+          "name": "破妄",
+          "stat": "damagePct",
+          "min": 0.24,
+          "max": 0.36
+        },
+        {
+          "id": "rwa_ind_trishula_4",
+          "name": "慧鋒",
+          "stat": "critChance",
+          "min": 0.07,
+          "max": 0.11
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_trishula_fx",
+        "label": "姿態脈衝必定暴擊，命中削弱目標護甲 20%。",
+        "specialEffects": {
+          "stancePulseGuaranteedCrit": 1,
+          "reaperArmorShred": 0.2
+        }
+      }
+    },
+    {
+      "id": "rw_ind_brahmastra",
+      "name": "布拉瑪斯特拉梵天滅世鋒",
+      "themePantheon": "indian",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "印度史詩最高位階梵天神兵，一念引動曼荼羅萬象齊爆。",
+      "affixes": [
+        {
+          "id": "rwa_ind_brahmastra_1",
+          "name": "梵天",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_ind_brahmastra_2",
+          "name": "滅世",
+          "stat": "damagePct",
+          "min": 0.45,
+          "max": 0.67
+        },
+        {
+          "id": "rwa_ind_brahmastra_3",
+          "name": "蓮旋",
+          "stat": "critDamage",
+          "min": 0.46,
+          "max": 0.7
+        },
+        {
+          "id": "rwa_ind_brahmastra_4",
+          "name": "脈輪",
+          "stat": "areaPct",
+          "min": 0.18,
+          "max": 0.28
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_brahmastra_fx",
+        "label": "所有環繞 +1，爆發迴響 +25%，印度傷害 +25%。",
+        "extraOrbitCount": 1,
+        "burstEchoChance": 0.25,
+        "pantheonDamageBonus": {
+          "indian": 0.25
+        }
+      }
+    },
+    {
+      "id": "rw_goe_obsidian_mirror",
+      "name": "黑曜占星鏡銘",
+      "themePantheon": "goetia",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 48,
+      "flavor": "占星師凝視星界的黑曜石鏡短銘，引來隱秘寶藏與迅捷周轉。",
+      "affixes": [
+        {
+          "id": "rwa_goe_obsidian_mirror_1",
+          "name": "折流",
+          "stat": "cooldownReduction",
+          "min": 0.05,
+          "max": 0.09
+        },
+        {
+          "id": "rwa_goe_obsidian_mirror_2",
+          "name": "星尋",
+          "stat": "magicFind",
+          "min": 0.18,
+          "max": 0.28
+        },
+        {
+          "id": "rwa_goe_obsidian_mirror_3",
+          "name": "秘擴",
+          "stat": "areaPct",
+          "min": 0.08,
+          "max": 0.14
+        }
+      ]
+    },
+    {
+      "id": "rw_goe_abramelin",
+      "name": "阿布拉梅林聖魔冠",
+      "themePantheon": "goetia",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "十五世紀神秘手稿記載之護冠，約束魔印並汲取生氣。",
+      "affixes": [
+        {
+          "id": "rwa_goe_abramelin_1",
+          "name": "聖護",
+          "stat": "armor",
+          "min": 20,
+          "max": 34
+        },
+        {
+          "id": "rwa_goe_abramelin_2",
+          "name": "魔眼",
+          "stat": "critChance",
+          "min": 0.06,
+          "max": 0.1
+        },
+        {
+          "id": "rwa_goe_abramelin_3",
+          "name": "汲魂",
+          "stat": "lifeLeechPct",
+          "min": 0.025,
+          "max": 0.045
+        },
+        {
+          "id": "rwa_goe_abramelin_4",
+          "name": "威能",
+          "stat": "damagePct",
+          "min": 0.14,
+          "max": 0.22
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_abramelin_fx",
+        "label": "魔印額外數量 +1。",
+        "specialEffects": {
+          "sigilExtraCount": 1
+        }
+      }
+    },
+    {
+      "id": "rw_goe_emerald_robe",
+      "name": "赫耳墨斯翠玉秘袍",
+      "themePantheon": "goetia",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "如其在上、如其在下，秘法重袍將星力化作無懈護盾。",
+      "affixes": [
+        {
+          "id": "rwa_goe_emerald_robe_1",
+          "name": "秘法",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_goe_emerald_robe_2",
+          "name": "翠護",
+          "stat": "armor",
+          "min": 32,
+          "max": 52
+        },
+        {
+          "id": "rwa_goe_emerald_robe_3",
+          "name": "上應",
+          "stat": "cooldownReduction",
+          "min": 0.08,
+          "max": 0.13
+        },
+        {
+          "id": "rwa_goe_emerald_robe_4",
+          "name": "星盾",
+          "stat": "damageReductionPct",
+          "min": 0.06,
+          "max": 0.1
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_emerald_robe_fx",
+        "label": "護盾上限 +20%，緩速抗性 +25%。",
+        "specialEffects": {
+          "maxShieldBonusPct": 0.2,
+          "slowResistancePct": 0.25
+        }
+      }
+    },
+    {
+      "id": "rw_goe_lesser_key",
+      "name": "所羅門大鑰匙聖典",
+      "themePantheon": "goetia",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 42,
+      "flavor": "統括星象護符與召喚法陣的終極魔典，法術連鎖不止。",
+      "affixes": [
+        {
+          "id": "rwa_goe_lesser_key_1",
+          "name": "星鑰",
+          "stat": "goetiaSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_goe_lesser_key_2",
+          "name": "法陣",
+          "stat": "damagePct",
+          "min": 0.24,
+          "max": 0.36
+        },
+        {
+          "id": "rwa_goe_lesser_key_3",
+          "name": "折躍",
+          "stat": "cooldownReduction",
+          "min": 0.09,
+          "max": 0.14
+        },
+        {
+          "id": "rwa_goe_lesser_key_4",
+          "name": "秘鳴",
+          "stat": "areaPct",
+          "min": 0.14,
+          "max": 0.22
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_lesser_key_fx",
+        "label": "爆發迴響機率 +18%。",
+        "burstEchoChance": 0.18
+      }
+    },
+    {
+      "id": "rw_goe_72_sovereign",
+      "name": "七十二柱星鑰權刃",
+      "themePantheon": "goetia",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 36,
+      "flavor": "刻滿七十二柱真名印璽之星刃，凡人所能駕馭的終極星權。",
+      "affixes": [
+        {
+          "id": "rwa_goe_72_sovereign_1",
+          "name": "萬柱",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_goe_72_sovereign_2",
+          "name": "裂界",
+          "stat": "damagePct",
+          "min": 0.44,
+          "max": 0.65
+        },
+        {
+          "id": "rwa_goe_72_sovereign_3",
+          "name": "終焉",
+          "stat": "critDamage",
+          "min": 0.48,
+          "max": 0.72
+        },
+        {
+          "id": "rwa_goe_72_sovereign_4",
+          "name": "時空",
+          "stat": "cooldownReduction",
+          "min": 0.11,
+          "max": 0.16
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_72_sovereign_fx",
+        "label": "所有環繞 +1，爆發迴響 +25%，星鑰傷害 +25%。",
+        "extraOrbitCount": 1,
+        "burstEchoChance": 0.25,
+        "pantheonDamageBonus": {
+          "goetia": 0.25
+        }
+      }
+    },
+    {
+      "id": "rw_relic_emerald_tablet",
+      "name": "翡翠石板秘錄",
+      "themePantheon": "relic",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 50,
+      "flavor": "赫耳墨斯翠玉煉金十三銘文，使諸界知識與財富相通。",
+      "affixes": [
+        {
+          "id": "rwa_relic_emerald_tablet_1",
+          "name": "煉金",
+          "stat": "magicFind",
+          "min": 0.2,
+          "max": 0.32
+        },
+        {
+          "id": "rwa_relic_emerald_tablet_2",
+          "name": "點金",
+          "stat": "goldGainPct",
+          "min": 0.22,
+          "max": 0.36
+        },
+        {
+          "id": "rwa_relic_emerald_tablet_3",
+          "name": "流轉",
+          "stat": "cooldownReduction",
+          "min": 0.05,
+          "max": 0.09
+        },
+        {
+          "id": "rwa_relic_emerald_tablet_4",
+          "name": "廣象",
+          "stat": "areaPct",
+          "min": 0.08,
+          "max": 0.13
+        }
+      ]
+    },
+    {
+      "id": "rw_relic_cretan_maze",
+      "name": "克里特迷宮金盾",
+      "themePantheon": "relic",
+      "sockets": 2,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 3,
+      "weight": 50,
+      "flavor": "代達羅斯幾何迷障護具，令敵方攻擊陷入無盡迴廊。",
+      "affixes": [
+        {
+          "id": "rwa_relic_cretan_maze_1",
+          "name": "迷障",
+          "stat": "armor",
+          "min": 18,
+          "max": 28
+        },
+        {
+          "id": "rwa_relic_cretan_maze_2",
+          "name": "堅軀",
+          "stat": "maxHp",
+          "min": 48,
+          "max": 80
+        },
+        {
+          "id": "rwa_relic_cretan_maze_3",
+          "name": "踏途",
+          "stat": "moveSpeed",
+          "min": 12,
+          "max": 20
+        },
+        {
+          "id": "rwa_relic_cretan_maze_4",
+          "name": "自癒",
+          "stat": "hpRegen",
+          "min": 2.2,
+          "max": 3.8
+        }
+      ]
+    },
+    {
+      "id": "rw_relic_solomon_pillars",
+      "name": "所羅門聖殿金柱",
+      "themePantheon": "relic",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "聖殿入口波阿斯與雅斤雙銅柱銘文，剛猛與守護並立。",
+      "affixes": [
+        {
+          "id": "rwa_relic_solomon_pillars_1",
+          "name": "雙柱",
+          "stat": "damagePct",
+          "min": 0.16,
+          "max": 0.26
+        },
+        {
+          "id": "rwa_relic_solomon_pillars_2",
+          "name": "銅堅",
+          "stat": "armor",
+          "min": 24,
+          "max": 38
+        },
+        {
+          "id": "rwa_relic_solomon_pillars_3",
+          "name": "聖盾",
+          "stat": "maxHp",
+          "min": 76,
+          "max": 118
+        },
+        {
+          "id": "rwa_relic_solomon_pillars_4",
+          "name": "威壓",
+          "stat": "bossDamagePct",
+          "min": 0.14,
+          "max": 0.24
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_solomon_pillars_fx",
+        "label": "命中削弱目標護甲 18%。",
+        "specialEffects": {
+          "reaperArmorShred": 0.18
+        }
+      }
+    },
+    {
+      "id": "rw_relic_babel_codex",
+      "name": "巴別天塔星語典",
+      "themePantheon": "relic",
+      "sockets": 3,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor"
+      ],
+      "minTierSum": 5,
+      "weight": 46,
+      "flavor": "萬語未分之前通達天穹的星塔古典，讓跨系神力無障共鳴。",
+      "affixes": [
+        {
+          "id": "rwa_relic_babel_codex_1",
+          "name": "萬語",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_relic_babel_codex_2",
+          "name": "疾吟",
+          "stat": "attackSpeedPct",
+          "min": 0.1,
+          "max": 0.16
+        },
+        {
+          "id": "rwa_relic_babel_codex_3",
+          "name": "星轉",
+          "stat": "cooldownReduction",
+          "min": 0.06,
+          "max": 0.1
+        },
+        {
+          "id": "rwa_relic_babel_codex_4",
+          "name": "通識",
+          "stat": "xpGainPct",
+          "min": 0.14,
+          "max": 0.24
+        }
+      ]
+    },
+    {
+      "id": "rw_relic_avalon_plate",
+      "name": "阿瓦隆星穹聖鎧",
+      "themePantheon": "relic",
+      "sockets": 4,
+      "slots": [
+        "armor",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 44,
+      "flavor": "湖中仙女九重星紗神甲，兼顧不滅護盾與聖光反震。",
+      "affixes": [
+        {
+          "id": "rwa_relic_avalon_plate_1",
+          "name": "仙紗",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_relic_avalon_plate_2",
+          "name": "不滅",
+          "stat": "maxHp",
+          "min": 118,
+          "max": 178
+        },
+        {
+          "id": "rwa_relic_avalon_plate_3",
+          "name": "星壁",
+          "stat": "armor",
+          "min": 38,
+          "max": 60
+        },
+        {
+          "id": "rwa_relic_avalon_plate_4",
+          "name": "安寧",
+          "stat": "hpRegen",
+          "min": 5,
+          "max": 8.2
+        },
+        {
+          "id": "rwa_relic_avalon_plate_5",
+          "name": "減傷",
+          "stat": "damageReductionPct",
+          "min": 0.07,
+          "max": 0.11
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_avalon_plate_fx",
+        "label": "護盾反傷大幅強化，護盾上限 +20%。",
+        "specialEffects": {
+          "shieldReflectBonus": 0.35,
+          "maxShieldBonusPct": 0.2
+        }
+      }
+    },
+    {
+      "id": "rw_relic_excalibur",
+      "name": "王者之劍・艾克斯卡利伯",
+      "themePantheon": "relic",
+      "sockets": 4,
+      "slots": [
+        "weapon",
+        "offhand"
+      ],
+      "minTierSum": 8,
+      "weight": 44,
+      "flavor": "湖光映照的選王聖劍，橫掃之處堅盾崩裂、王者無敵。",
+      "affixes": [
+        {
+          "id": "rwa_relic_excalibur_1",
+          "name": "選王",
+          "stat": "allSkillLevel",
+          "min": 1,
+          "max": 1
+        },
+        {
+          "id": "rwa_relic_excalibur_2",
+          "name": "王鋒",
+          "stat": "damagePct",
+          "min": 0.28,
+          "max": 0.42
+        },
+        {
+          "id": "rwa_relic_excalibur_3",
+          "name": "輝擊",
+          "stat": "critChance",
+          "min": 0.08,
+          "max": 0.12
+        },
+        {
+          "id": "rwa_relic_excalibur_4",
+          "name": "聖裁",
+          "stat": "critDamage",
+          "min": 0.34,
+          "max": 0.52
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_excalibur_fx",
+        "label": "爆發迴響 +20%，破盾 +40% 並強化斬殺線。",
+        "burstEchoChance": 0.2,
+        "specialEffects": {
+          "verdictShieldBreak": 0.4,
+          "verdictExecutePct": 0.16
+        }
+      }
+    },
+    {
+      "id": "rw_relic_longinus",
+      "name": "朗基努斯命運之矛",
+      "themePantheon": "relic",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 38,
+      "flavor": "改寫宿命軌跡的破障神槍，穿破諸界鐵壁與神性護盾。",
+      "affixes": [
+        {
+          "id": "rwa_relic_longinus_1",
+          "name": "命運",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_relic_longinus_2",
+          "name": "破障",
+          "stat": "damagePct",
+          "min": 0.48,
+          "max": 0.7
+        },
+        {
+          "id": "rwa_relic_longinus_3",
+          "name": "穿穹",
+          "stat": "critDamage",
+          "min": 0.48,
+          "max": 0.74
+        },
+        {
+          "id": "rwa_relic_longinus_4",
+          "name": "處決",
+          "stat": "bossDamagePct",
+          "min": 0.28,
+          "max": 0.44
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_longinus_fx",
+        "label": "爆發迴響 +28%，破盾 +50%，斬殺線大幅提升。",
+        "burstEchoChance": 0.28,
+        "specialEffects": {
+          "verdictShieldBreak": 0.5,
+          "verdictExecutePct": 0.22,
+          "reaperArmorShred": 0.25
+        }
+      }
+    },
+    {
+      "id": "rw_relic_orichalcum_blade",
+      "name": "亞特蘭提斯歐利哈爾孔星刃",
+      "themePantheon": "relic",
+      "sockets": 6,
+      "slots": [
+        "weapon"
+      ],
+      "minTierSum": 14,
+      "weight": 38,
+      "flavor": "沉沒古國神殿核心山銅神兵，引動跨神系萬象共鳴與雙重環繞。",
+      "affixes": [
+        {
+          "id": "rwa_relic_orichalcum_blade_1",
+          "name": "古國",
+          "stat": "allSkillLevel",
+          "min": 2,
+          "max": 2
+        },
+        {
+          "id": "rwa_relic_orichalcum_blade_2",
+          "name": "山銅",
+          "stat": "damagePct",
+          "min": 0.45,
+          "max": 0.67
+        },
+        {
+          "id": "rwa_relic_orichalcum_blade_3",
+          "name": "星速",
+          "stat": "cooldownReduction",
+          "min": 0.12,
+          "max": 0.18
+        },
+        {
+          "id": "rwa_relic_orichalcum_blade_4",
+          "name": "疾旋",
+          "stat": "attackSpeedPct",
+          "min": 0.18,
+          "max": 0.28
+        }
+      ],
+      "uniqueEffect": {
+        "id": "rw_orichalcum_fx",
+        "label": "所有環繞 +2、轉速 +25%，八神系共鳴階數 +1。",
+        "extraOrbitCount": 2,
+        "orbitSpeedBonus": 0.25,
+        "specialEffects": {
+          "resonanceStackBonus": 1
+        }
       }
     }
   ]
