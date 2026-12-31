@@ -1147,6 +1147,14 @@ export function drawPantheonBurst(ctx, ef, t, profile) {
       ctx.stroke();
     }
   }
+  if (ef.isCoreUnleash) {
+    ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
+    ctx.strokeStyle = "#fef9c3";
+    ctx.lineWidth = 4.2 * (1 - t) + 1.0;
+    ctx.beginPath();
+    ctx.arc(ef.x, ef.y, curR * 1.12, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 
 export function drawPantheonDomainDetail(ctx, dm, alpha, ambientTime, profile) {
@@ -1888,5 +1896,659 @@ export function drawGoldenLotusAura(ctx, x, y, radius, ambientTime, profile = nu
   ctx.beginPath();
   ctx.arc(0, 0, radius * 0.42 * pulse, 0, Math.PI * 2);
   ctx.stroke();
+  ctx.restore();
+}
+
+// === 程序化進階特效（零新圖片）：分岔閃電、怪物異常／破免標記、八神系奧義光環、16 首領專屬 VFX ===
+
+export const BOSS_VFX_THEMES = Object.freeze({
+  norse: { pantheon: "norse", primary: "#38bdf8", secondary: "#e0f2fe", projShape: "ice_shard", sigLabel: "冰河十字裂隙" },
+  eastern: { pantheon: "eastern", primary: "#f59e0b", secondary: "#fef08a", projShape: "axe", sigLabel: "雙斧迴旋扇波" },
+  greek: { pantheon: "greek", primary: "#c084fc", secondary: "#4ade80", projShape: "venom_orb", sigLabel: "三連雷蛇追蹤落雷" },
+  egyptian: { pantheon: "egyptian", primary: "#facc15", secondary: "#fb923c", projShape: "sun_wheel", sigLabel: "蝕日三岔烈陽射線" },
+  angelic: { pantheon: "angelic", primary: "#fb923c", secondary: "#fef08a", projShape: "cinder_feather", sigLabel: "焦羽米字聖火陣" },
+  japanese: { pantheon: "japanese", primary: "#f43f5e", secondary: "#fda4af", projShape: "oni_flame", sigLabel: "八首螺旋血火彈" },
+  indian: { pantheon: "indian", primary: "#2dd4bf", secondary: "#fde047", projShape: "chakram", sigLabel: "十首雙重逆轉法輪" },
+  goetia: { pantheon: "goetia", primary: "#e879f9", secondary: "#a855f7", projShape: "star_void", sigLabel: "星淵雙門交叉裂隙" },
+});
+
+const BOSS_ID_TO_THEME = Object.freeze({
+  boss_ymir_echo: "norse",
+  subboss_fenrir: "norse",
+  boss_xingtian_avatar: "eastern",
+  subboss_taotie: "eastern",
+  boss_typhon_storm: "greek",
+  subboss_hydra: "greek",
+  boss_apep_serpent: "egyptian",
+  subboss_ammit: "egyptian",
+  boss_cinder_seraph: "angelic",
+  subboss_abaddon: "angelic",
+  boss_orochi_hydra: "japanese",
+  subboss_shuten: "japanese",
+  boss_asura_ravana: "indian",
+  subboss_rahu: "indian",
+  boss_goetia_paimon: "goetia",
+  subboss_bael: "goetia",
+});
+
+export function resolveBossVfxTheme(enemyOrId, fallbackPantheon = null) {
+  const id = typeof enemyOrId === "string" ? enemyOrId : enemyOrId?.templateId || enemyOrId?.id || "";
+  const key = BOSS_ID_TO_THEME[id] || (fallbackPantheon && BOSS_VFX_THEMES[fallbackPantheon] ? fallbackPantheon : "norse");
+  return BOSS_VFX_THEMES[key] || BOSS_VFX_THEMES.norse;
+}
+
+function seededRand(seed) {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+function drawSafePolygon(ctx, cx, cy, sides, r, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = rot + (Math.PI * 2 * i) / sides;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawSafeStar(ctx, cx, cy, points, outerR, innerR, rot = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const a = rot + (Math.PI * i) / points;
+    const r = i % 2 === 0 ? outerR : innerR;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function drawSafeEllipse(ctx, cx, cy, rx, ry, rot = 0) {
+  ctx.beginPath();
+  if (typeof ctx.ellipse === "function") {
+    ctx.ellipse(cx, cy, rx, ry, rot, 0, Math.PI * 2);
+  } else {
+    ctx.arc(cx, cy, Math.max(1, (rx + ry) * 0.5), 0, Math.PI * 2);
+  }
+}
+
+export function drawStylizedSkyBolt(ctx, p, ef, t, vfxProfile = null) {
+  const aScale = vfxProfile?.alphaScale ?? 0.88;
+  const q = vfxProfile?.quality || "standard";
+  const fade = Math.max(0, 1 - t);
+  const baseSeed = Number(ef.seed) || (ef.x * 0.13 + ef.y * 0.07);
+  const topY = p.y - 280;
+  const segs = 7;
+  const pts = [{ x: p.x + (seededRand(baseSeed) - 0.5) * 34, y: topY }];
+  for (let i = 1; i < segs; i++) {
+    const frac = i / segs;
+    const jitter = (seededRand(baseSeed + i * 7.3) - 0.5) * (54 * (1 - frac * 0.4));
+    pts.push({ x: p.x + jitter, y: topY + 280 * frac });
+  }
+  pts.push({ x: p.x, y: p.y });
+
+  ctx.save();
+  // 外層電暈
+  ctx.globalAlpha = fade * 0.52 * aScale;
+  ctx.strokeStyle = ef.color || "#38bdf8";
+  ctx.lineWidth = 10 * (0.65 + fade * 0.5);
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+    else ctx.lineTo(pts[i].x, pts[i].y);
+  }
+  ctx.stroke();
+
+  // 分岔副電弧（精簡畫質跳過以省效能）
+  if (q !== "low") {
+    ctx.globalAlpha = fade * 0.72 * aScale;
+    ctx.strokeStyle = ef.color || "#38bdf8";
+    ctx.lineWidth = 2.0;
+    const branchIndices = q === "high" ? [2, 3, 4] : [2, 4];
+    for (const bi of branchIndices) {
+      const origin = pts[bi];
+      if (!origin) continue;
+      const side = seededRand(baseSeed + bi * 19.1) > 0.5 ? 1 : -1;
+      const bLen = 28 + seededRand(baseSeed + bi * 3.7) * 36;
+      const midX = origin.x + side * bLen * 0.55;
+      const midY = origin.y + 22 + seededRand(baseSeed + bi * 11.2) * 18;
+      const endX = midX + side * (bLen * 0.6);
+      const endY = midY + 28 + seededRand(baseSeed + bi * 5.9) * 20;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y);
+      ctx.lineTo(midX, midY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+    }
+  }
+
+  // 白熱主電芯
+  ctx.globalAlpha = fade * aScale;
+  ctx.strokeStyle = ef.secondaryColor || "#ffffff";
+  ctx.lineWidth = 3.2 * (0.6 + fade * 0.6);
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+    else ctx.lineTo(pts[i].x, pts[i].y);
+  }
+  ctx.stroke();
+
+  // 落點電離星芒
+  const sparkR = (14 + t * 28) * (0.6 + fade * 0.5);
+  ctx.globalAlpha = fade * 0.9 * aScale;
+  ctx.fillStyle = ef.secondaryColor || "#ffffff";
+  drawSafeStar(ctx, p.x, p.y, 4, sparkR, sparkR * 0.28, baseSeed + t * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawEnemyStatusOverlays(ctx, e, run, spriteTopY, drawSize, ambientTime, vfxProfile = null) {
+  const midY = spriteTopY + drawSize * 0.52;
+  const q = vfxProfile?.quality || "standard";
+
+  // 緩速寒霜腳環
+  if (e.slowTimer > 0 && !(e.freezeTimer > 0)) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.72)";
+    ctx.lineWidth = 2.0;
+    drawSafeEllipse(ctx, 0, spriteTopY + drawSize * 0.94, drawSize * 0.34, drawSize * 0.13);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 凍結冰晶稜柱外殼
+  if (e.freezeTimer > 0) {
+    ctx.save();
+    ctx.fillStyle = "rgba(125, 211, 252, 0.30)";
+    ctx.strokeStyle = "#e0f2fe";
+    ctx.lineWidth = 1.9;
+    drawSafePolygon(ctx, 0, midY, 6, drawSize * 0.42, Math.PI / 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-drawSize * 0.16, spriteTopY + drawSize * 0.2);
+    ctx.lineTo(0, spriteTopY + drawSize * 0.08);
+    ctx.lineTo(drawSize * 0.14, spriteTopY + drawSize * 0.26);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 灼燒三道跳動火舌
+  if (e.burnTimer > 0) {
+    ctx.save();
+    const fl = q === "low" ? 2 : 3;
+    for (let i = 0; i < fl; i++) {
+      const fx = (i - (fl - 1) * 0.5) * drawSize * 0.18;
+      const sway = Math.sin(ambientTime * 16 + i * 2.1 + (e.x || 0) * 0.05) * 3;
+      const fh = drawSize * (0.24 + (i % 2) * 0.07);
+      const baseY = spriteTopY + drawSize * 0.65;
+      ctx.fillStyle = i % 2 === 0 ? "rgba(249, 115, 22, 0.85)" : "rgba(254, 240, 138, 0.9)";
+      ctx.beginPath();
+      ctx.moveTo(fx - 4, baseY);
+      ctx.lineTo(fx + sway, baseY - fh);
+      ctx.lineTo(fx + 4, baseY);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 破甲碎盾圖示
+  if (e.armorShredTimer > (run?.elapsed || 0) && (e.armorShredPct || 0) > 0) {
+    ctx.save();
+    const sx = drawSize * 0.28;
+    const sy = spriteTopY + drawSize * 0.24;
+    ctx.fillStyle = "rgba(234, 88, 12, 0.88)";
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(sx - 5, sy - 5);
+    ctx.lineTo(sx + 5, sy - 5);
+    ctx.lineTo(sx + 4, sy + 2);
+    ctx.lineTo(sx, sy + 6);
+    ctx.lineTo(sx - 4, sy + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(sx - 2, sy - 4);
+    ctx.lineTo(sx + 2, sy + 3);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 易傷菱形標記
+  if (e.vulnerableTimer > (run?.elapsed || 0) && (e.vulnerablePct || 0) > 0) {
+    ctx.save();
+    const pulse = 1 + Math.sin(ambientTime * 11) * 0.14;
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 1.8;
+    drawSafePolygon(ctx, 0, midY, 4, drawSize * 0.18 * pulse, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 破免生效紫紅裂印
+  if (e.immuneElement && run?.heroStats?.sunderByElement?.[e.immuneElement]) {
+    ctx.save();
+    const pulse = 0.72 + Math.sin(ambientTime * 9) * 0.28;
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 1.8;
+    drawSafePolygon(ctx, 0, midY, 6, drawSize * 0.48, ambientTime * 1.4);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+export function drawPantheonCoreAura(ctx, p, core, ambientTime, vfxProfile = null) {
+  if (!core) return;
+  const q = vfxProfile?.quality || "standard";
+  const pan = core.pantheonId || "norse";
+  const pulse = 0.7 + Math.sin(ambientTime * 9) * 0.25;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.globalAlpha = pulse * (vfxProfile?.alphaScale ?? 0.9);
+  ctx.strokeStyle = core.color || "#38bdf8";
+  ctx.lineWidth = 2.6;
+
+  if (pan === "norse") {
+    // 雙雷車雷輪＋放電鋸齒
+    for (const r of [46, 56]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const ticks = q === "low" ? 6 : 8;
+    for (let i = 0; i < ticks; i++) {
+      const a = ambientTime * 3.5 + (Math.PI * 2 * i) / ticks;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
+      ctx.lineTo(Math.cos(a + 0.14) * 53, Math.sin(a + 0.14) * 53);
+      ctx.lineTo(Math.cos(a) * 62, Math.sin(a) * 62);
+      ctx.stroke();
+    }
+  } else if (pan === "eastern") {
+    // 太極雙魚弧＋五行靈珠
+    ctx.rotate(ambientTime * 1.8);
+    ctx.strokeStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(0, 0, 52, 0, Math.PI);
+    ctx.stroke();
+    ctx.strokeStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(0, 0, 52, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    const wxCols = ["#f8fafc", "#4ade80", "#38bdf8", "#fb923c", "#facc15"];
+    for (let i = 0; i < 5; i++) {
+      const a = (Math.PI * 2 * i) / 5;
+      ctx.fillStyle = wxCols[i];
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 52, Math.sin(a) * 52, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (pan === "greek") {
+    // 奧林帕斯月桂雙弧與星軌
+    ctx.strokeStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(0, 0, 52, -Math.PI * 0.78 + ambientTime, Math.PI * 0.78 + ambientTime);
+    ctx.stroke();
+    ctx.strokeStyle = "#c084fc";
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, ambientTime * -1.4, ambientTime * -1.4 + Math.PI * 1.3);
+    ctx.stroke();
+  } else if (pan === "egyptian") {
+    // 十二芒烈陽日輪
+    ctx.strokeStyle = "#facc15";
+    ctx.beginPath();
+    ctx.arc(0, 0, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    const rays = q === "low" ? 8 : 12;
+    for (let i = 0; i < rays; i++) {
+      const a = ambientTime * 1.2 + (Math.PI * 2 * i) / rays;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 44, Math.sin(a) * 44);
+      ctx.lineTo(Math.cos(a) * 62, Math.sin(a) * 62);
+      ctx.stroke();
+    }
+  } else if (pan === "angelic") {
+    // 六翼聖光弧羽
+    ctx.strokeStyle = "#fef08a";
+    for (let i = 0; i < 6; i++) {
+      const a = ambientTime * 0.9 + (Math.PI * 2 * i) / 6;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 28, Math.sin(a) * 28, 30, a - 0.5, a + 0.5);
+      ctx.stroke();
+    }
+  } else if (pan === "japanese") {
+    // 緋紅業火菱環
+    ctx.strokeStyle = "#f43f5e";
+    drawSafePolygon(ctx, 0, 0, 4, 54, ambientTime * 1.6);
+    ctx.stroke();
+    ctx.strokeStyle = "#fecdd3";
+    drawSafePolygon(ctx, 0, 0, 4, 54, ambientTime * 1.6 + Math.PI / 4);
+    ctx.stroke();
+  } else if (pan === "indian") {
+    // 雙層逆轉八瓣蓮輪
+    ctx.strokeStyle = "#2dd4bf";
+    drawSafeStar(ctx, 0, 0, 8, 58, 42, ambientTime * 1.4);
+    ctx.stroke();
+    ctx.strokeStyle = "#fde047";
+    drawSafePolygon(ctx, 0, 0, 8, 40, -ambientTime * 1.9);
+    ctx.stroke();
+  } else {
+    // 星淵七芒封印陣
+    ctx.strokeStyle = "#e879f9";
+    drawSafeStar(ctx, 0, 0, 7, 58, 34, ambientTime * 1.2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 58, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+export function drawBossTelegraph(ctx, tg, p, ambientTime, vfxProfile = null) {
+  const isFlash = p > 0.72;
+  const flashPulse = isFlash ? Math.sin(ambientTime * 42) * 0.5 + 0.5 : 0;
+  const theme = tg.bossTheme || BOSS_VFX_THEMES.norse;
+  const col = isFlash && flashPulse > 0.45 ? "#fef9c3" : (tg.color || theme.primary);
+  const q = vfxProfile?.quality || "standard";
+
+  ctx.save();
+  if (tg.shape === "line") {
+    const dx = tg.x2 - tg.x1;
+    const dy = tg.y2 - tg.y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const ang = Math.atan2(dy, dx);
+    const w = tg.width || 42;
+    ctx.translate(tg.x1, tg.y1);
+    ctx.rotate(ang);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.36)";
+    ctx.fillRect(0, -w * 0.5, len, w);
+    ctx.fillStyle = tg.slowPct ? `rgba(56, 189, 248, ${isFlash ? 0.38 : 0.24})` : `rgba(244, 63, 94, ${isFlash ? 0.42 : 0.24})`;
+    const innerW = w * Math.max(0.08, p);
+    ctx.fillRect(0, -innerW * 0.5, len, innerW);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isFlash ? 3.8 : 2.6;
+    ctx.strokeRect(0, -w * 0.5, len, w);
+    // 方向尖標提示
+    if (q !== "low") {
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = 2.0;
+      const steps = Math.max(2, Math.floor(len / 95));
+      for (let i = 1; i < steps; i++) {
+        const cx = (len * i) / steps + ((ambientTime * 60) % 24) - 12;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, -w * 0.24);
+        ctx.lineTo(cx + 8, 0);
+        ctx.lineTo(cx - 8, w * 0.24);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 圓形首領專屬符文預警陣
+  ctx.fillStyle = tg.slowPct
+    ? `rgba(103, 232, 249, ${isFlash ? 0.24 : 0.14})`
+    : `rgba(244, 63, 94, ${isFlash ? 0.26 : 0.14})`;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = isFlash ? 4.4 : 2.8;
+  ctx.beginPath();
+  ctx.arc(tg.x, tg.y, tg.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 內層充能實心圓
+  ctx.fillStyle = tg.slowPct ? "rgba(103, 232, 249, 0.26)" : "rgba(244, 63, 94, 0.28)";
+  ctx.beginPath();
+  ctx.arc(tg.x, tg.y, tg.radius * p, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 八大神界專屬符文陣紋
+  ctx.translate(tg.x, tg.y);
+  ctx.strokeStyle = isFlash ? "#fff7ed" : theme.primary;
+  ctx.globalAlpha = isFlash ? 0.9 : 0.62;
+  ctx.lineWidth = 1.9;
+  const r = tg.radius * 0.78;
+  const pan = theme.pantheon;
+  if (pan === "norse") {
+    drawSafePolygon(ctx, 0, 0, 6, r, ambientTime * 0.8);
+    ctx.stroke();
+    drawSafeStar(ctx, 0, 0, 6, r, r * 0.35, -ambientTime * 0.5);
+    ctx.stroke();
+  } else if (pan === "eastern") {
+    drawSafePolygon(ctx, 0, 0, 8, r, ambientTime * 0.6);
+    ctx.stroke();
+    drawSafePolygon(ctx, 0, 0, 4, r * 0.65, -ambientTime * 0.8);
+    ctx.stroke();
+  } else if (pan === "greek") {
+    drawSafePolygon(ctx, 0, 0, 3, r, ambientTime * 0.9);
+    ctx.stroke();
+    drawSafePolygon(ctx, 0, 0, 3, r, ambientTime * 0.9 + Math.PI);
+    ctx.stroke();
+  } else if (pan === "egyptian") {
+    drawSafeStar(ctx, 0, 0, 10, r, r * 0.58, ambientTime * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (pan === "angelic") {
+    ctx.beginPath();
+    ctx.moveTo(-r, 0); ctx.lineTo(r, 0);
+    ctx.moveTo(0, -r); ctx.lineTo(0, r);
+    ctx.stroke();
+    drawSafePolygon(ctx, 0, 0, 4, r * 0.72, Math.PI / 4 + ambientTime * 0.4);
+    ctx.stroke();
+  } else if (pan === "japanese") {
+    drawSafePolygon(ctx, 0, 0, 4, r, ambientTime * 0.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (pan === "indian") {
+    drawSafeStar(ctx, 0, 0, 8, r, r * 0.45, ambientTime * 0.9);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    drawSafeStar(ctx, 0, 0, 6, r, r * 0.42, -ambientTime * 0.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawBossImpact(ctx, ef, t, vfxProfile = null) {
+  const theme = ef.bossTheme || BOSS_VFX_THEMES.norse;
+  const fade = Math.max(0, 1 - t);
+  const r = ef.radius * (0.42 + t * 0.66);
+  const aScale = vfxProfile?.alphaScale ?? 0.9;
+  const pan = theme.pantheon;
+
+  ctx.save();
+  ctx.translate(ef.x, ef.y);
+  ctx.globalAlpha = fade * aScale;
+  ctx.strokeStyle = ef.color || theme.primary;
+  ctx.lineWidth = 5.2 * fade + 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = theme.secondary || "#ffffff";
+  ctx.lineWidth = 2.6 * fade + 0.8;
+  if (pan === "norse") {
+    drawSafeStar(ctx, 0, 0, 8, r * 1.08, r * 0.5, t * 0.8);
+    ctx.stroke();
+  } else if (pan === "eastern") {
+    for (let i = 0; i < 6; i++) {
+      const a = (Math.PI * 2 * i) / 6 + 0.3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r * 0.25, Math.sin(a) * r * 0.25);
+      ctx.lineTo(Math.cos(a) * r * 1.12, Math.sin(a) * r * 1.12);
+      ctx.stroke();
+    }
+  } else if (pan === "egyptian") {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+    drawSafeStar(ctx, 0, 0, 12, r * 1.1, r * 0.62, t);
+    ctx.stroke();
+  } else if (pan === "angelic") {
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.18, 0); ctx.lineTo(r * 1.18, 0);
+    ctx.moveTo(0, -r * 1.18); ctx.lineTo(0, r * 1.18);
+    ctx.stroke();
+  } else if (pan === "japanese") {
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4);
+      ctx.lineTo(Math.cos(a + 0.1) * r * 1.15, Math.sin(a + 0.1) * r * 1.15);
+      ctx.stroke();
+    }
+  } else {
+    drawSafeStar(ctx, 0, 0, 6, r * 1.05, r * 0.44, -t * 1.5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawBossBeamImpact(ctx, ef, t, vfxProfile = null) {
+  const fade = Math.max(0, 1 - t);
+  const dx = ef.x2 - ef.x1;
+  const dy = ef.y2 - ef.y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ang = Math.atan2(dy, dx);
+  const w = (ef.width || 42) * (0.45 + fade * 0.85);
+  ctx.save();
+  ctx.translate(ef.x1, ef.y1);
+  ctx.rotate(ang);
+  ctx.globalAlpha = fade * (vfxProfile?.alphaScale ?? 0.92);
+  ctx.fillStyle = ef.color || "#fb923c";
+  ctx.fillRect(0, -w * 0.5, len, w);
+  ctx.fillStyle = ef.secondaryColor || "#ffffff";
+  ctx.fillRect(0, -w * 0.2, len, w * 0.4);
+  ctx.restore();
+}
+
+export function drawBossProjectile(ctx, pt, p, ambientTime, vfxProfile = null) {
+  const ang = Math.atan2(p.vy || 0, p.vx || 1);
+  const r = Math.max(6, Number(p.radius) || 8);
+  const shape = p.projShape;
+  const primary = p.color || "#fb7185";
+  const secondary = p.secondaryColor || "#ffffff";
+
+  ctx.save();
+  ctx.translate(pt.x, pt.y);
+  if (typeof vfxProfile?.blurScale === "undefined" || vfxProfile.blurScale > 0) {
+    ctx.shadowColor = primary;
+    ctx.shadowBlur = 9;
+  }
+
+  if (shape === "ice_shard") {
+    ctx.rotate(ang);
+    ctx.fillStyle = primary;
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.65, 0);
+    ctx.lineTo(-r * 0.7, -r * 0.72);
+    ctx.lineTo(-r * 1.25, 0);
+    ctx.lineTo(-r * 0.7, r * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (shape === "axe") {
+    ctx.rotate(ambientTime * 11);
+    ctx.fillStyle = primary;
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 1.5;
+    drawSafeStar(ctx, 0, 0, 4, r * 1.45, r * 0.45, 0);
+    ctx.fill();
+    ctx.stroke();
+  } else if (shape === "venom_orb") {
+    ctx.fillStyle = primary;
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = secondary;
+    ctx.beginPath();
+    ctx.arc(-r * 0.28, -r * 0.25, r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (shape === "sun_wheel") {
+    ctx.rotate(ambientTime * 8);
+    ctx.fillStyle = primary;
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 1.5;
+    drawSafeStar(ctx, 0, 0, 8, r * 1.38, r * 0.65, 0);
+    ctx.fill();
+    ctx.stroke();
+  } else if (shape === "cinder_feather") {
+    ctx.rotate(ang);
+    ctx.fillStyle = primary;
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 1.3;
+    drawSafeEllipse(ctx, 0, 0, r * 1.65, r * 0.56);
+    ctx.fill();
+    ctx.stroke();
+  } else if (shape === "oni_flame") {
+    ctx.rotate(ang);
+    ctx.fillStyle = primary;
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(r * 1.25, 0);
+    ctx.lineTo(0, -r * 0.85);
+    ctx.lineTo(-r * 1.4, -r * 0.3);
+    ctx.lineTo(-r * 0.9, 0);
+    ctx.lineTo(-r * 1.4, r * 0.3);
+    ctx.lineTo(0, r * 0.85);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (shape === "chakram") {
+    ctx.rotate(ambientTime * 14);
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 1.4;
+    drawSafeStar(ctx, 0, 0, 6, r * 1.4, r * 0.85, 0);
+    ctx.stroke();
+  } else if (shape === "star_void") {
+    ctx.rotate(-ambientTime * 9);
+    ctx.fillStyle = "#1e1b4b";
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 1.8;
+    drawSafeStar(ctx, 0, 0, 5, r * 1.42, r * 0.58, 0);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = primary;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
   ctx.restore();
 }

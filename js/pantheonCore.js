@@ -17,6 +17,21 @@ function getActiveCharacter(persistent) {
   return persistent.characters.find((c) => c.id === persistent.activeCharacterId) || persistent.characters[0];
 }
 
+const CORE_DAMAGE_SOURCE = Object.freeze({
+  norse: { sourceKey: "core_norse", sourceLabel: "神系奧義・雙羊雷車", sourceKind: "core" },
+  eastern: { sourceKey: "core_eastern", sourceLabel: "神系奧義・五行相生爆", sourceKind: "core" },
+  greek: { sourceKey: "core_greek", sourceLabel: "神系奧義・天命共鳴", sourceKind: "core" },
+  egyptian: { sourceKey: "core_egyptian", sourceLabel: "神系奧義・烈陽審判", sourceKind: "core" },
+  angelic: { sourceKey: "core_angelic", sourceLabel: "神系奧義・聖裁神罰", sourceKind: "core" },
+  japanese: { sourceKey: "core_japanese", sourceLabel: "神系奧義・荒神居合", sourceKind: "core" },
+  indian: { sourceKey: "core_indian", sourceLabel: "神系奧義・三界神相", sourceKind: "core" },
+  goetia: { sourceKey: "core_goetia", sourceLabel: "神系奧義・星淵印爆", sourceKind: "core" },
+});
+
+function coreSrc(pantheonId) {
+  return CORE_DAMAGE_SOURCE[pantheonId] || { sourceKey: "core_generic", sourceLabel: "神系奧義", sourceKind: "core" };
+}
+
 const WUXING_COLOR = {
   gold: "#f8fafc",
   wood: "#4ade80",
@@ -354,7 +369,7 @@ export function addCoreGauge(engine, appState, amount, callbacks = {}) {
         const e = run.enemies[i];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - px, e.y - py) <= 220 + e.radius) {
-          engine._dealDamage(appState, e, baseDmg * 1.65, run.heroStats.critChance + 0.12, px, py, 140, "#fde68a", callbacks, { skipCoreEvent: true });
+          engine._dealDamage(appState, e, baseDmg * 1.65, run.heroStats.critChance + 0.12, px, py, 140, "#fde68a", callbacks, { skipCoreEvent: true, ...coreSrc(core.pantheonId) });
         }
       }
       engine._pushText?.(run, px, py - 46, "Ω 桂冠滿階・英雄庇護！", "#fde68a", true);
@@ -406,7 +421,7 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
     core.activeLabel = "雷神附體";
     core.pulseTimer = 0.65;
     engine?.addShake?.(run, 10);
-    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 240, color: "#38bdf8", secondaryColor: "#e0f2fe", pantheon: core.pantheonId, life: 0.55, maxLife: 0.55 });
+    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 240, color: "#38bdf8", secondaryColor: "#e0f2fe", pantheon: core.pantheonId, isCoreUnleash: true, life: 0.55, maxLife: 0.55 });
     // Dual-goat thunder chariot sweep lanes
     const ang = run.player.facing || 0;
     for (const off of [-0.22, 0.22]) {
@@ -429,7 +444,7 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
       const e = run.enemies[i];
       if (!e || e.hp <= 0) continue;
       if (Math.hypot(e.x - px, e.y - py) <= 320 + e.radius) {
-        engine._dealDamage(appState, e, baseDmg * 2.1 * (1 + (se.thunderAvatarBonusDmg || 0)), run.heroStats.critChance + 0.12, px, py, 190, "#38bdf8", callbacks);
+        engine._dealDamage(appState, e, baseDmg * 2.1 * (1 + (se.thunderAvatarBonusDmg || 0)), run.heroStats.critChance + 0.12, px, py, 190, "#38bdf8", callbacks, coreSrc("norse"));
       }
     }
     engine._pushText?.(run, px, py - 48, "⚡ 雙羊雷車・雷神附體！", "#bae6fd", true);
@@ -468,7 +483,7 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
         const e = run.enemies[j];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - tx, e.y - ty) <= 85 + e.radius) {
-          engine._dealDamage(appState, e, baseDmg * 1.45, run.heroStats.critChance + 0.1, tx, ty, 80, "#fde68a", callbacks);
+          engine._dealDamage(appState, e, baseDmg * 1.45, run.heroStats.critChance + 0.1, tx, ty, 80, "#fde68a", callbacks, coreSrc(core.pantheonId));
         }
       }
     }
@@ -481,12 +496,12 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
     const shieldRatio = (0.28 + getTreePassiveSum(char, data, "scaleShieldRatio", run.heroStats) + (se.scaleShieldBonus || 0)) * shieldMult;
     const totalTrueDmg = baseDmg * 2.4 * trueBonus;
     engine?.addShake?.(run, 11);
-    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 460, color: "#eab308", secondaryColor: "#fef08a", pantheon: core.pantheonId, life: 0.65, maxLife: 0.65 });
+    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 460, color: "#eab308", secondaryColor: "#fef08a", pantheon: core.pantheonId, isCoreUnleash: true, life: 0.65, maxLife: 0.65 });
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
       if (!e || e.hp <= 0) continue;
       if (Math.hypot(e.x - px, e.y - py) <= 460 + e.radius) {
-        engine._dealDamage(appState, e, totalTrueDmg, run.heroStats.critChance + 0.15, px, py, 95, "#fef08a", callbacks, { trueDamage: true });
+        engine._dealDamage(appState, e, totalTrueDmg, run.heroStats.critChance + 0.15, px, py, 95, "#fef08a", callbacks, { trueDamage: true, ...coreSrc("egyptian") });
       }
     }
     grantHeroShield(run, maxHp * shieldRatio, callbacks, 0.95);
@@ -511,7 +526,7 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
         const e = run.enemies[j];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - tx, e.y - ty) <= 92 + e.radius) {
-          engine._dealDamage(appState, e, baseDmg * 1.9 * thunderMult, run.heroStats.critChance + 0.14, tx, ty, 120, "#fef08a", callbacks, { shieldBreakMult: 1.8 });
+          engine._dealDamage(appState, e, baseDmg * 1.9 * thunderMult, run.heroStats.critChance + 0.14, tx, ty, 120, "#fef08a", callbacks, { shieldBreakMult: 1.8, ...coreSrc("angelic") });
         }
       }
     }
@@ -530,12 +545,12 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
     }
     grantHeroShield(run, maxHp * 0.28, callbacks, 0.85);
     engine?.addShake?.(run, 10);
-    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 320, color: "#f43f5e", secondaryColor: "#fecdd3", pantheon: core.pantheonId, life: 0.55, maxLife: 0.55 });
+    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 320, color: "#f43f5e", secondaryColor: "#fecdd3", pantheon: core.pantheonId, isCoreUnleash: true, life: 0.55, maxLife: 0.55 });
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
       if (!e || e.hp <= 0) continue;
       if (Math.hypot(e.x - px, e.y - py) <= 320 + e.radius) {
-        engine._dealDamage(appState, e, baseDmg * 2.0 * (1 + (se.aragamiDmgBonus || 0)), run.heroStats.critChance + 0.14, px, py, 160, "#fb7185", callbacks);
+        engine._dealDamage(appState, e, baseDmg * 2.0 * (1 + (se.aragamiDmgBonus || 0)), run.heroStats.critChance + 0.14, px, py, 160, "#fb7185", callbacks, coreSrc("japanese"));
       }
     }
     engine._pushText?.(run, px, py - 48, `⛩ ${core.activeLabel}！`, "#fecdd3", true);
@@ -556,12 +571,12 @@ export function triggerCoreUltimate(engine, appState, callbacks = {}, forcedMode
     grantHeroShield(run, maxHp * 0.35, callbacks, 0.9);
     run.enemyProjectiles.length = 0;
     engine?.addShake?.(run, 9);
-    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 380, color: "#2dd4bf", secondaryColor: "#99f6e4", pantheon: core.pantheonId, life: 0.65, maxLife: 0.65 });
+    run.effects.push({ type: "burst_ring", x: px, y: py, radius: 380, color: "#2dd4bf", secondaryColor: "#99f6e4", pantheon: core.pantheonId, isCoreUnleash: true, life: 0.65, maxLife: 0.65 });
     for (let i = run.enemies.length - 1; i >= 0; i--) {
       const e = run.enemies[i];
       if (!e || e.hp <= 0) continue;
       if (Math.hypot(e.x - px, e.y - py) <= 380 + e.radius) {
-        engine._dealDamage(appState, e, baseDmg * 1.9, run.heroStats.critChance + 0.15, px, py, 140, "#99f6e4", callbacks);
+        engine._dealDamage(appState, e, baseDmg * 1.9, run.heroStats.critChance + 0.15, px, py, 140, "#99f6e4", callbacks, coreSrc("indian"));
       }
     }
     engine._pushText?.(run, px, py - 48, "ॐ 千瓣蓮花・三摩地！", "#99f6e4", true);
@@ -630,7 +645,7 @@ export function setIndianStance(run, stanceId, char, data, engine = null, appSta
         const e = run.enemies[i];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - px, e.y - py) <= 175 + e.radius) {
-          engine._dealDamage(appState, e, baseDmg * 1.15 * pulseAmp, pulseCrit, px, py, 90, stColor, callbacks, { skipCoreEvent: true });
+          engine._dealDamage(appState, e, baseDmg * 1.15 * pulseAmp, pulseCrit, px, py, 90, stColor, callbacks, { skipCoreEvent: true, ...coreSrc("indian") });
         }
       }
       if (hasPulsePassive) {
@@ -791,7 +806,7 @@ export function updatePantheonCore(engine, appState, dt, callbacks = {}) {
         const e = run.enemies[i];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - px, e.y - py) <= radius + e.radius) {
-          engine._dealDamage(appState, e, pulseDmg, heroStats.critChance + 0.08, px, py, 60, color, callbacks);
+          engine._dealDamage(appState, e, pulseDmg, heroStats.critChance + 0.08, px, py, 60, color, callbacks, coreSrc(core.pantheonId));
         }
       }
     }
@@ -897,7 +912,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
           const e = run.enemies[i];
           if (!e || e.hp <= 0) continue;
           if (Math.hypot(e.x - px, e.y - py) <= r + e.radius) {
-            engine._dealDamage(appState, e, dmg, run.heroStats.critChance + 0.08, px, py, 60, "#fde68a", callbacks, { skipCoreEvent: true });
+            engine._dealDamage(appState, e, dmg, run.heroStats.critChance + 0.08, px, py, 60, "#fde68a", callbacks, { skipCoreEvent: true, ...coreSrc("eastern") });
           }
         }
         // 太上封神 4 件：五行相生額外多傳染 2 敵
@@ -907,7 +922,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
             .slice(0, se.wuxingSpreadExtra);
           for (const et of extraTargets) {
             run.effects.push({ type: "burst_ring", x: et.x, y: et.y, radius: 68, color: WUXING_COLOR[payload.wuxingElement] || "#fde68a", secondaryColor: "#fef08a", pantheon: "eastern", life: 0.3, maxLife: 0.3 });
-            engine._dealDamage(appState, et, dmg * 0.85, run.heroStats.critChance + 0.08, px, py, 40, "#fde68a", callbacks, { skipCoreEvent: true });
+            engine._dealDamage(appState, et, dmg * 0.85, run.heroStats.critChance + 0.08, px, py, 40, "#fde68a", callbacks, { skipCoreEvent: true, ...coreSrc("eastern") });
           }
         }
         engine._pushText?.(run, px, py - 44, "五行相生!", "#fde68a", false);
@@ -936,7 +951,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
     if (core.microTalentId === "mt_secret_seal" && core.sealIcd <= 0 && enemy && enemy.hp > 0) {
       core.sealIcd = 2.5;
       addCoreGauge(engine, appState, 4, callbacks);
-      engine._dealDamage(appState, enemy, 36 * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance + 0.1, px, py, 30, "#fb7185", callbacks, { skipCoreEvent: true });
+      engine._dealDamage(appState, enemy, 36 * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance + 0.1, px, py, 30, "#fb7185", callbacks, { skipCoreEvent: true, ...coreSrc("japanese") });
       run.effects.push({ type: "burst_ring", x: enemy.x, y: enemy.y, radius: 52, color: "#fb7185", secondaryColor: "#fecdd3", pantheon: "japanese", life: 0.25, maxLife: 0.25 });
     }
 
@@ -970,7 +985,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
           const e = run.enemies[i];
           if (!e || e.hp <= 0) continue;
           if (Math.hypot(e.x - enemy.x, e.y - enemy.y) <= rad + e.radius) {
-            engine._dealDamage(appState, e, boomDmg, run.heroStats.critChance + 0.1, enemy.x, enemy.y, 70, "#fde047", callbacks, { skipCoreEvent: true });
+            engine._dealDamage(appState, e, boomDmg, run.heroStats.critChance + 0.1, enemy.x, enemy.y, 70, "#fde047", callbacks, { skipCoreEvent: true, ...coreSrc("goetia") });
           }
         }
       }
@@ -985,7 +1000,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
         enemy._lastFateStep = step;
         const popDmg = getTreePassiveSum(char, data, "fatePopDmg", run.heroStats);
         if (popDmg > 0) {
-          engine._dealDamage(appState, enemy, popDmg * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, px, py, 20, "#f5d0fe", callbacks, { skipCoreEvent: true });
+          engine._dealDamage(appState, enemy, popDmg * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, px, py, 20, "#f5d0fe", callbacks, { skipCoreEvent: true, ...coreSrc(core.pantheonId) });
         }
       }
     }
@@ -1032,7 +1047,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
         const e = run.enemies[i];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - enemy.x, e.y - enemy.y) <= 95 + e.radius) {
-          engine._dealDamage(appState, e, sakura * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, enemy.x, enemy.y, 40, "#fda4af", callbacks, { skipCoreEvent: true });
+          engine._dealDamage(appState, e, sakura * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, enemy.x, enemy.y, 40, "#fda4af", callbacks, { skipCoreEvent: true, ...coreSrc("japanese") });
         }
       }
     }
@@ -1087,7 +1102,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
         if (Math.hypot(e.x - px, e.y - py) <= rad + e.radius) {
           e.slowTimer = Math.max(e.slowTimer || 0, 1.8);
           e.slowPct = Math.max(e.slowPct || 0, 0.4);
-          engine._dealDamage(appState, e, dmg, run.heroStats.critChance, px, py, 95, "#7dd3fc", callbacks, { skipCoreEvent: true });
+          engine._dealDamage(appState, e, dmg, run.heroStats.critChance, px, py, 95, "#7dd3fc", callbacks, { skipCoreEvent: true, ...coreSrc(core.pantheonId) });
         }
       }
     }
@@ -1105,7 +1120,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
           const e = run.enemies[i];
           if (!e || e.hp <= 0) continue;
           if (Math.hypot(e.x - px, e.y - py) <= 195 + e.radius) {
-            engine._dealDamage(appState, e, 65 * reflectAmp * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, px, py, 140, "#bae6fd", callbacks, { skipCoreEvent: true });
+            engine._dealDamage(appState, e, 65 * reflectAmp * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, px, py, 140, "#bae6fd", callbacks, { skipCoreEvent: true, ...coreSrc("greek") });
           }
         }
       }
@@ -1131,7 +1146,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
     if (enemy && enemy.hp > 0) {
       const thunderAmp = 1 + (se.edictThunderDmgBonus || 0);
       run.effects.push({ type: "bolt", x: enemy.x, y: enemy.y, radius: 42, color: "#fef08a", secondaryColor: "#ffffff", pantheon: "angelic", life: 0.25, maxLife: 0.25 });
-      engine._dealDamage(appState, enemy, 26 * thunderAmp * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, enemy.x, enemy.y, 0, "#fef08a", callbacks, { skipCoreEvent: true });
+      engine._dealDamage(appState, enemy, 26 * thunderAmp * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, enemy.x, enemy.y, 0, "#fef08a", callbacks, { skipCoreEvent: true, ...coreSrc("angelic") });
       // angelic_a8 熾焰罰柱：違規滿 5 次自動降下聖光罰柱
       if ((char?.treeRanks?.angelic_a8 || 0) >= 1) {
         core.edictViolationCounter = (core.edictViolationCounter || 0) + 1;
@@ -1173,7 +1188,7 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
       grantHeroShield(run, run.heroStats.maxHp * 0.45, callbacks, 0.9);
       run.player.invulnTimer = 2.0;
       run.enemyProjectiles.length = 0;
-      run.effects.push({ type: "burst_ring", x: px, y: py, radius: 280, color: "#fef08a", secondaryColor: "#ffffff", pantheon: "angelic", life: 0.65, maxLife: 0.65 });
+      run.effects.push({ type: "burst_ring", x: px, y: py, radius: 280, color: "#fef08a", secondaryColor: "#ffffff", pantheon: "angelic", isCoreUnleash: true, life: 0.65, maxLife: 0.65 });
       engine._pushText?.(run, px, py - 52, "✞ 不滅聖約・重返凡間！", "#fef08a", true);
       callbacks.onEventNotice?.("不滅聖約發動！抵擋致命傷害並恢復 45% 生命與護盾！", "mythic");
       return { saved: true };

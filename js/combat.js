@@ -29,15 +29,22 @@ import { applyLevelUpChoice, buildLevelUpChoices, computeHeroStats, getActiveCha
 
 import {
   computeActorTransform,
+  drawBossBeamImpact,
+  drawBossImpact,
+  drawBossProjectile,
+  drawBossTelegraph,
+  drawEnemyStatusOverlays,
   drawGoldenLotusAura,
   drawMultiOrbitWeapon,
   drawPantheonBurst,
   drawPantheonChannelBeam,
+  drawPantheonCoreAura,
   drawPantheonDashLane,
   drawPantheonDomainDetail,
   drawPantheonTether,
   drawStylizedAlly,
   drawStylizedProjectile,
+  drawStylizedSkyBolt,
   getVfxProfile,
   inferProjectileShape,
   pushAfterimage,
@@ -46,6 +53,7 @@ import {
   renderAfterimages,
   renderHitSparks,
   renderSlashArcs,
+  resolveBossVfxTheme,
   triggerActorAnim,
   updateActorAnim,
   updateAfterimages,
@@ -1171,6 +1179,8 @@ export class CombatEngine {
       novaTimer: tpl.novaCooldown ? tpl.novaCooldown * 0.85 : 5.0,
       vortexTimer: tpl.vortexCooldown ? tpl.vortexCooldown * 0.75 : 6.0,
       bossSummonTimer: tpl.summonCooldown ? tpl.summonCooldown * 0.8 : 7.5,
+      signatureTimer: tpl.bossTier === "final" ? 5.2 : 999,
+      signatureBurstQueue: [],
       tpl,
     };
     run.enemies.push(enemy);
@@ -4723,6 +4733,7 @@ export class CombatEngine {
             e.animState = "attack";
             e.animTime = 0;
           }
+          const bossTheme = resolveBossVfxTheme(e.templateId, run.stage?.pantheon);
           const cntSlam = e.tpl.multiSlamCount || 1;
           for (let s = 0; s < cntSlam; s++) {
             const ox = s === 0 ? 0 : randomFloat(-110, 110);
@@ -4734,7 +4745,13 @@ export class CombatEngine {
               timer: e.tpl.slamWindup + s * 0.16,
               duration: e.tpl.slamWindup + s * 0.16,
               damage: e.tpl.slamDamage * (run.stage.dmgScale || run.stage.enemyScale || 1),
-              color: e.outlineColor,
+              color: e.outlineColor || bossTheme.primary,
+              bossTheme,
+              bossId: e.templateId,
+              sourceName: e.name,
+              isBoss: true,
+              isSubBoss: Boolean(e.isSubBoss),
+              isMiniBoss: Boolean(e.isMiniBoss),
               isBossSlam: true,
             };
             if (e.tpl.slamSlowPct > 0) {
@@ -4755,12 +4772,39 @@ export class CombatEngine {
             e.animState = "attack";
             e.animTime = 0;
           }
+          const bossTheme = resolveBossVfxTheme(e.templateId, run.stage?.pantheon);
           const cnt = e.tpl.novaCount || 10;
           e.novaSpin = (e.novaSpin || 0) + (e.tpl.spiralNova ? 0.34 : 0);
           const baseAng = Math.atan2(ny, nx) + e.novaSpin;
+          const projMeta = {
+            bossTheme,
+            projShape: bossTheme.projShape,
+            secondaryColor: bossTheme.secondary,
+            sourceName: e.name,
+            isBoss: true,
+            isSubBoss: Boolean(e.isSubBoss),
+            isMiniBoss: Boolean(e.isMiniBoss),
+          };
           for (let k = 0; k < cnt; k++) {
             const ang = baseAng + (Math.PI * 2 * k) / cnt;
-            this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(ang), Math.sin(ang), e.tpl.projectileSpeed, e.damage * 0.85, e.tpl.projectileRadius, e.tpl.projectileColor, data);
+            this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(ang), Math.sin(ang), e.tpl.projectileSpeed, e.damage * 0.85, e.tpl.projectileRadius, e.tpl.projectileColor || bossTheme.primary, data, projMeta);
+          }
+        }
+        // 8 隻關底大首領專屬招牌技與多波連發佇列
+        if (Array.isArray(e.signatureBurstQueue) && e.signatureBurstQueue.length > 0) {
+          for (let qIdx = e.signatureBurstQueue.length - 1; qIdx >= 0; qIdx--) {
+            const bItem = e.signatureBurstQueue[qIdx];
+            bItem.delay -= dt;
+            if (bItem.delay <= 0) {
+              e.signatureBurstQueue.splice(qIdx, 1);
+              bItem.fire();
+            }
+          }
+        }
+        if (e.bossTier === "final") {
+          e.signatureTimer = (e.signatureTimer ?? 5.2) - dt;
+          if (e.signatureTimer <= 0) {
+            this._triggerBossSignatureSkill(appState, e, player, nx, ny, data);
           }
         }
         if (e.tpl.vortexCooldown) {
@@ -4859,10 +4903,145 @@ export class CombatEngine {
     }
   }
 
-  _spawnEnemyProjectile(run, x, y, dirX, dirY, speed, damage, radius, color, data) {
+  _triggerBossSignatureSkill(appState, e, player, nx, ny, data) {
+    const run = appState.run;
+    const rules = data.vessels.combatRules;
+    const aW = run.arenaWidth || rules.arenaWidth;
+    const aH = run.arenaHeight || rules.arenaHeight;
+    const theme = resolveBossVfxTheme(e.templateId, run.stage?.pantheon);
+    const dmgScale = run.stage.dmgScale || run.stage.enemyScale || 1;
+    const sigDmg = (e.tpl.slamDamage || e.damage || 30) * 0.85 * dmgScale;
+    const baseProjDmg = e.damage * 0.82;
+    const baseAng = Math.atan2(ny, nx);
+    e.signatureTimer = e.templateId === "boss_goetia_paimon" ? 7.4 : 7.8;
+    e.castWindupTimer = Math.max(e.castWindupTimer || 0, 0.55);
+    if (e.spriteAnims?.attack) {
+      e.animState = "attack";
+      e.animTime = 0;
+    }
+    this._pushText(run, e.x, e.y - e.radius - 26, `✦ ${theme.sigLabel}`, theme.primary, true);
+    const baseMeta = {
+      bossTheme: theme,
+      bossId: e.templateId,
+      sourceName: e.name,
+      isBoss: true,
+      isSubBoss: false,
+      isMiniBoss: false,
+    };
+    const projMeta = { ...baseMeta, projShape: theme.projShape, secondaryColor: theme.secondary };
+
+    const pushLine = (x1, y1, x2, y2, width, duration, extra = {}) => {
+      run.telegraphs.push({
+        shape: "line",
+        x1: clamp(x1, 20, aW - 20),
+        y1: clamp(y1, 20, aH - 20),
+        x2: clamp(x2, 20, aW - 20),
+        y2: clamp(y2, 20, aH - 20),
+        width,
+        timer: duration,
+        duration,
+        damage: sigDmg,
+        color: theme.primary,
+        isBossSlam: true,
+        ...baseMeta,
+        ...extra,
+      });
+    };
+
+    if (e.templateId === "boss_ymir_echo") {
+      // 冰河十字裂隙：4 道正交冰裂光帶
+      for (const ang of [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5]) {
+        pushLine(e.x, e.y, e.x + Math.cos(ang) * 400, e.y + Math.sin(ang) * 400, 44, 1.1, { slowPct: 0.35, slowDuration: 2.2 });
+      }
+    } else if (e.templateId === "boss_xingtian_avatar") {
+      // 雙斧迴旋扇波：2 波各 7 把戰斧扇射
+      const fireFan = (offsetAng) => {
+        for (let k = -3; k <= 3; k++) {
+          const a = baseAng + offsetAng + k * 0.28;
+          this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(a), Math.sin(a), (e.tpl.projectileSpeed || 220) * 1.08, baseProjDmg, 11, theme.primary, data, projMeta);
+        }
+      };
+      fireFan(0);
+      e.signatureBurstQueue.push({ delay: 0.38, fire: () => fireFan(0.14) });
+    } else if (e.templateId === "boss_typhon_storm") {
+      // 三連雷蛇追蹤落雷：3 枚連環預警雷陣
+      for (let k = 0; k < 3; k++) {
+        const lead = k * 42;
+        run.telegraphs.push({
+          x: clamp(player.x + nx * lead + randomFloat(-22, 22), 60, aW - 60),
+          y: clamp(player.y + ny * lead + randomFloat(-22, 22), 60, aH - 60),
+          radius: 86,
+          timer: 0.88 + k * 0.3,
+          duration: 0.88 + k * 0.3,
+          damage: sigDmg,
+          color: theme.primary,
+          isBossSlam: true,
+          triggerBolt: true,
+          ...baseMeta,
+        });
+      }
+    } else if (e.templateId === "boss_apep_serpent") {
+      // 蝕日三岔烈陽射線
+      for (const deg of [-28, 0, 28]) {
+        const ang = baseAng + (deg * Math.PI) / 180;
+        pushLine(e.x, e.y, e.x + Math.cos(ang) * 440, e.y + Math.sin(ang) * 440, 42, 1.05);
+      }
+    } else if (e.templateId === "boss_cinder_seraph") {
+      // 焦羽米字聖火陣：貫穿首領的四向交叉火帶
+      for (const deg of [0, 45, 90, 135]) {
+        const ang = (deg * Math.PI) / 180;
+        pushLine(e.x - Math.cos(ang) * 360, e.y - Math.sin(ang) * 360, e.x + Math.cos(ang) * 360, e.y + Math.sin(ang) * 360, 40, 1.15);
+      }
+    } else if (e.templateId === "boss_orochi_hydra") {
+      // 八首螺旋血火彈：3 波旋轉鬼火
+      for (let w = 0; w < 3; w++) {
+        const fireWave = () => {
+          const rot = baseAng + w * 0.39;
+          for (let k = 0; k < 8; k++) {
+            const a = rot + (Math.PI * 2 * k) / 8;
+            this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(a), Math.sin(a), (e.tpl.projectileSpeed || 225) * 1.05, baseProjDmg, 10, theme.primary, data, projMeta);
+          }
+        };
+        if (w === 0) fireWave();
+        else e.signatureBurstQueue.push({ delay: w * 0.26, fire: fireWave });
+      }
+    } else if (e.templateId === "boss_asura_ravana") {
+      // 十首雙重逆轉法輪
+      const spd = e.tpl.projectileSpeed || 215;
+      for (let k = 0; k < 10; k++) {
+        const a = baseAng + (Math.PI * 2 * k) / 10;
+        this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(a), Math.sin(a), spd * 1.02, baseProjDmg, 10, theme.primary, data, { ...projMeta, angularVel: 0.55 });
+        this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(a + 0.16), Math.sin(a + 0.16), spd * 0.78, baseProjDmg, 9, theme.secondary, data, { ...projMeta, angularVel: -0.55 });
+      }
+    } else if (e.templateId === "boss_goetia_paimon") {
+      // 星淵雙門交叉裂隙 + 6 枚星淵虛空彈
+      for (const deg of [45, 135]) {
+        const ang = (deg * Math.PI) / 180;
+        pushLine(player.x - Math.cos(ang) * 220, player.y - Math.sin(ang) * 220, player.x + Math.cos(ang) * 220, player.y + Math.sin(ang) * 220, 42, 1.1);
+      }
+      for (let k = 0; k < 6; k++) {
+        const a = baseAng + (Math.PI * 2 * k) / 6;
+        this._spawnEnemyProjectile(run, e.x, e.y, Math.cos(a), Math.sin(a), (e.tpl.projectileSpeed || 235) * 1.05, baseProjDmg, 10, theme.primary, data, projMeta);
+      }
+    }
+  }
+
+  _spawnEnemyProjectile(run, x, y, dirX, dirY, speed, damage, radius, color, data, meta = null) {
     const cap = data.vessels.combatRules.enemyProjectileCap;
     if (run.enemyProjectiles.length >= cap) run.enemyProjectiles.shift();
-    run.enemyProjectiles.push({ x, y, vx: dirX * speed, vy: dirY * speed, damage, radius: radius || 6, color: color || "#fb7185", life: 3.6 });
+    const proj = { x, y, vx: dirX * speed, vy: dirY * speed, damage, radius: radius || 6, color: color || "#fb7185", life: 3.6 };
+    if (meta) {
+      proj.fromBoss = Boolean(meta.isBoss);
+      proj.isBoss = Boolean(meta.isBoss);
+      proj.isSubBoss = Boolean(meta.isSubBoss);
+      proj.isMiniBoss = Boolean(meta.isMiniBoss);
+      proj.sourceName = meta.sourceName || "";
+      proj.bossTheme = meta.bossTheme || null;
+      proj.projShape = meta.projShape || null;
+      proj.secondaryColor = meta.secondaryColor || "#ffffff";
+      proj.angularVel = meta.angularVel || 0;
+    }
+    run.enemyProjectiles.push(proj);
   }
 
   _updateProjectiles(appState, dt, callbacks = {}) {
@@ -4892,6 +5071,15 @@ export class CombatEngine {
         if (spdScale < 0) continue;
       }
       if (p._sandSlow) spdScale = 0.55;
+      if (p.angularVel) {
+        const rot = p.angularVel * dt * spdScale;
+        const c = Math.cos(rot);
+        const s = Math.sin(rot);
+        const nvx = p.vx * c - p.vy * s;
+        const nvy = p.vx * s + p.vy * c;
+        p.vx = nvx;
+        p.vy = nvy;
+      }
       p.x += p.vx * dt * spdScale;
       p.y += p.vy * dt * spdScale;
       p.life -= dt;
@@ -4901,7 +5089,13 @@ export class CombatEngine {
       }
       const d = p.radius + hitR;
       if (distSq(p.x, p.y, player.x, player.y) <= d * d) {
-        this._damagePlayer(appState, p.damage);
+        this._damagePlayer(appState, p.damage, {
+          name: p.sourceName || "敵方彈幕",
+          isBoss: Boolean(p.isBoss),
+          isSubBoss: Boolean(p.isSubBoss),
+          isMiniBoss: Boolean(p.isMiniBoss),
+          isProjectile: true,
+        });
         run.enemyProjectiles.splice(i, 1);
         continue;
       }
@@ -4921,23 +5115,59 @@ export class CombatEngine {
       tg.timer -= dt;
       if (tg.timer <= 0) {
         const vfxQ = getVfxProfile(appState, run).quality;
-        this.addShake(run, tg.isBossSlam ? 9.0 : tg.radius > 100 ? 7.5 : 4.5, vfxQ);
-        if (tg.isBossSlam || tg.radius >= 120) this.addHitstop(run, 0.036, vfxQ);
-        spawnRingParticles(run, tg.x, tg.y, 18, tg.color, tg.radius * 1.4, appState.data);
-        pushDecal(run, tg.x, tg.y, tg.radius * 0.65, tg.curseDuration ? "rgba(192, 132, 252, 0.25)" : tg.slowPct ? "rgba(103, 232, 249, 0.25)" : "rgba(244, 63, 94, 0.24)", "frost", appState.data);
-        run.effects.push({ type: "burst_ring", x: tg.x, y: tg.y, radius: tg.radius, color: tg.color, secondaryColor: "#fb7185", petals: 0, isEcho: false, life: 0.28, maxLife: 0.28 });
-        const maxD = tg.radius + appState.data.vessels.protagonist.hitboxRadius;
-        if (distSq(tg.x, tg.y, player.x, player.y) <= maxD * maxD) {
-          this._damagePlayer(
-            appState,
-            tg.damage,
-            null,
-            tg.slowPct ? { slowPct: tg.slowPct, slowDuration: tg.slowDuration || 2 } : null,
-            tg.curseDuration ? { duration: tg.curseDuration } : null
-          );
-        }
-        if (merc && distSq(tg.x, tg.y, merc.x, merc.y) <= (tg.radius + 18) * (tg.radius + 18)) {
-          this._damageMerc(appState, tg.damage * 0.8, callbacks);
+        const srcInfo = tg.sourceName
+          ? { name: tg.sourceName, isBoss: Boolean(tg.isBoss), isSubBoss: Boolean(tg.isSubBoss), isMiniBoss: Boolean(tg.isMiniBoss) }
+          : null;
+        if (tg.shape === "line") {
+          this.addShake(run, 8.5, vfxQ);
+          this.addHitstop(run, 0.032, vfxQ);
+          run.effects.push({
+            type: "boss_beam_impact",
+            x1: tg.x1, y1: tg.y1, x2: tg.x2, y2: tg.y2,
+            width: tg.width || 42,
+            color: tg.color,
+            secondaryColor: tg.bossTheme?.secondary || "#ffffff",
+            life: 0.34, maxLife: 0.34,
+          });
+          const hitR = (tg.width || 42) * 0.5 + appState.data.vessels.protagonist.hitboxRadius;
+          if (distToSegmentSq(player.x, player.y, tg.x1, tg.y1, tg.x2, tg.y2) <= hitR * hitR) {
+            this._damagePlayer(
+              appState,
+              tg.damage,
+              srcInfo,
+              tg.slowPct ? { slowPct: tg.slowPct, slowDuration: tg.slowDuration || 2 } : null,
+              tg.curseDuration ? { duration: tg.curseDuration } : null
+            );
+          }
+          if (merc && distToSegmentSq(merc.x, merc.y, tg.x1, tg.y1, tg.x2, tg.y2) <= ((tg.width || 42) * 0.5 + 18) ** 2) {
+            this._damageMerc(appState, tg.damage * 0.8, callbacks);
+          }
+        } else {
+          this.addShake(run, tg.isBossSlam ? 9.0 : tg.radius > 100 ? 7.5 : 4.5, vfxQ);
+          if (tg.isBossSlam || tg.radius >= 120) this.addHitstop(run, 0.036, vfxQ);
+          spawnRingParticles(run, tg.x, tg.y, 18, tg.color, tg.radius * 1.4, appState.data);
+          pushDecal(run, tg.x, tg.y, tg.radius * 0.65, tg.curseDuration ? "rgba(192, 132, 252, 0.25)" : tg.slowPct ? "rgba(103, 232, 249, 0.25)" : "rgba(244, 63, 94, 0.24)", "frost", appState.data);
+          if (tg.bossTheme) {
+            run.effects.push({ type: "boss_impact", x: tg.x, y: tg.y, radius: tg.radius, color: tg.color, bossTheme: tg.bossTheme, life: 0.36, maxLife: 0.36 });
+          } else {
+            run.effects.push({ type: "burst_ring", x: tg.x, y: tg.y, radius: tg.radius, color: tg.color, secondaryColor: "#fb7185", petals: 0, isEcho: false, life: 0.28, maxLife: 0.28 });
+          }
+          if (tg.triggerBolt) {
+            run.effects.push({ type: "bolt", x: tg.x, y: tg.y, radius: tg.radius * 0.85, color: tg.color, secondaryColor: "#ffffff", seed: tg.x + tg.y, life: 0.38, maxLife: 0.38 });
+          }
+          const maxD = tg.radius + appState.data.vessels.protagonist.hitboxRadius;
+          if (distSq(tg.x, tg.y, player.x, player.y) <= maxD * maxD) {
+            this._damagePlayer(
+              appState,
+              tg.damage,
+              srcInfo,
+              tg.slowPct ? { slowPct: tg.slowPct, slowDuration: tg.slowDuration || 2 } : null,
+              tg.curseDuration ? { duration: tg.curseDuration } : null
+            );
+          }
+          if (merc && distSq(tg.x, tg.y, merc.x, merc.y) <= (tg.radius + 18) * (tg.radius + 18)) {
+            this._damageMerc(appState, tg.damage * 0.8, callbacks);
+          }
         }
         run.telegraphs.splice(i, 1);
       }
@@ -5099,7 +5329,7 @@ export class CombatEngine {
       this._renderInkMarks(ctx, run);
       this._renderTethers(ctx, run, vfxProfile);
       // 嚴格圖層紀律：敵方預警紅圈必繪於玩家地面技能／領域／墨痕之上
-      this._renderTelegraphs(ctx, run);
+      this._renderTelegraphs(ctx, run, vfxProfile);
       this._renderEnemyGroundTelegraphs(ctx, run);
     } else {
       this._renderOrbitPreviewGround(ctx, arenaW * 0.5, arenaH * 0.5, data);
@@ -5171,7 +5401,7 @@ export class CombatEngine {
       for (const e of run.enemies) {
         const off = worldToIsoOffset(e.x, e.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: e.x + e.y, draw: () => this._renderSingleEnemy(ctx, e, off, run) });
+        drawables.push({ depth: e.x + e.y, draw: () => this._renderSingleEnemy(ctx, e, off, run, vfxProfile) });
       }
       for (const al of run.allies || []) {
         if (!al.alive) continue;
@@ -5197,12 +5427,12 @@ export class CombatEngine {
       // ── Pass 3：上層戰鬥 VFX、雷柱、光束、彈幕與直立跳字 ──
       this._renderSkyBolts(ctx, run, isoProject, vfxProfile);
       this._renderActiveSkills(ctx, run, data, "channel", treeRanks, vfxProfile, isoProject);
-      this._renderCoreVisuals(ctx, run, isoProject);
+      this._renderCoreVisuals(ctx, run, isoProject, vfxProfile);
       renderSlashArcs(ctx, run, vfxProfile, isoProject);
       this._renderActiveSkills(ctx, run, data, "orbit", treeRanks, vfxProfile, isoProject);
       this._renderPlayerProjectiles(ctx, run, vfxProfile, isoProject);
       // 嚴格圖層紀律：敵方彈幕必繪於玩家投射物之上
-      this._renderProjectiles(ctx, run, isoProject);
+      this._renderProjectiles(ctx, run, isoProject, vfxProfile);
       renderHitSparks(ctx, run, vfxProfile, isoProject);
       this._renderParticles(ctx, run, isoProject);
       this._renderFloatingTexts(ctx, run, isoProject);
@@ -6167,28 +6397,21 @@ export class CombatEngine {
         ctx.stroke();
       } else if (ef.type === "dash_lane") {
         drawPantheonDashLane(ctx, ef, t, vfxProfile);
+      } else if (ef.type === "boss_impact") {
+        drawBossImpact(ctx, ef, t, vfxProfile);
+      } else if (ef.type === "boss_beam_impact") {
+        drawBossBeamImpact(ctx, ef, t, vfxProfile);
       }
       ctx.restore();
     }
   }
 
   _renderSkyBolts(ctx, run, isoProject, vfxProfile = null) {
-    const aScale = vfxProfile?.alphaScale ?? 0.88;
     for (const ef of run.effects) {
       if (ef.type !== "bolt") continue;
       const t = 1 - ef.life / ef.maxLife;
       const p = isoProject.point(ef.x, ef.y, 0);
-      ctx.save();
-      ctx.globalAlpha = (1 - t) * aScale;
-      ctx.strokeStyle = ef.secondaryColor || "#ffffff";
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.moveTo(p.x + randomFloat(-12, 12), p.y - 260);
-      ctx.lineTo(p.x + randomFloat(-18, 18), p.y - 140);
-      ctx.lineTo(p.x + randomFloat(-12, 12), p.y - 56);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      ctx.restore();
+      drawStylizedSkyBolt(ctx, p, ef, t, vfxProfile);
     }
   }
 
@@ -6291,7 +6514,7 @@ export class CombatEngine {
     }
   }
 
-  _renderCoreVisuals(ctx, run, isoProject) {
+  _renderCoreVisuals(ctx, run, isoProject, vfxProfile = null) {
     const p = isoProject.point(run.player.x, run.player.y, -32);
     const core = run.core;
     ctx.save();
@@ -6311,14 +6534,7 @@ export class CombatEngine {
     }
 
     if (core && (core.activeTimer > 0 || core.samadhiTimer > 0)) {
-      ctx.strokeStyle = core.color || "#38bdf8";
-      ctx.globalAlpha = 0.55 + Math.sin(this.ambientTime * 8) * 0.2;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 5]);
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 50 + Math.sin(this.ambientTime * 5) * 4, this.ambientTime, this.ambientTime + Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      drawPantheonCoreAura(ctx, p, core, this.ambientTime, vfxProfile);
     }
 
     if (core?.phantom?.active) {
@@ -6339,9 +6555,13 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderTelegraphs(ctx, run) {
+  _renderTelegraphs(ctx, run, vfxProfile = null) {
     for (const tg of run.telegraphs) {
       const p = clamp(1 - tg.timer / Math.max(0.01, tg.duration), 0, 1);
+      if (tg.bossTheme || tg.shape === "line") {
+        drawBossTelegraph(ctx, tg, p, this.ambientTime, vfxProfile);
+        continue;
+      }
       const isFlash = p > 0.72;
       const flashPulse = isFlash ? Math.sin(this.ambientTime * 42) * 0.5 + 0.5 : 0;
       ctx.save();
@@ -6403,7 +6623,7 @@ export class CombatEngine {
     }
   }
 
-  _renderSingleEnemy(ctx, e, off, run) {
+  _renderSingleEnemy(ctx, e, off, run, vfxProfile = null) {
     const img = this.assets?.get(e.sprite);
     ctx.save();
     ctx.translate(off.x, off.y);
@@ -6568,13 +6788,7 @@ export class CombatEngine {
       ctx.stroke();
     }
 
-    if (e.burnTimer > 0) {
-      ctx.strokeStyle = "#fb923c";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.arc(0, spriteTopY + drawSize * 0.52, drawSize * 0.34, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    drawEnemyStatusOverlays(ctx, e, run, spriteTopY, drawSize, this.ambientTime, vfxProfile);
 
     // 血條 + 奧術護盾條 + 多詞綴精英標籤 + 免疫徽章
     if ((e.hp < e.maxHp || e.shield > 0 || e.isElite) && !e.isBoss) {
@@ -6854,9 +7068,13 @@ export class CombatEngine {
     ctx.restore();
   }
 
-  _renderProjectiles(ctx, run, isoProject) {
+  _renderProjectiles(ctx, run, isoProject, vfxProfile = null) {
     for (const p of run.enemyProjectiles) {
       const pt = isoProject.point(p.x, p.y, -20);
+      if (p.projShape) {
+        drawBossProjectile(ctx, pt, p, this.ambientTime, vfxProfile);
+        continue;
+      }
       ctx.save();
       ctx.shadowColor = p.color;
       ctx.shadowBlur = 8;
