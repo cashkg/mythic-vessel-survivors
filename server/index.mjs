@@ -549,9 +549,12 @@ export function createLadderServer({
         return;
       }
       const ext = path.extname(safePath).toLowerCase();
+      const noStoreExts = new Set([".html", ".js", ".mjs", ".css", ".json"]);
       res.writeHead(200, {
         "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-        "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300",
+        "Cache-Control": noStoreExts.has(ext)
+          ? "no-cache, no-store, must-revalidate"
+          : "public, max-age=300",
       });
       fs.createReadStream(safePath).pipe(res);
     } catch {

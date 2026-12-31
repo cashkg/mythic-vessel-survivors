@@ -383,13 +383,15 @@ export async function loadGameData(fetchFn = globalThis.fetch, baseUrl = "./data
   }
   const normalizedBase = baseUrl.replace(/\/+$/, "");
   const entries = Object.entries(DATA_FILES);
+  const isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
+  const cacheBust = isBrowser ? `?v=${Date.now()}` : "";
 
   const results = await Promise.all(
     entries.map(async ([key, filename]) => {
-      const url = `${normalizedBase}/${filename}`;
+      const url = `${normalizedBase}/${filename}${cacheBust}`;
       let res;
       try {
-        res = await fetchFn(url, { cache: "no-cache" });
+        res = await fetchFn(url, { cache: "no-store" });
       } catch (err) {
         throw new Error(
           `無法載入 ${url}。若直接以 file:// 開啟，請改用本機靜態伺服器（如 python3 -m http.server）。原因：${err.message}`
