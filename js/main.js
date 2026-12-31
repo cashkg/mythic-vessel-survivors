@@ -52,7 +52,7 @@ import {
   transitionState,
 } from "./state.js";
 import { clearSave, importSaveJson, loadGame, saveGame } from "./storage.js";
-import { createUIController } from "./ui.js";
+import { createUIController } from "./ui.js?v=20261231e";
 
 function showBootError(message) {
   const el = document.getElementById("boot-error");
