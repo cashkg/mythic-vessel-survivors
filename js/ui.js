@@ -2000,7 +2000,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
   function renderPauseOverlay() {
     if (!pauseOverlay) return;
-    const isPaused = appState.state === "PAUSED";
+    const isPaused = appState.state === "PAUSED" && !appState._autoPausedByDrawer && !appState.drawerOpen;
     pauseOverlay.classList.toggle("active", isPaused);
     if (!isPaused || !appState.run) return;
     const run = appState.run;
@@ -5306,13 +5306,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       } else if (action === "restart-stage") {
         handlers.onRestartStage?.();
       } else if (action === "open-drawer") {
-        if (appState.state === "PLAYING") {
-          handlers.onEnsurePausedForDrawer?.();
-        }
         appState.waypointOpen = false;
         appState.drawerTab = btn.dataset.tab || appState.drawerTab;
         if (appState.drawerTab === "skills") appState.drawerTab = "tree";
         appState.drawerOpen = true;
+        if (appState.state === "PLAYING") {
+          handlers.onEnsurePausedForDrawer?.();
+        }
+        renderPauseOverlay();
         renderDrawer();
       } else if (action === "open-quests") {
         if (appState.state === "STAGE_CLEAR" || appState.state === "GAME_OVER" || appState.state === "PLAYING") {
@@ -5327,6 +5328,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         appState.drawerOpen = false;
         forge.cancelPending();
         if (!handlers.onCloseDrawerResumeIfAuto?.()) {
+          renderPauseOverlay();
           renderDrawer();
         }
       } else if (action === "switch-tab") {
