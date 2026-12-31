@@ -193,14 +193,24 @@ export class CombatEngine {
       dy: 0,
       maxRadius: 56,
     };
+    this.moveControlMode = "mouse_follow";
+    this.mouseMove = {
+      active: false,
+      pointerId: null,
+      clientX: 0,
+      clientY: 0,
+    };
 
     this._onPotionHotkey = null;
+    this._onTogglePause = null;
+    this._onToggleLiveReport = null;
     this._boundKeyDown = this._handleKeyDown.bind(this);
     this._boundKeyUp = this._handleKeyUp.bind(this);
     this._boundPointerDown = this._handlePointerDown.bind(this);
     this._boundPointerMove = this._handlePointerMove.bind(this);
     this._boundPointerUp = this._handlePointerUp.bind(this);
     this._boundResize = this.resize.bind(this);
+    this._boundBlur = () => this.clearInputs();
 
     this.resize();
     this.attachInputs();
@@ -226,10 +236,29 @@ export class CombatEngine {
     this._onPotionHotkey = fn;
   }
 
+  setMoveControlMode(mode) {
+    this.moveControlMode = mode === "joystick" ? "joystick" : "mouse_follow";
+    if (this.moveControlMode !== "mouse_follow") {
+      this.mouseMove.active = false;
+      this.mouseMove.pointerId = null;
+    }
+  }
+
+  clearInputs() {
+    this.keys.clear();
+    this.joystick.active = false;
+    this.joystick.pointerId = null;
+    this.joystick.dx = 0;
+    this.joystick.dy = 0;
+    this.mouseMove.active = false;
+    this.mouseMove.pointerId = null;
+  }
+
   attachInputs() {
     window.addEventListener("resize", this._boundResize);
     window.addEventListener("keydown", this._boundKeyDown, { passive: false });
     window.addEventListener("keyup", this._boundKeyUp);
+    window.addEventListener("blur", this._boundBlur);
     this.canvas.addEventListener("pointerdown", this._boundPointerDown);
     window.addEventListener("pointermove", this._boundPointerMove);
     window.addEventListener("pointerup", this._boundPointerUp);
@@ -240,6 +269,7 @@ export class CombatEngine {
     window.removeEventListener("resize", this._boundResize);
     window.removeEventListener("keydown", this._boundKeyDown);
     window.removeEventListener("keyup", this._boundKeyUp);
+    window.removeEventListener("blur", this._boundBlur);
     this.canvas.removeEventListener("pointerdown", this._boundPointerDown);
     window.removeEventListener("pointermove", this._boundPointerMove);
     window.removeEventListener("pointerup", this._boundPointerUp);
@@ -266,9 +296,20 @@ export class CombatEngine {
 
   _handleKeyDown(ev) {
     this.audio?.unlock();
+    const code = ev.code;
+    if (code === "Escape" && typeof this._onTogglePause === "function") {
+      ev.preventDefault();
+      this._onTogglePause();
+      return;
+    }
     const tag = ev.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    const code = ev.code;
+    if (code === "Tab" && typeof this._onToggleLiveReport === "function") {
+      if (this._onToggleLiveReport(ev)) {
+        ev.preventDefault();
+        return;
+      }
+    }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
       ev.preventDefault();
     }
@@ -284,6 +325,16 @@ export class CombatEngine {
 
   _handlePointerDown(ev) {
     this.audio?.unlock();
+    if (ev.pointerType === "mouse" && ev.button !== 0) return;
+    if (ev.pointerType === "mouse" && this.moveControlMode === "mouse_follow") {
+      this.mouseMove.active = true;
+      this.mouseMove.pointerId = ev.pointerId;
+      this.mouseMove.clientX = ev.clientX;
+      this.mouseMove.clientY = ev.clientY;
+      this.joystick.active = false;
+      this.joystick.pointerId = null;
+      return;
+    }
     if (this.joystick.active) return;
     this.joystick.active = true;
     this.joystick.pointerId = ev.pointerId;
@@ -294,6 +345,11 @@ export class CombatEngine {
   }
 
   _handlePointerMove(ev) {
+    if (this.mouseMove.active && ev.pointerId === this.mouseMove.pointerId) {
+      this.mouseMove.clientX = ev.clientX;
+      this.mouseMove.clientY = ev.clientY;
+      return;
+    }
     if (!this.joystick.active || ev.pointerId !== this.joystick.pointerId) return;
     const rawX = ev.clientX - this.joystick.originX;
     const rawY = ev.clientY - this.joystick.originY;
@@ -309,6 +365,10 @@ export class CombatEngine {
   }
 
   _handlePointerUp(ev) {
+    if (this.mouseMove.active && ev.pointerId === this.mouseMove.pointerId) {
+      this.mouseMove.active = false;
+      this.mouseMove.pointerId = null;
+    }
     if (!this.joystick.active || ev.pointerId !== this.joystick.pointerId) return;
     this.joystick.active = false;
     this.joystick.pointerId = null;
@@ -323,6 +383,19 @@ export class CombatEngine {
     if (this.keys.has("KeyS") || this.keys.has("ArrowDown")) y += 1;
     if (this.keys.has("KeyA") || this.keys.has("ArrowLeft")) x -= 1;
     if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) x += 1;
+
+    if (x === 0 && y === 0 && this.mouseMove.active) {
+      const rect = this.canvas?.getBoundingClientRect?.();
+      const cx = rect ? rect.left + rect.width * 0.5 : this.width * 0.5;
+      const cy = rect ? rect.top + rect.height * 0.5 : this.height * 0.5;
+      const dx = this.mouseMove.clientX - cx;
+      const dy = this.mouseMove.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 16) {
+        x = dx / dist;
+        y = dy / dist;
+      }
+    }
 
     if (this.joystick.active) {
       const jLen = Math.hypot(this.joystick.dx, this.joystick.dy);
@@ -423,6 +496,13 @@ export class CombatEngine {
 
     // 神龕增益計時 & 寒冰減速計時
     sampleRunTelemetryDps(run, dt);
+    if (run.telemetry) {
+      if (run.telemetry._dpsWindowTimer > 0.15) {
+        run.liveDps = Math.round(run.telemetry._dpsWindowDmg / run.telemetry._dpsWindowTimer);
+      } else if (run.elapsed > 0.25) {
+        run.liveDps = Math.round((run.damageDealt || 0) / run.elapsed);
+      }
+    }
     let buffsChanged = false;
     for (let i = run.shrineBuffs.length - 1; i >= 0; i--) {
       run.shrineBuffs[i].remaining -= dt;
@@ -1953,6 +2033,7 @@ export class CombatEngine {
       });
       if (params.inkDelayBurst > 0) {
         run.inkMarks.push({
+          skillId: def.id,
           x1: sx, y1: sy, x2: ex, y2: ey, width: width * 1.15,
           timer: params.inkDelayBurst, damage: params.damage * 1.05,
           critChance: params.critChance + 0.08, color: def.color,
@@ -2485,7 +2566,9 @@ export class CombatEngine {
             const e = run.enemies[j];
             if (!e || e.hp <= 0) continue;
             if (Math.hypot(e.x - dm.x, e.y - dm.y) <= dm.radius * 1.15 + e.radius) {
-              this._dealDamage(appState, e, dm.finalBoomDmg, dm.critChance, dm.x, dm.y, 120, dm.color, callbacks);
+              this._dealDamage(appState, e, dm.finalBoomDmg, dm.critChance, dm.x, dm.y, 120, dm.color, callbacks, {
+                skillId: dm.skillId, element: dm.element || null,
+              });
             }
           }
         }
@@ -2884,7 +2967,7 @@ export class CombatEngine {
           const hr = mk.width * 0.5 + e.radius;
           if (distToSegmentSq(e.x, e.y, mk.x1, mk.y1, mk.x2, mk.y2) <= hr * hr) {
             this._dealDamage(appState, e, mk.damage * inkMult, mk.critChance, e.x, e.y, 65, "#fb7185", callbacks, {
-              element: "physical",
+              skillId: mk.skillId, element: "physical",
             });
           }
         }
@@ -3153,7 +3236,7 @@ export class CombatEngine {
         if (th.symbiotic) continue;
         for (const eid of th.enemyIds || []) {
           const e = run.enemies.find((x) => x.id === eid);
-          if (e) this._dealDamage(appState, e, burstDmg * 0.75, params.critChance + 0.1, cx, cy, 40, "#f5d0fe", callbacks, { fromTether: true, executePct: params.executePct || 0 });
+          if (e) this._dealDamage(appState, e, burstDmg * 0.75, params.critChance + 0.1, cx, cy, 40, "#f5d0fe", callbacks, { skillId: def.id, fromTether: true, executePct: params.executePct || 0 });
         }
       }
     }
@@ -3162,7 +3245,7 @@ export class CombatEngine {
       const gb = run.goblins[g];
       const maxD = burstRad + gb.radius;
       if (distSq(cx, cy, gb.x, gb.y) <= maxD * maxD) {
-        this._dealDamage(appState, gb, burstDmg, params.critChance, cx, cy, 45, "#facc15", callbacks);
+        this._dealDamage(appState, gb, burstDmg, params.critChance, cx, cy, 45, "#facc15", callbacks, { skillId: def.id });
       }
     }
 
@@ -3184,7 +3267,7 @@ export class CombatEngine {
           if (!enemy || enemy.hp <= 0) continue;
           const maxD = params.boltRadius + enemy.radius;
           if (distSq(tx, ty, enemy.x, enemy.y) <= maxD * maxD) {
-            this._dealDamage(appState, enemy, burstDmg * 0.58, params.critChance, tx, ty, 65, def.secondaryColor || def.color, callbacks, { skipCoreEvent: true });
+            this._dealDamage(appState, enemy, burstDmg * 0.58, params.critChance, tx, ty, 65, def.secondaryColor || def.color, callbacks, { skillId: def.id, skipCoreEvent: true });
           }
         }
       }
@@ -3279,6 +3362,42 @@ export class CombatEngine {
     }
   }
 
+  _recordSourceDamage(run, data, amount, color, options = {}, isCrit = false) {
+    if (!run || amount <= 0) return;
+    if (!run.damageBySource) run.damageBySource = {};
+    let key = "other_proc";
+    let name = "神系觸發／特效";
+    let kind = "proc";
+    let srcColor = color || "#94a3b8";
+
+    if (options.fromMerc) {
+      key = "merc";
+      name = run.merc?.model?.shortName ? `傭兵・${run.merc.model.shortName}` : "機械傭兵";
+      kind = "merc";
+      srcColor = "#38bdf8";
+    } else if (options.skillId && data?.maps?.skills?.has(options.skillId)) {
+      const sDef = data.maps.skills.get(options.skillId);
+      key = sDef.id;
+      name = sDef.name;
+      kind = "skill";
+      srcColor = sDef.color || color || "#facc15";
+    } else if (options.sourceKey) {
+      key = options.sourceKey;
+      name = options.sourceLabel || options.sourceKey;
+      kind = options.sourceKind || "proc";
+      srcColor = color || "#f59e0b";
+    }
+
+    let entry = run.damageBySource[key];
+    if (!entry) {
+      entry = { key, name, kind, color: srcColor, damage: 0, hits: 0, crits: 0 };
+      run.damageBySource[key] = entry;
+    }
+    entry.damage += Math.round(amount);
+    entry.hits += 1;
+    if (isCrit) entry.crits += 1;
+  }
+
   _dealDamage(appState, target, rawDmg, critChance, srcX, srcY, knockback, color, callbacks, options = {}) {
     if (!target || target.hp <= 0) return 0;
     const run = appState.run;
@@ -3366,6 +3485,7 @@ export class CombatEngine {
         target.hitFlash = 0.08;
         run.damageDealt += vsShield;
         recordRunDamage(run, vsShield);
+        this._recordSourceDamage(run, data, vsShield, color, options, isCrit);
         this.audio?.playHit(false);
         return vsShield;
       }
@@ -3377,7 +3497,9 @@ export class CombatEngine {
     target.hitFlash = 0.11;
     target.hitSquash = isCrit ? 1.0 : 0.65;
     run.damageDealt += dmg;
-    recordRunDamage(run, dealt > 0 ? dealt : dmg);
+    const effDealt = dealt > 0 ? dealt : dmg;
+    recordRunDamage(run, effDealt);
+    this._recordSourceDamage(run, data, effDealt, color, options, isCrit);
     const hitAngle = Math.atan2(target.y - srcY, target.x - srcX);
     pushHitSpark(
       run,
@@ -3526,6 +3648,7 @@ export class CombatEngine {
         run.effects.push({ type: "bolt", x: ct.x, y: ct.y, radius: 28, color: "#38bdf8", secondaryColor: "#fef08a", life: 0.18, maxLife: 0.18 });
         this._dealDamage(appState, ct, Math.max(8, dmg * 0.45), 0, target.x, target.y, 20, "#38bdf8", callbacks, {
           element: "lightning", skipCoreEvent: true, skipProc: true,
+          sourceKey: "chain_proc", sourceLabel: "神裝連鎖電弧",
         });
       }
     }
@@ -3563,6 +3686,7 @@ export class CombatEngine {
               fromTether: true,
               skipCoreEvent: true,
               skipProc: true,
+              sourceKey: "fate_share", sourceLabel: "命運金絲共鳴",
             });
           }
         }
@@ -3819,6 +3943,7 @@ export class CombatEngine {
           if (Math.hypot(e.x - player.x, e.y - player.y) <= shR + e.radius) {
             this._dealDamage(appState, e, shDmg, run.heroStats.critChance, player.x, player.y, 130, "#7dd3fc", {}, {
               element: "cold", slowPct: 0.45, slowDuration: 2.2, skipCoreEvent: true, skipProc: true,
+              sourceKey: "frost_shatter", sourceLabel: "永冬破盾爆刺",
             });
           }
         }
@@ -3836,7 +3961,41 @@ export class CombatEngine {
       return;
     }
 
+    const srcName = sourceEnemy?.name || (sourceEnemy?.isProjectile ? "敵方彈幕" : "魔物攻擊");
+    const srcTier = sourceEnemy?.isBoss
+      ? sourceEnemy.isMiniBoss
+        ? "小首領"
+        : sourceEnemy.isSubBoss
+        ? "關底副王"
+        : "關底大首領"
+      : sourceEnemy?.isElite
+      ? "精英魔物"
+      : "魔物";
+    if (!Array.isArray(run.recentDamageTaken)) run.recentDamageTaken = [];
+    run.recentDamageTaken.push({
+      ts: Number((run.elapsed || 0).toFixed(2)),
+      sourceName: srcName,
+      sourceTier: srcTier,
+      hpDmg: Math.max(0, Math.round(hpDmg)),
+      shieldAbsorbed: Math.max(0, Math.round(dmg - hpDmg)),
+      totalDmg: Math.max(0, Math.round(dmg)),
+    });
+    const cutoff = (run.elapsed || 0) - 6.0;
+    while (run.recentDamageTaken.length > 12 || (run.recentDamageTaken.length > 0 && run.recentDamageTaken[0].ts < cutoff)) {
+      run.recentDamageTaken.shift();
+    }
+
     player.hp -= hpDmg;
+    if (player.hp <= 0) {
+      run.killerInfo = {
+        name: srcName,
+        tier: srcTier,
+        hpDmg: Math.max(0, Math.round(hpDmg)),
+        totalDmg: Math.max(0, Math.round(dmg)),
+        elapsed: Number((run.elapsed || 0).toFixed(2)),
+        recentHits: run.recentDamageTaken.filter((h) => (run.elapsed || 0) - h.ts <= 3.5).slice(-6),
+      };
+    }
     player.invulnTimer = data.vessels.protagonist.invulnSeconds;
     if (player.anim) player.anim.hitSquash = hpDmg > 0 ? 0.9 : 0.55;
     this.audio?.playPlayerHurt();
@@ -3859,6 +4018,7 @@ export class CombatEngine {
           const a = baseAng + (k - (scCount - 1) * 0.5) * 0.55;
           run.playerProjectiles.push({
             id: generateUid("scb"),
+            skillId: "egyptian_b2",
             pantheon: "egyptian",
             shape: "wisp",
             element: "physical",
@@ -3894,6 +4054,7 @@ export class CombatEngine {
         if (Math.hypot(e.x - player.x, e.y - player.y) <= thornR + e.radius) {
           this._dealDamage(appState, e, thornDmg, 0, player.x, player.y, 110, "#94a3b8", {}, {
             element: "physical", skipCoreEvent: true, skipProc: true,
+            sourceKey: "thorns", sourceLabel: "反傷震波",
           });
         }
       }
@@ -4328,7 +4489,10 @@ export class CombatEngine {
         e.burnTickTimer -= dt;
         if (e.burnTickTimer <= 0) {
           e.burnTickTimer = rules.burnTickInterval;
-          this._dealDamage(appState, e, e.burnDmg * burnMult, 0, e.x, e.y, 0, "#fb923c", callbacks, { element: "fire", skipCoreEvent: true, skipProc: true });
+          this._dealDamage(appState, e, e.burnDmg * burnMult, 0, e.x, e.y, 0, "#fb923c", callbacks, {
+            element: "fire", skipCoreEvent: true, skipProc: true,
+            sourceKey: "burn_dot", sourceLabel: "灼燒／流血持續傷",
+          });
           if (e.hp <= 0) continue;
         }
       }
@@ -5093,6 +5257,32 @@ export class CombatEngine {
       ctx.arc(this.joystick.originX + this.joystick.dx, this.joystick.originY + this.joystick.dy, 18, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // 暗黑式滑鼠按住移動指標
+    if (appState.state === "PLAYING" && this.mouseMove.active) {
+      const rect = this.canvas?.getBoundingClientRect?.();
+      const mx = rect ? this.mouseMove.clientX - rect.left : this.mouseMove.clientX;
+      const my = rect ? this.mouseMove.clientY - rect.top : this.mouseMove.clientY;
+      const dx = mx - w * 0.5;
+      const dy = my - h * 0.5;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 16) {
+        const ang = Math.atan2(dy, dx);
+        ctx.save();
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+        ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(mx, my, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(mx + Math.cos(ang) * 14, my + Math.sin(ang) * 14);
+        ctx.lineTo(mx + Math.cos(ang) * 21, my + Math.sin(ang) * 21);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 

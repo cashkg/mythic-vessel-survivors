@@ -246,10 +246,13 @@ function sanitizeShared(rawShared, data, usedIds) {
     : "rarity";
   sortInventoryItems(stash, inventorySortMode, data);
 
+  const moveControlMode = rawShared.moveControlMode === "joystick" ? "joystick" : "mouse_follow";
+
   return {
     currencies,
     stash,
     inventorySortMode,
+    moveControlMode,
     runes,
     charmBag,
     codex,
@@ -456,11 +459,19 @@ function sanitizeCharacter(rawChar, data, usedIds) {
 
   const rawFear = rawChar.fearRealm && typeof rawChar.fearRealm === "object" ? rawChar.fearRealm : {};
   const highestClearedTier = Math.max(0, Math.round(Number(rawFear.highestClearedTier) || 0));
-  const maxSelectableTier = Math.max(1, highestClearedTier + 1);
+  const maxPossibleUnlocked = highestClearedTier === 0 ? 1 : highestClearedTier + 2;
+  const defaultUnlocked = Math.max(1, highestClearedTier + 1);
+  const unlockedTier =
+    rawFear.unlockedTier !== undefined &&
+    rawFear.unlockedTier !== null &&
+    Number.isFinite(Number(rawFear.unlockedTier))
+      ? Math.max(1, Math.min(maxPossibleUnlocked, Math.round(Number(rawFear.unlockedTier))))
+      : defaultUnlocked;
   const fearRealm = {
     unlocked: Boolean(rawFear.unlocked),
     highestClearedTier,
-    selectedTier: Math.max(1, Math.min(maxSelectableTier, Math.round(Number(rawFear.selectedTier) || 1))),
+    unlockedTier,
+    selectedTier: Math.max(1, Math.min(unlockedTier, Math.round(Number(rawFear.selectedTier) || 1))),
     autoPushNext: typeof rawFear.autoPushNext === "boolean" ? rawFear.autoPushNext : true,
   };
 

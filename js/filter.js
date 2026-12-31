@@ -5,7 +5,7 @@
  * - 絕不過濾詞綴，保留「回城一鍵鑑定＋親手掃貨挑極品」的開獎樂趣。
  */
 
-import { calculateSalvageYield, getRunecraftKind, identifyItem, isGrayBaseItem, isHighTierItem, isRunecraftItem, sortInventoryItems } from "./loot.js";
+import { calculateSalvageYield, calculateSellValue, getRunecraftKind, identifyItem, isGrayBaseItem, isHighTierItem, isRunecraftItem, sortInventoryItems } from "./loot.js";
 
 function getSharedBucket(persistent) {
   return persistent?.shared || persistent;
@@ -106,6 +106,47 @@ export function salvageItemIntoPersistent(persistent, item, data) {
   }
   bucket.stats.itemsSalvaged = (bucket.stats.itemsSalvaged || 0) + 1;
   return yieldMap;
+}
+
+export function sellItemIntoPersistent(persistent, item, data) {
+  const bucket = getSharedBucket(persistent);
+  const gold = calculateSellValue(item, data);
+  grantCurrency(persistent, "gold", gold);
+  bucket.stats.itemsSold = (bucket.stats.itemsSold || 0) + 1;
+  bucket.stats.goldFromSales = (bucket.stats.goldFromSales || 0) + gold;
+  return { gold };
+}
+
+export function isBatchSellCandidate(item) {
+  return Boolean(
+    item &&
+      (item.rarity === "normal" || item.rarity === "magic" || item.rarity === "rare") &&
+      item.identified !== false &&
+      !item.corrupted &&
+      !isGrayBaseItem(item)
+  );
+}
+
+export function batchSellNormalMagicRareFromBag(persistent, data) {
+  const bucket = getSharedBucket(persistent);
+  const owner = getActiveBagOwner(persistent);
+  const kept = [];
+  let soldCount = 0;
+  let totalGold = 0;
+
+  for (const item of owner.bag) {
+    if (isBatchSellCandidate(item)) {
+      const res = sellItemIntoPersistent(persistent, item, data);
+      soldCount += 1;
+      totalGold += res.gold;
+    } else {
+      kept.push(item);
+    }
+  }
+
+  owner.bag = kept;
+  sortInventoryItems(owner.bag, bucket?.inventorySortMode || "rarity", data);
+  return { soldCount, totalGold, keptCount: kept.length };
 }
 
 export function applyLootToInventory(persistent, item, data) {

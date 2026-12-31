@@ -11,7 +11,7 @@ import { identifyAllCharms, identifyCharm, placeCharmInBox, removeCharmFromBox, 
 import { recordCodexDiscovery } from "./codex.js";
 import { CombatEngine, tryDrinkPotion } from "./combat.js";
 import { loadGameData } from "./dataLoader.js";
-import { applyLootToInventory, grantCurrency, identifyAllInList } from "./filter.js";
+import { applyLootToInventory, batchSellNormalMagicRareFromBag, grantCurrency, identifyAllInList, sellItemIntoPersistent } from "./filter.js";
 import { createForgeController } from "./forge.js";
 import { computeItemPower, identifyItem, rollTreasureClass } from "./loot.js";
 import { equipItemToMerc, repairMercenary, switchMercModel, unequipItemFromMerc } from "./mercenary.js";
@@ -33,12 +33,14 @@ import {
   getCharDifficultyProgress,
   getCharXpToNext,
   getEquippedActiveSkillIds,
+  getFearMaxUnlockedTier,
   getInvestedActiveSkillIds,
   getMaxActiveSkillSlots,
   getNextStageId,
   investDivinityNode,
   moveItemBagToStash,
   moveItemStashToBag,
+  recordFearDeathPenalty,
   recordStageClearProgress,
   respecDivinityTree,
   sortAllInventories,
@@ -103,6 +105,7 @@ async function bootstrap() {
   const forge = createForgeController();
   const bot = createBotController();
   const combat = new CombatEngine(canvas, data, assets, audio);
+  combat.setMoveControlMode(appState.persistent.shared.moveControlMode || "mouse_follow");
 
   let ui;
 
@@ -119,6 +122,13 @@ async function bootstrap() {
     const cap = data.vessels.ui?.maxLootLogEntries || 30;
     appState.run.recentLoot.unshift({ label, rarity, ts: appState.run.elapsed });
     if (appState.run.recentLoot.length > cap) appState.run.recentLoot.pop();
+  }
+
+  function recordNotableDrop(entry) {
+    if (!appState.run) return;
+    if (!Array.isArray(appState.run.notableDrops)) appState.run.notableDrops = [];
+    appState.run.notableDrops.unshift(entry);
+    if (appState.run.notableDrops.length > 40) appState.run.notableDrops.length = 40;
   }
 
   function handleLootPickup(drop) {
@@ -156,6 +166,7 @@ async function bootstrap() {
           ui.showMythicBanner({ name: `${runeDef.glyph} ${runeDef.name}`, icon: runeDef.glyph, rarity: "runeword", identified: true }, "rune");
         }
         recordLootEvent(`符文：${runeDef.glyph} ${runeDef.name}`, "runeword");
+        recordNotableDrop({ kind: "rune", rarity: "runecraft", name: `${runeDef.glyph} ${runeDef.name}`, tier: runeDef.tier, ts: run.elapsed });
         persist();
       }
     } else if (drop.type === "charm" && drop.charm) {
@@ -178,9 +189,11 @@ async function bootstrap() {
           audio.playLootDrop("mythic");
           ui.showMythicBanner(drop.charm, "sunder");
           recordLootEvent(`破免板：${drop.charm.identified === false ? `未鑑定 ${drop.charm.w}×${drop.charm.h} 破免` : drop.charm.name}`, "sunder");
+          recordNotableDrop({ kind: "sunder", rarity: "mythic", name: drop.charm.identified === false ? "未鑑定破免咒符" : drop.charm.name, ts: run.elapsed });
         } else {
           audio.playLootDrop("magic");
           recordLootEvent(`咒符：${drop.charm.identified === false ? `未鑑定 ${drop.charm.w}×${drop.charm.h}` : drop.charm.name}`, drop.charm.rarity);
+          recordNotableDrop({ kind: "charm", rarity: drop.charm.rarity || "magic", name: drop.charm.identified === false ? "未鑑定咒符" : drop.charm.name, ts: run.elapsed });
         }
       }
       persist();
@@ -202,6 +215,9 @@ async function bootstrap() {
         }
         const disp = drop.item.identified === false ? `未鑑定${drop.item.baseName}` : drop.item.name;
         recordLootEvent(`保留：${disp}`, drop.item.rarity);
+        if (drop.item.rarity === "mythic" || drop.item.rarity === "set" || drop.item.rarity === "runecraft") {
+          recordNotableDrop({ kind: "equipment", rarity: drop.item.rarity, mythicTier: drop.item.mythicTier || null, name: disp, ts: run.elapsed });
+        }
       } else {
         run.itemsSalvaged += 1;
         for (const [cid, amt] of Object.entries(outcome.yields || {})) {
@@ -256,9 +272,26 @@ async function bootstrap() {
     });
     bot.resetTimers();
     forge.cancelPending();
+    combat.clearInputs();
     appState.waypointOpen = false;
+    appState.liveReportOpen = false;
+    appState.statsModalOpen = false;
     transitionState(appState, GAME_STATES.PLAYING);
     persist();
+    ui.renderAll(true);
+  }
+
+  function pauseRun() {
+    if (appState.state !== GAME_STATES.PLAYING) return;
+    combat.clearInputs();
+    transitionState(appState, GAME_STATES.PAUSED);
+    ui.renderAll(true);
+  }
+
+  function resumeRun() {
+    if (appState.state !== GAME_STATES.PAUSED) return;
+    appState.statsModalOpen = false;
+    transitionState(appState, GAME_STATES.PLAYING);
     ui.renderAll(true);
   }
 
@@ -266,6 +299,8 @@ async function bootstrap() {
     const run = appState.run;
     const char = getActiveCharacter(appState.persistent);
     if (!run || !char) return;
+    combat.clearInputs();
+    appState.statsModalOpen = false;
     const progressRes = recordStageClearProgress(char, run, data);
     run.clearUnlocks = progressRes;
     run.clearXpSummary = applyRunClearXpBonus(char, run, progressRes, data);
@@ -328,7 +363,16 @@ async function bootstrap() {
   function finishGameOver() {
     const run = appState.run;
     const char = getActiveCharacter(appState.persistent);
+    combat.clearInputs();
+    appState.statsModalOpen = false;
     if (run) {
+      run.fearDeathPenalty = recordFearDeathPenalty(char, run);
+      if (run.fearDeathPenalty?.dropped) {
+        ui.showToast(
+          `⚠ 於最高層 T${run.fearTier} 陣亡，可挑戰上限降至 T${run.fearDeathPenalty.nextUnlocked}（歷史最高 T${run.fearDeathPenalty.highestClearedTier} 保留）`,
+          "warn"
+        );
+      }
       const summary = finalizeRunSummary(run, "FAILED", char);
       if (summary) {
         run.summary = summary;
@@ -362,7 +406,11 @@ async function bootstrap() {
     const char = getActiveCharacter(appState.persistent);
     if (!run || !char) return;
     if (run.mode === "fear") {
-      const nextTier = char.fearRealm?.autoPushNext ? run.fearTier + 1 : run.fearTier;
+      const maxUnlocked = getFearMaxUnlockedTier(char);
+      const nextTier = Math.max(
+        1,
+        Math.min(maxUnlocked, run.clearUnlocks?.nextFearTier || char.fearRealm?.selectedTier || run.fearTier)
+      );
       startRun(null, { mode: "fear", fearTier: nextTier });
       return;
     }
@@ -402,8 +450,37 @@ async function bootstrap() {
       }
       startRun(null, { mode: "fear", fearTier: tier });
     },
+    onTogglePause: () => {
+      if (appState.state === GAME_STATES.PLAYING) pauseRun();
+      else if (appState.state === GAME_STATES.PAUSED) resumeRun();
+    },
+    onResumeRun: () => resumeRun(),
+    onToggleLiveReport: () => {
+      if (appState.state === GAME_STATES.PLAYING || appState.state === GAME_STATES.PAUSED) {
+        appState.liveReportOpen = !appState.liveReportOpen;
+        ui.renderAll(false);
+      }
+    },
+    onOpenStatsModal: () => {
+      appState.statsModalOpen = true;
+      ui.renderAll(false);
+    },
+    onCloseStatsModal: () => {
+      appState.statsModalOpen = false;
+      ui.renderAll(false);
+    },
+    onSetMoveControlMode: (mode) => {
+      const clean = mode === "joystick" ? "joystick" : "mouse_follow";
+      appState.persistent.shared.moveControlMode = clean;
+      combat.setMoveControlMode(clean);
+      persist();
+      ui.showToast(clean === "mouse_follow" ? "已切換為「滑鼠按住跟隨移動」" : "已切換為「拖曳虛擬搖桿移動」", "info");
+    },
     onGoTown: () => {
       forge.cancelPending();
+      combat.clearInputs();
+      appState.liveReportOpen = false;
+      appState.statsModalOpen = false;
       transitionState(appState, GAME_STATES.TOWN);
       persist();
       ui.renderAll(true);
@@ -681,7 +758,7 @@ async function bootstrap() {
     onSetFearTier: (tier) => {
       const char = getActiveCharacter(appState.persistent);
       if (!char?.fearRealm) return;
-      const maxSel = Math.max(1, (char.fearRealm.highestClearedTier || 0) + 1);
+      const maxSel = getFearMaxUnlockedTier(char);
       char.fearRealm.selectedTier = Math.max(1, Math.min(maxSel, Math.round(Number(tier) || 1)));
       persist();
     },
@@ -690,6 +767,25 @@ async function bootstrap() {
       if (!char?.fearRealm) return;
       char.fearRealm.autoPushNext = Boolean(enabled);
       persist();
+    },
+    onSellItem: (itemId, location = "bag") => {
+      const char = getActiveCharacter(appState.persistent);
+      const list = location === "stash" ? appState.persistent.shared.stash : char?.bag;
+      if (!list) return { ok: false, gold: 0 };
+      const idx = list.findIndex((i) => i.id === itemId);
+      if (idx === -1) return { ok: false, gold: 0 };
+      const item = list.splice(idx, 1)[0];
+      const res = sellItemIntoPersistent(appState.persistent, item, data);
+      sortAllInventories(appState.persistent, data);
+      persist();
+      return { ok: true, item, gold: res.gold };
+    },
+    onBatchSellBag: () => {
+      const res = batchSellNormalMagicRareFromBag(appState.persistent, data);
+      if (res.soldCount > 0) {
+        persist();
+      }
+      return res;
     },
     onSwitchMercModel: (modelId) => {
       const char = getActiveCharacter(appState.persistent);
@@ -803,6 +899,28 @@ async function bootstrap() {
   combat.setPotionCallback(() => {
     if (appState.state === GAME_STATES.PLAYING) handlers.onDrinkPotion();
   });
+  combat._onTogglePause = () => {
+    if (appState.statsModalOpen) {
+      appState.statsModalOpen = false;
+      ui.renderAll(false);
+    } else if (appState.state === GAME_STATES.PLAYING) {
+      pauseRun();
+    } else if (appState.state === GAME_STATES.PAUSED) {
+      resumeRun();
+    } else if (appState.drawerOpen || appState.waypointOpen) {
+      appState.drawerOpen = false;
+      appState.waypointOpen = false;
+      ui.renderAll(false);
+    }
+  };
+  combat._onToggleLiveReport = () => {
+    if (appState.state === GAME_STATES.PLAYING || appState.state === GAME_STATES.PAUSED) {
+      appState.liveReportOpen = !appState.liveReportOpen;
+      ui.renderAll(false);
+      return true;
+    }
+    return false;
+  };
 
   ui = createUIController(appState, forge, bot, audio, handlers);
   await Promise.race([preloadPromise, new Promise((r) => setTimeout(r, 2500))]);
@@ -1044,21 +1162,23 @@ async function bootstrap() {
     ) {
       appState.run.telemetry.botUsed = true;
     }
-    const botMove = appState.devBotAllowed
-      ? bot.update(appState, safeDt, {
-          drinkPotion: () => tryDrinkPotion(appState, audio),
-          selectLevelUp: (idx) => selectLevelUp(idx),
-          autoNextStage: () => autoNextStage(),
-          restartCurrentStage: () => {
-            const r = appState.run;
-            if (r?.mode === "fear") startRun(null, { mode: "fear", fearTier: r.fearTier });
-            else startRun(r?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: r?.difficultyId });
-          },
-        })
-      : { x: 0, y: 0 };
+    const botMove =
+      appState.devBotAllowed && appState.state !== GAME_STATES.PAUSED
+        ? bot.update(appState, safeDt, {
+            drinkPotion: () => tryDrinkPotion(appState, audio),
+            selectLevelUp: (idx) => selectLevelUp(idx),
+            autoNextStage: () => autoNextStage(),
+            restartCurrentStage: () => {
+              const r = appState.run;
+              if (r?.mode === "fear") startRun(null, { mode: "fear", fearTier: r.fearTier });
+              else startRun(r?.stageId || getActiveCharacter(appState.persistent)?.selectedStageId, { difficultyId: r?.difficultyId });
+            },
+          })
+        : { x: 0, y: 0 };
 
     combat.update(appState, safeDt, botMove, {
       onLevelUp: () => {
+        combat.clearInputs();
         transitionState(appState, GAME_STATES.LEVEL_UP);
         ui.renderAll(true);
       },

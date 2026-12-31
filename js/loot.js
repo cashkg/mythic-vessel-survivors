@@ -1090,6 +1090,47 @@ export function calculateSalvageYield(item, data) {
   return result;
 }
 
+export function calculateSellValue(item, data = null) {
+  if (!item) return 0;
+  const ilvl = Math.max(1, Number(item.ilvl) || 1);
+  const rar =
+    item.rarity === "crafted" || item.rarity === "runeword"
+      ? "runecraft"
+      : item.rarity || "normal";
+  const baseTable = {
+    normal: { base: 12, perIlvl: 1.8 },
+    magic: { base: 30, perIlvl: 3.6 },
+    rare: { base: 65, perIlvl: 6.5 },
+    set: { base: 160, perIlvl: 12 },
+    runecraft: { base: 220, perIlvl: 15 },
+    mythic: { base: 320, perIlvl: 20 },
+  };
+  const spec = baseTable[rar] || baseTable.normal;
+  let total = spec.base + ilvl * spec.perIlvl;
+
+  const baseTier = item.baseTier || data?.maps?.bases?.get(item.baseId)?.baseTier || "normal";
+  const baseTierMult = baseTier === "elite" ? 2.2 : baseTier === "exceptional" ? 1.5 : 1.0;
+  total *= baseTierMult;
+
+  if (rar === "mythic") {
+    const mTier = item.mythicTier || "exceptional";
+    const mMult = mTier === "tc87" ? 2.6 : mTier === "elite" ? 1.8 : mTier === "exceptional" ? 1.3 : 1.0;
+    total *= mMult;
+  }
+
+  const qualityBonus =
+    1 +
+    (item.superior ? 0.25 : 0) +
+    (item.ethereal ? 0.15 : 0) +
+    Math.min(6, Math.max(0, Number(item.sockets) || 0)) * 0.12;
+  total *= qualityBonus;
+
+  if (item.identified === false) {
+    total *= 0.75;
+  }
+  return Math.max(5, Math.round(total));
+}
+
 const statBoundsCache = new WeakMap();
 
 function getStatUpperBounds(data) {

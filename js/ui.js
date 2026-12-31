@@ -9,9 +9,9 @@
 
 import { canPlaceCharmInBox, collectActiveCharmStats, collectActiveSunderMap } from "./charms.js";
 import { computeBreakpointsReport, getCodexProgress, recordCodexDiscovery } from "./codex.js";
-import { runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
+import { isBatchSellCandidate, runFilterOnBag, salvageItemIntoPersistent } from "./filter.js";
 import { getZoneLabel } from "./iso.js";
-import { formatStatValue, getD2rMfSummary, getRunecraftKind, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isRunecraftItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
+import { calculateSellValue, formatStatValue, getD2rMfSummary, getRunecraftKind, getSocketedRuneBonuses, getStatLabel, isGrayBaseItem, isHighTierItem, isRunecraftItem, isSlotCompatible, sortInventoryItems } from "./loot.js";
 import {
   MERC_SLOTS,
   collectMercAuraBonuses,
@@ -38,8 +38,10 @@ import {
 import {
   autoEquipBestFromBag,
   canInvestDivinityNode,
+  computeEffectiveDefenseSummary,
   computeHeroStats,
   computeItemComparison,
+  estimateHeroDpsSummary,
   findCompatibleEquipSlot,
   getActiveCharacter,
   getAltarTotalSpent,
@@ -50,6 +52,7 @@ import {
   getDivinityRespecCost,
   getEffectiveSkillParams,
   getEquippedActiveSkillIds,
+  getFearMaxUnlockedTier,
   getInvestedPointsTotal,
   getMaxActiveSkillSlots,
   getNextStageId,
@@ -96,6 +99,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   const appRoot = document.getElementById("app-root");
   const titleOverlay = document.getElementById("title-overlay");
   const hudOverlay = document.getElementById("hud-overlay");
+  const liveReportPanel = document.getElementById("live-report-panel");
+  const pauseOverlay = document.getElementById("pause-overlay");
+  const statsModalOverlay = document.getElementById("stats-modal-overlay");
   const mythicBanner = document.getElementById("mythic-banner");
   const levelUpOverlay = document.getElementById("levelup-overlay");
   const stageClearOverlay = document.getElementById("stageclear-overlay");
@@ -763,7 +769,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         `;
       } else {
         const highest = fear.highestClearedTier || 0;
-        const maxSel = Math.max(1, highest + 1);
+        const maxSel = getFearMaxUnlockedTier(char);
         const selTier = Math.max(1, Math.min(maxSel, fear.selectedTier || 1));
         const tierIlvl = (frCfg.baseIlvl || 76) + (selTier - 1) * (frCfg.ilvlPerTier || 3);
         const hpMult = Math.pow(frCfg.hpGrowthPerTier || 1.22, selTier - 1);
@@ -775,9 +781,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
         const quickSet = new Set([1]);
         for (const t of [5, 10, 15, 20, 30, 50]) {
-          if (t <= highest) quickSet.add(t);
+          if (t <= maxSel) quickSet.add(t);
         }
-        if (highest >= 1) quickSet.add(highest);
+        if (highest >= 1 && highest <= maxSel) quickSet.add(highest);
         quickSet.add(maxSel);
         const quickChips = [...quickSet]
           .sort((a, b) => a - b)
@@ -790,9 +796,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         mainAreaHtml = `
           <div class="fear-panel">
             <div class="fear-panel-head">
-              <h3>🔥 恐懼領域指揮台（最高通關 T${highest}）</h3>
+              <h3>🔥 恐懼領域指揮台（歷史最高 T${highest} · 可挑戰上限 T${maxSel}）</h3>
               <span class="diff-penalty-tag">護甲壓制 -${Math.round((frCfg.armorReductionPenalty ?? 0.3) * 100)}% · 汲血實效 ${Math.round((frCfg.leechEfficiency ?? 0.42) * 100)}%</span>
             </div>
+            <div class="muted-sm" style="margin:2px 0 4px">晉級規則：<strong>≤3分 +2層</strong> · <strong>≤5分 +1層</strong> · <strong>＞5分 +0層（照常領獎）</strong> · <strong>最高層陣亡 -1層</strong>（歷史最高紀錄永保留）</div>
             <div class="fear-tier-controls">
               <button class="btn btn-sm btn-ghost" data-action="fear-tier-step" data-delta="-10">-10</button>
               <button class="btn btn-sm btn-ghost" data-action="fear-tier-step" data-delta="-1">-1</button>
@@ -871,7 +878,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     }
 
     const selectedStage = data.maps.stages.get(char.selectedStageId) || data.maps.stageOrder[0];
-    const fearSelTier = Math.max(1, Math.min(Math.max(1, (fear.highestClearedTier || 0) + 1), fear.selectedTier || 1));
+    const fearSelTier = Math.max(1, Math.min(getFearMaxUnlockedTier(char), fear.selectedTier || 1));
     const destLabel = isFearMode
       ? fear.unlocked
         ? `恐懼領域 T${fearSelTier}`
@@ -1137,6 +1144,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     let centerHtml = "";
     const zoneLabelTxt = getZoneLabel(run.stage, run.currentZoneKey || "entrance");
     const zonePillHtml = `<span class="hud-zone-pill">🧭 ${escapeHtml(run.stage.compassLabel || "正北")}・${escapeHtml(zoneLabelTxt)}</span>`;
+    let fearPaceHtml = "";
+    if (run.mode === "fear") {
+      const el = Math.max(0, Number(run.elapsed) || 0);
+      if (el <= 180) {
+        const rem = Math.ceil(180 - el);
+        fearPaceHtml = `<span class="fear-pace-pill pace-gold">⚡ 跳+2剩 ${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}</span>`;
+      } else if (el <= 300) {
+        const rem = Math.ceil(300 - el);
+        fearPaceHtml = `<span class="fear-pace-pill pace-up">▲ 升+1剩 ${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}</span>`;
+      } else {
+        fearPaceHtml = `<span class="fear-pace-pill pace-hold">⏱ 保級 +0</span>`;
+      }
+    }
     if (boss) {
       const tierCls = boss.isMiniBoss ? "tier-miniboss" : boss.isSubBoss ? "tier-subboss" : "tier-final";
       const tierText = boss.isMiniBoss ? "小 Boss" : boss.isSubBoss ? "關底副王" : "關底大 Boss";
@@ -1149,6 +1169,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <span class="boss-wave-tag">${waveTag}</span>
             <span class="boss-label">${escapeHtml(boss.name)}</span>
             ${zonePillHtml}
+            ${fearPaceHtml}
           </div>
           <div class="bar-track boss-track">
             <div class="bar-fill boss-fill" style="width:${Math.max(0, (boss.hp / Math.max(1, boss.maxHp)) * 100)}%"></div>
@@ -1161,7 +1182,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const nextMsg = wave.currentWave < wave.totalWaves
         ? `準備迎戰第 ${wave.currentWave + 1} 波…`
         : "關底首領即將降臨…";
-      centerHtml = `<div class="wave-breather-pill">${zonePillHtml} 第 ${wave.currentWave}/${wave.totalWaves} 波清空！${nextMsg} <span class="stage-clock">${clockStr}</span></div>`;
+      centerHtml = `<div class="wave-breather-pill">${zonePillHtml} 第 ${wave.currentWave}/${wave.totalWaves} 波清空！${nextMsg} <span class="stage-clock">${clockStr}</span> ${fearPaceHtml}</div>`;
     } else {
       const remMobs = Math.max(0, (wave.waveMobQuota - wave.waveSpawned) + run.enemies.length);
       centerHtml = `
@@ -1171,6 +1192,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <span>${escapeHtml(run.stage.name)}</span>
             <strong>第 ${wave.currentWave}/${wave.totalWaves} 波 · 剩餘 ${remMobs} 怪</strong>
             <span class="stage-clock">${clockStr}</span>
+            ${fearPaceHtml}
           </div>
         </div>
       `;
@@ -1185,6 +1207,8 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div class="hud-left" id="hud-left-slot"></div>
           <div class="hud-center" id="hud-center-slot"></div>
           <div class="hud-right">
+            <button class="hud-ico-btn" id="hud-report-btn" data-action="toggle-live-report" title="即時戰報 (Tab)">📊</button>
+            <button class="hud-ico-btn" id="hud-pause-btn" data-action="toggle-pause" title="暫停選單 (Esc)">⏸</button>
             <button class="hud-ico-btn" data-action="open-drawer" data-tab="gear" title="管理 / 裝備">☰</button>
             <button class="hud-ico-btn" id="hud-mute-btn" data-action="toggle-mute" title="靜音切換">🔊</button>
             <button class="hud-ico-btn" id="hud-fs-btn" data-action="toggle-fullscreen" title="全螢幕">⛶</button>
@@ -1350,6 +1374,334 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     `;
   }
 
+  function formatMmSs(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function getSortedDamageSources(run) {
+    const entries = Object.values(run?.damageBySource || {}).filter((e) => e && e.damage > 0);
+    entries.sort((a, b) => b.damage - a.damage);
+    const total = entries.reduce((sum, e) => sum + e.damage, 0);
+    return { entries, total };
+  }
+
+  function renderBattleReportHtml(run, { isGameOver = false } = {}) {
+    const { entries, total } = getSortedDamageSources(run);
+    const elapsed = Math.max(1, Number(run?.elapsed) || 1);
+    const avgDps = Math.round((run?.damageDealt || total || 0) / elapsed);
+    const peakDps = Math.round(Math.max(avgDps, Number(run?.telemetry?.peakDps) || 0, Number(run?.liveDps) || 0));
+
+    let killerHtml = "";
+    if (isGameOver && run?.killerInfo) {
+      const k = run.killerInfo;
+      const hitsHtml = (k.recentHits || [])
+        .map(
+          (h) =>
+            `<span class="killer-hit-pill">${h.ts.toFixed(1)}s ${escapeHtml(h.sourceName)} -${h.hpDmg}${h.shieldAbsorbed > 0 ? `(盾${h.shieldAbsorbed})` : ""}</span>`
+        )
+        .join("");
+      killerHtml = `
+        <div class="killer-box">
+          <div class="killer-head">
+            <span>💀 致命來源：<strong>${escapeHtml(k.name)}</strong>（${escapeHtml(k.tier)}）</span>
+            <span class="killer-dmg">致命傷 -${k.hpDmg}${k.totalDmg > k.hpDmg ? `（總傷 ${k.totalDmg}）` : ""}</span>
+          </div>
+          ${hitsHtml ? `<div class="killer-timeline">${hitsHtml}</div>` : ""}
+        </div>
+      `;
+    }
+
+    let barsHtml = "";
+    if (entries.length > 0) {
+      barsHtml = `
+        <div class="report-block">
+          <div class="report-head">
+            <span>傷害來源佔比</span>
+            <span class="muted-sm">總傷 ${Math.round(total).toLocaleString()} · 均 DPS ${avgDps.toLocaleString()} · 峰 DPS ${peakDps.toLocaleString()}</span>
+          </div>
+          <div class="report-bars">
+            ${entries
+              .slice(0, 8)
+              .map((e) => {
+                const pct = total > 0 ? (e.damage / total) * 100 : 0;
+                const critPct = e.hits > 0 ? Math.round((e.crits / e.hits) * 100) : 0;
+                return `
+                  <div class="report-bar-row">
+                    <div class="report-bar-meta">
+                      <span>${escapeHtml(e.name)}</span>
+                      <span class="muted-sm">${e.damage.toLocaleString()} (${pct.toFixed(1)}%)${critPct > 0 ? ` · 暴${critPct}%` : ""}</span>
+                    </div>
+                    <div class="report-bar-track"><div class="report-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%;background:${escapeHtml(e.color || "#facc15")}"></div></div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    const drops = Array.isArray(run?.notableDrops) ? run.notableDrops : [];
+    let dropsHtml = "";
+    if (drops.length > 0) {
+      dropsHtml = `
+        <div class="report-block">
+          <div class="report-head"><span>本場重點戰利品（${drops.length}）</span></div>
+          <div class="notable-drops-strip">
+            ${drops
+              .slice(0, 14)
+              .map((d) => {
+                const col =
+                  d.rarity === "mythic"
+                    ? "#f59e0b"
+                    : d.rarity === "set"
+                    ? "#22c55e"
+                    : d.rarity === "runecraft"
+                    ? "#38bdf8"
+                    : "#93c5fd";
+                return `<span class="notable-pill" style="--rc:${col}">${escapeHtml(d.name)}</span>`;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    return `${killerHtml}${barsHtml}${dropsHtml}`;
+  }
+
+  function renderLiveReportPanel() {
+    if (!liveReportPanel) return;
+    const run = appState.run;
+    const open = Boolean(appState.liveReportOpen && run && (appState.state === "PLAYING" || appState.state === "PAUSED"));
+    liveReportPanel.classList.toggle("open", open);
+    if (!open) return;
+
+    const elapsed = Math.max(0.1, Number(run.elapsed) || 0.1);
+    const { entries, total } = getSortedDamageSources(run);
+    const avgDps = Math.round((run.damageDealt || total || 0) / Math.max(1, elapsed));
+    const liveDps = Math.round(Number(run.liveDps) || avgDps);
+    const peakDps = Math.round(Math.max(liveDps, avgDps, Number(run.telemetry?.peakDps) || 0));
+
+    let fearHtml = "";
+    if (run.mode === "fear") {
+      if (elapsed <= 180) {
+        fearHtml = `<div class="lr-fear pace-gold">⚡ 距 3 分鐘跳 +2 層：<strong>${formatMmSs(Math.ceil(180 - elapsed))}</strong></div>`;
+      } else if (elapsed <= 300) {
+        fearHtml = `<div class="lr-fear pace-up">▲ 距 5 分鐘升 +1 層：<strong>${formatMmSs(Math.ceil(300 - elapsed))}</strong></div>`;
+      } else {
+        fearHtml = `<div class="lr-fear pace-hold">⏱ 已逾 5 分鐘（保級 +0，照常領獎）</div>`;
+      }
+    }
+
+    const topBars = entries
+      .slice(0, 5)
+      .map((e) => {
+        const pct = total > 0 ? (e.damage / total) * 100 : 0;
+        return `
+          <div class="lr-row">
+            <div class="lr-row-meta"><span>${escapeHtml(e.name)}</span><span>${pct.toFixed(0)}%</span></div>
+            <div class="report-bar-track"><div class="report-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%;background:${escapeHtml(e.color || "#facc15")}"></div></div>
+          </div>
+        `;
+      })
+      .join("");
+
+    const latestDrops = (run.notableDrops || [])
+      .slice(0, 3)
+      .map((d) => `<div class="lr-drop">· ${escapeHtml(d.name)}</div>`)
+      .join("");
+
+    liveReportPanel.innerHTML = `
+      <div class="lr-head">
+        <strong>📊 即時戰報 (Tab)</strong>
+        <button type="button" class="lr-close" data-action="toggle-live-report" aria-label="關閉即時戰報">✕</button>
+      </div>
+      ${fearHtml}
+      <div class="lr-dps-grid">
+        <div><span>即時 DPS</span><strong>${liveDps.toLocaleString()}</strong></div>
+        <div><span>峰值 DPS</span><strong>${peakDps.toLocaleString()}</strong></div>
+        <div><span>平均 DPS</span><strong>${avgDps.toLocaleString()}</strong></div>
+      </div>
+      <div class="lr-sec-title">前 5 傷害來源</div>
+      ${topBars || `<div class="muted-sm">尚無傷害紀錄</div>`}
+      <div class="lr-loot-meta">暗金 <b>${run.mythicsFound || 0}</b> · 綠裝 <b>${run.setsFound || 0}</b> · 符文 <b>${run.runesFound || 0}</b> · 咒符 <b>${run.charmsFound || 0}</b></div>
+      ${latestDrops ? `<div class="lr-drops">${latestDrops}</div>` : ""}
+    `;
+  }
+
+  function renderPauseOverlay() {
+    if (!pauseOverlay) return;
+    const isPaused = appState.state === "PAUSED";
+    pauseOverlay.classList.toggle("active", isPaused);
+    if (!isPaused || !appState.run) return;
+    const run = appState.run;
+    const shared = getShared();
+    const curQ = shared.vfx?.quality || "standard";
+    const curMove = shared.moveControlMode === "joystick" ? "joystick" : "mouse_follow";
+    const titleLabel =
+      run.mode === "fear"
+        ? `恐懼領域 第 ${run.fearTier} 層`
+        : `[${run.stage.difficultyName || "凡塵"}] ${run.stage.name}`;
+
+    pauseOverlay.innerHTML = `
+      <div class="modal-card bevel-panel pause-modal">
+        <div class="eyebrow">PAUSED · 戰鬥暫停</div>
+        <h2>${escapeHtml(titleLabel)}</h2>
+        <div class="muted-sm" style="margin-bottom:10px">戰鬥與計時器已凍結 · 已耗時 <strong>${formatMmSs(run.elapsed)}</strong> · 擊殺 <strong>${run.kills}</strong></div>
+
+        <div class="pause-setting-group">
+          <div class="field-row">
+            <span>操控模式（滑鼠）</span>
+            <div class="btn-group">
+              <button type="button" class="btn btn-sm ${curMove === "mouse_follow" ? "btn-primary" : "btn-ghost"}" data-action="set-move-mode" data-mode="mouse_follow">🖱 滑鼠按住跟隨</button>
+              <button type="button" class="btn btn-sm ${curMove === "joystick" ? "btn-primary" : "btn-ghost"}" data-action="set-move-mode" data-mode="joystick">🕹 拖曳虛擬搖桿</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <span>音效開關</span>
+            <button type="button" class="btn btn-sm ${audio.isMuted() ? "btn-ghost" : "btn-primary"}" data-action="toggle-mute">${audio.isMuted() ? "🔇 已靜音" : "🔊 開啟中"}</button>
+          </div>
+          <label class="field-row">主音量：<strong>${Math.round(audio.getVolume() * 100)}%</strong>
+            <input type="range" min="0" max="100" step="5" value="${Math.round(audio.getVolume() * 100)}" data-audio-range="volume">
+          </label>
+          <div class="field-row">
+            <span>視覺特效強度</span>
+            <div class="btn-group">
+              ${[
+                { id: "low", label: "精簡" },
+                { id: "standard", label: "標準" },
+                { id: "high", label: "華麗" },
+              ]
+                .map((opt) => `<button type="button" class="btn btn-sm ${curQ === opt.id ? "btn-primary" : "btn-ghost"}" data-action="set-vfx-quality" data-quality="${opt.id}">${opt.label}</button>`)
+                .join("")}
+            </div>
+          </div>
+        </div>
+
+        <div class="pause-actions">
+          <button type="button" class="btn btn-secondary" data-action="open-stats-modal">📊 檢視完整機體屬性</button>
+          <button type="button" class="btn btn-primary" data-action="resume-run">▶ 繼續戰鬥 (Esc)</button>
+          <button type="button" class="btn btn-secondary" data-action="restart-stage">↻ 重新開始本關</button>
+          <button type="button" class="btn btn-ghost" data-action="go-town">⌂ 撤退回城</button>
+        </div>
+        ${run.mode === "fear" ? `<div class="muted-sm" style="margin-top:8px;text-align:center">提醒：主動撤退回城不會扣除恐懼領域層數；僅在最高層實際陣亡時降 1 層。</div>` : ""}
+      </div>
+    `;
+  }
+
+  function renderStatsModal() {
+    if (!statsModalOverlay) return;
+    const open = Boolean(appState.statsModalOpen);
+    statsModalOverlay.classList.toggle("active", open);
+    if (!open) return;
+    const data = appState.data;
+    const persistent = appState.persistent;
+    const char = getChar();
+    if (!char) return;
+    const stats = computeHeroStats(persistent, appState.run, data);
+    const def = computeEffectiveDefenseSummary(persistent, appState.run, data);
+    const dps = estimateHeroDpsSummary(persistent, appState.run, data);
+    const mf = getD2rMfSummary(stats.magicFind, data);
+
+    const skillRows = dps.skills
+      .map(
+        (s) =>
+          `<div class="stat-kv"><span><i class="stat-dot" style="background:${escapeHtml(s.color)}"></i>${escapeHtml(s.name)} (Lv.${s.effectiveLevel})</span><strong>${s.estDps.toLocaleString()} DPS</strong></div>`
+      )
+      .join("");
+
+    const sunderEntries = Object.entries(def.sunderByElement || {});
+    const sunderHtml =
+      sunderEntries.length > 0
+        ? sunderEntries
+            .map(([el, info]) => {
+              const elMeta = data.maps.damageElements?.get(el);
+              return `<span class="sunder-chip">${escapeHtml(elMeta?.shortLabel || el)} 破免(敵抗 ${Math.round((info.enemyResistAfter ?? 0.85) * 100)}%)</span>`;
+            })
+            .join("")
+        : `<span class="muted-sm">無生效破免咒符</span>`;
+
+    const pantheonRows = (data.pantheons?.pantheons || [])
+      .map((p) => {
+        const lvl = stats.skillLevelsByPantheon?.[p.id] || 0;
+        const dmgB = stats.pantheonDamageBonus?.[p.id] || 0;
+        const stack = stats.pantheonStacks?.[p.id] || 0;
+        if (lvl === 0 && dmgB === 0 && stack === 0) return "";
+        return `<div class="stat-kv"><span style="color:${escapeHtml(p.color || "#e2e8f0")}">${escapeHtml(p.shortName || p.name)}</span><strong>${lvl > 0 ? `+${lvl}級 ` : ""}${dmgB > 0 ? `+${Math.round(dmgB * 100)}%傷 ` : ""}${stack > 0 ? `(${stack}疊)` : ""}</strong></div>`;
+      })
+      .filter(Boolean)
+      .join("");
+
+    const setsHtml = (stats.activeEquipmentSets || [])
+      .map((st) => `<div class="stat-kv"><span>${escapeHtml(st.name)}</span><strong>${st.count}/${st.totalPieces} 件</strong></div>`)
+      .join("");
+
+    statsModalOverlay.innerHTML = `
+      <div class="modal-card bevel-panel stats-modal">
+        <div class="modal-head-row">
+          <div>
+            <div class="eyebrow">CHARACTER SHEET · 實戰檢定基準：${escapeHtml(def.diffLabel)}</div>
+            <h2>${escapeHtml(char.name)}（Lv.${char.level}）完整機體屬性</h2>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" data-action="close-stats-modal">✕ 關閉</button>
+        </div>
+
+        <div class="stats-section-grid">
+          <div class="stats-card">
+            <h3>⚔ 攻擊與估算 DPS</h3>
+            <div class="stat-kv stat-highlight"><span>總估算理論 DPS</span><strong>${dps.totalEstimatedDps.toLocaleString()}</strong></div>
+            <div class="stat-kv"><span>神力傷害加成</span><strong>${escapeHtml(formatStatValue("damagePct", stats.damagePct, data))}</strong></div>
+            <div class="stat-kv"><span>攻擊／引導速度</span><strong>${escapeHtml(formatStatValue("attackSpeedPct", stats.attackSpeedPct, data))}</strong></div>
+            <div class="stat-kv"><span>暴擊率 / 暴擊傷害</span><strong>${escapeHtml(formatStatValue("critChance", stats.critChance, data))} / ${Math.round((stats.critDamage || 1.6) * 100)}%</strong></div>
+            <div class="stat-kv"><span>冷卻縮減 (CDR)</span><strong>${escapeHtml(formatStatValue("cooldownReduction", stats.cooldownReduction, data))}</strong></div>
+            <div class="stat-kv"><span>範圍加成</span><strong>${escapeHtml(formatStatValue("areaPct", stats.areaPct, data))}</strong></div>
+            <div class="stat-kv"><span>精英／首領增傷</span><strong>+${Math.round((stats.bossDamagePct || 0) * 100)}%</strong></div>
+            <div class="stat-kv"><span>爆發迴響機率</span><strong>${Math.round((stats.burstEchoChance || 0) * 100)}%</strong></div>
+            ${skillRows ? `<div class="stats-sub-title">出戰主動技（含神系等級加成）</div>${skillRows}` : ""}
+          </div>
+
+          <div class="stats-card">
+            <h3>🛡 防禦與難度實戰</h3>
+            <div class="stat-kv stat-highlight"><span>最大生命</span><strong>${def.maxHp.toLocaleString()}</strong></div>
+            <div class="stat-kv"><span>護甲值（原始減傷）</span><strong>${def.armor}（${(def.rawArmorMit * 100).toFixed(1)}%）</strong></div>
+            <div class="stat-kv"><span>難度護甲壓制</span><strong>-${(def.rawArmorPenalty * 100).toFixed(0)}%（抗壓 ${(def.armorPenaltyResist * 100).toFixed(0)}%）</strong></div>
+            <div class="stat-kv stat-accent"><span>實戰護甲減傷</span><strong>${(def.effectiveArmorMit * 100).toFixed(1)}%</strong></div>
+            <div class="stat-kv"><span>額外百分比減傷</span><strong>${(def.damageReductionPct * 100).toFixed(1)}%</strong></div>
+            <div class="stat-kv"><span>基礎汲血 / 實效係數</span><strong>${(def.rawLeechPct * 100).toFixed(1)}% × ${Math.round(def.leechEfficiency * 100)}%</strong></div>
+            <div class="stat-kv stat-accent"><span>實戰汲血比例</span><strong>${(def.effectiveLeechPct * 100).toFixed(2)}%</strong></div>
+            <div class="stat-kv"><span>擊殺回復 / 每秒回復</span><strong>${def.lifeOnKill} / ${def.hpRegen}</strong></div>
+            <div class="stat-kv"><span>移動速度</span><strong>${def.moveSpeed}</strong></div>
+            <div class="stat-kv"><span>異常抗性</span><strong>${def.statusImmune ? "完全免疫" : `${Math.round(def.statusResist * 100)}%`}</strong></div>
+            ${def.playerDamageTakenPct > 0 ? `<div class="stat-kv stat-danger"><span>破免承傷代價</span><strong>+${Math.round(def.playerDamageTakenPct * 100)}%</strong></div>` : ""}
+            <div class="stats-sub-title">破免狀態</div>
+            <div class="sunder-strip">${sunderHtml}</div>
+          </div>
+
+          <div class="stats-card">
+            <h3>✨ 神系技能與套裝共鳴</h3>
+            <div class="stat-kv"><span>全神系技能等級</span><strong>+${stats.allSkillLevel || 0}</strong></div>
+            ${pantheonRows || `<div class="muted-sm">尚無額外神系加成</div>`}
+            ${setsHtml ? `<div class="stats-sub-title">穿戴套裝</div>${setsHtml}` : ""}
+          </div>
+
+          <div class="stats-card">
+            <h3>💎 尋寶（D2R MF 四曲線）與收益</h3>
+            <div class="stat-kv stat-highlight"><span>面板尋寶率 (MF)</span><strong>${mf.rawPct}%</strong></div>
+            <div class="stat-kv"><span>藍裝實際倍率</span><strong>×${mf.magic.toFixed(2)}</strong></div>
+            <div class="stat-kv"><span>黃裝實際倍率</span><strong>×${mf.rare.toFixed(2)}</strong></div>
+            <div class="stat-kv"><span>綠裝套裝倍率</span><strong>×${mf.set.toFixed(2)}</strong></div>
+            <div class="stat-kv"><span>暗金神話倍率</span><strong>×${mf.mythic.toFixed(2)}</strong></div>
+            <div class="stat-kv"><span>金幣掉落加成</span><strong>+${Math.round((stats.goldGainPct || 0) * 100)}%</strong></div>
+            <div class="stat-kv"><span>角色經驗加成</span><strong>+${Math.round((stats.xpGainPct || 0) * 100)}%</strong></div>
+            <div class="muted-sm" style="margin-top:6px">註：符文與多孔底材掉率依 D2R 規則不受 MF 影響。</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderStageClear() {
     const run = appState.run;
     const char = getChar();
@@ -1368,6 +1720,16 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       : null;
 
     let unlockBanner = "";
+    if (isFear && unlocks.fearTierDelta !== null && unlocks.fearTierDelta !== undefined) {
+      const clearSecStr = formatMmSs(run.elapsed);
+      if (unlocks.fearTierDelta >= 2) {
+        unlockBanner += `<div class="unlock-banner">⚡ 3 分鐘內速通（${clearSecStr}）！恐懼層數直跳 <strong>+${unlocks.fearTierDelta} 層</strong>（解鎖至 T${unlocks.fearUnlockedTier}）！</div>`;
+      } else if (unlocks.fearTierDelta === 1) {
+        unlockBanner += `<div class="unlock-banner">▲ 5 分鐘內通關（${clearSecStr}）！恐懼層數晉級 <strong>+1 層</strong>（解鎖至 T${unlocks.fearUnlockedTier}）</div>`;
+      } else {
+        unlockBanner += `<div class="unlock-banner muted-banner">⏱ 耗時 ${clearSecStr}（逾 5 分鐘）：本場全額領取戰利品與經驗，層數維持不晉級（+0）。</div>`;
+      }
+    }
     if (unlockedDiffName) {
       unlockBanner += `<div class="unlock-banner">🎉 解鎖全新難度：「${escapeHtml(unlockedDiffName)}」！</div>`;
     }
@@ -1383,8 +1745,16 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
     let nextBtnHtml = "";
     if (isFear) {
+      const nextTier = unlocks.nextFearTier || char?.fearRealm?.selectedTier || run.fearTier;
       const autoPush = Boolean(char?.fearRealm?.autoPushNext);
-      nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">${autoPush ? `挑戰下一層：T${run.fearTier + 1}` : `鎖定續刷：T${run.fearTier}`}</button>`;
+      const lbl = !autoPush
+        ? `鎖定續刷：T${nextTier}`
+        : unlocks.fearTierDelta >= 2
+        ? `⚡ 跳層挑戰：T${nextTier}`
+        : unlocks.fearTierDelta === 1
+        ? `挑戰下一層：T${nextTier}`
+        : `續刷本層：T${nextTier}`;
+      nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">${lbl}</button>`;
     } else if (nextStage) {
       nextBtnHtml = `<button class="btn btn-primary" data-action="next-stage">下一關：${escapeHtml(nextStage.name)}</button>`;
     } else if (unlockedDiffName) {
@@ -1415,9 +1785,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         : "";
 
     stageClearOverlay.innerHTML = `
-      <div class="modal-card bevel-panel">
+      <div class="modal-card bevel-panel wide-report">
         <div class="eyebrow">${isFear ? "FEAR TIER CLEARED" : "STAGE CLEAR"}</div>
-        <h2>通關成功：${escapeHtml(titleLabel)}</h2>
+        <h2>通關成功：${escapeHtml(titleLabel)}（${formatMmSs(run.elapsed)}）</h2>
         ${unlockBanner}
         ${questCalloutHtml}
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
@@ -1433,6 +1803,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div>綠套裝掉落<strong class="set-txt">${run.setsFound || 0}</strong></div>
           <div>暗金神話<strong class="mythic-txt">${run.mythicsFound || 0}</strong></div>
         </div>
+        ${renderBattleReportHtml(run, { isGameOver: false })}
         <div class="currency-bar center">${formatCurrenciesHtml(run.currenciesEarned)}</div>
         <div class="modal-actions">
           ${nextBtnHtml}
@@ -1454,13 +1825,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const mercStatus = run.merc?.alive ? "運作中" : "已損毀（回城修復）";
     const w = run.wave || { currentWave: 1, totalWaves: 4 };
     const waveSummaryStr = `${Math.min(w.currentWave, w.totalWaves)}/${w.totalWaves} 波 · ${run.miniBossesKilled || 0} 小王`;
+    const dp = run.fearDeathPenalty;
+    const penaltyBanner = dp?.dropped
+      ? `<div class="unlock-banner danger-banner">⚠ 於當前最高層 T${dp.attemptTier} 陣亡：可挑戰上限由 T${dp.prevUnlocked} 降至 <strong>T${dp.nextUnlocked}</strong>（歷史最高通關 T${dp.highestClearedTier} 永久保留）</div>`
+      : "";
     gameOverOverlay.innerHTML = `
-      <div class="modal-card bevel-panel danger-border">
+      <div class="modal-card bevel-panel danger-border wide-report">
         <div class="eyebrow danger">GAME OVER</div>
         <h2>導體力竭：${escapeHtml(titleLabel)}</h2>
+        ${penaltyBanner}
         ${countdown ? `<div class="bot-countdown">${escapeHtml(countdown.label)}：<strong>${(countdown.remainingMs / 1000).toFixed(1)}s</strong></div>` : ""}
         <div class="summary-grid">
-          <div>存活時間<strong>${Math.round(run.elapsed)}s</strong></div>
+          <div>存活時間<strong>${formatMmSs(run.elapsed)}</strong></div>
           <div>波次 / 小王<strong>${waveSummaryStr}</strong></div>
           <div>擊殺數<strong>${run.kills}</strong></div>
           <div>角色經驗<strong>+${run.charXpEarned || 0}${run.charLevelsGained > 0 ? ` (↑${run.charLevelsGained})` : ""}</strong></div>
@@ -1470,6 +1846,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div>未鑑定獲得<strong>${run.unidentifiedFound || 0}</strong></div>
           <div>綠裝 / 神話<strong>${run.setsFound || 0} / ${run.mythicsFound || 0}</strong></div>
         </div>
+        ${renderBattleReportHtml(run, { isGameOver: true })}
         <div class="modal-actions">
           <button class="btn btn-primary" data-action="restart-stage">立即重開</button>
           <button class="btn btn-secondary" data-action="go-town">回城鑑定/配點</button>
@@ -1896,6 +2273,124 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     return null;
   }
 
+  function matchesInvFilter(item, data) {
+    if (!item) return false;
+    const slotFilter = appState.invSlotFilter || "all";
+    if (slotFilter !== "all" && !isSlotCompatible(item.slot, slotFilter)) return false;
+
+    const qFilter = appState.invQualityFilter || "all";
+    if (qFilter === "mythic" && item.rarity !== "mythic") return false;
+    else if (qFilter === "runecraft" && !isRunecraftItem(item)) return false;
+    else if (qFilter === "set" && item.rarity !== "set") return false;
+    else if (qFilter === "rare" && item.rarity !== "rare") return false;
+    else if (qFilter === "magic" && item.rarity !== "magic") return false;
+    else if (qFilter === "gray_base" && !isGrayBaseItem(item)) return false;
+    else if (qFilter === "unidentified" && item.identified !== false) return false;
+    else if (qFilter === "corrupted" && !item.corrupted) return false;
+
+    const kw = String(appState.invSearch || "").trim().toLowerCase();
+    if (kw) {
+      const afText = (item.affixes || []).map((a) => `${a.name || ""} ${getStatLabel(a.stat, data)}`).join(" ");
+      const hay = `${item.name || ""} ${item.baseName || ""} ${item.setName || ""} ${item.tierLabel || ""} ${item.flavor || ""} ${afText}`.toLowerCase();
+      if (!hay.includes(kw)) return false;
+    }
+    return true;
+  }
+
+  function hasActiveInvFilter() {
+    return Boolean(
+      String(appState.invSearch || "").trim() ||
+        (appState.invSlotFilter && appState.invSlotFilter !== "all") ||
+        (appState.invQualityFilter && appState.invQualityFilter !== "all")
+    );
+  }
+
+  function buildInvGridPayload() {
+    const data = appState.data;
+    const shared = getShared();
+    const char = getChar();
+    const activeList = appState.inventoryMode === "stash" ? shared.stash : char.bag;
+    const curSortMode = shared.inventorySortMode || "rarity";
+    sortInventoryItems(activeList, curSortMode, data);
+    const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
+    const STASH_PAGE_SIZE = 100;
+    const stashPageCount = Math.max(1, Math.ceil(stashCap / STASH_PAGE_SIZE));
+    const curStashPage = Math.max(0, Math.min(stashPageCount - 1, Math.round(Number(appState.stashPage) || 0)));
+    appState.stashPage = curStashPage;
+
+    const filterOn = hasActiveInvFilter();
+    const matchedList = filterOn ? activeList.filter((it) => matchesInvFilter(it, data)) : activeList;
+    const displayList =
+      appState.inventoryMode === "stash" && !filterOn
+        ? matchedList.slice(curStashPage * STASH_PAGE_SIZE, (curStashPage + 1) * STASH_PAGE_SIZE)
+        : matchedList;
+
+    const countLabel = filterOn
+      ? appState.inventoryMode === "stash"
+        ? `跨全部倉頁命中 ${matchedList.length} / ${activeList.length} 件`
+        : `符合條件 ${matchedList.length} / ${activeList.length} 件`
+      : appState.inventoryMode === "stash"
+      ? `第 ${curStashPage + 1}/${stashPageCount} 倉頁 · 顯示 ${displayList.length} / ${activeList.length} 件`
+      : `顯示 ${displayList.length} 件`;
+
+    let stashPageBarHtml = "";
+    if (appState.inventoryMode === "stash" && stashPageCount > 1 && !filterOn) {
+      stashPageBarHtml = `<div class="stash-page-bar" role="tablist" aria-label="共享倉庫分頁">${Array.from(
+        { length: stashPageCount },
+        (_, p) => {
+          const cnt = activeList.slice(p * STASH_PAGE_SIZE, (p + 1) * STASH_PAGE_SIZE).length;
+          return `<button class="stash-page-btn ${p === curStashPage ? "active" : ""}" data-action="switch-stash-page" data-page="${p}">倉頁 ${p + 1} (${cnt}/${STASH_PAGE_SIZE})</button>`;
+        }
+      ).join("")}</div>`;
+    }
+
+    const emptyMsg = filterOn
+      ? "沒有符合搜尋或篩選條件的裝備。"
+      : appState.inventoryMode === "stash"
+      ? activeList.length > 0
+        ? `第 ${curStashPage + 1} 倉頁目前為空（共享倉庫共有 ${activeList.length}/${stashCap} 件裝備，可切換其他倉頁檢視）。`
+        : "共享倉庫目前為空。可將角色裝備存入此處跨分身通用。"
+      : "背包目前為空。出擊擊殺魔物或哥布林即可獲取戰利品。";
+
+    const gridHtml =
+      displayList.length === 0
+        ? `<div class="muted-sm">${emptyMsg}</div>`
+        : `<div class="bag-grid">${displayList
+            .map((item) => {
+              const rc = getItemRarityColor(item);
+              const isUnid = item.identified === false;
+              let isUpgrade = false;
+              if (!isUnid && appState.inventoryMode === "bag") {
+                const slots = data.vessels.equipmentSlots.filter((s) => isSlotCompatible(item.slot, s.id));
+                isUpgrade = slots.some((s) => (item.powerScore || 0) > (char.equipped[s.id]?.powerScore ?? -1));
+              }
+              const isSel = appState.selectedGearItemId === item.id;
+              const cls = getItemCardClasses(item, ["bag-cell", isSel ? "sel" : "", isUnid ? "is-unid" : ""]);
+              return `
+                <button class="${cls}" style="--rc:${rc}" data-action="inspect-item" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(getItemDisplayName(item))}">
+                  ${itemIconHtml(item, "bag-png")}
+                  ${mythicCellBadgeHtml(item)}
+                  ${socketPipsHtml(item.sockets)}
+                  <span class="bag-pwr">${isUnid ? "？" : item.powerScore}</span>
+                  ${isUnid ? `<span class="bag-unid-badge">?</span>` : isUpgrade ? `<span class="bag-up">▲</span>` : ""}
+                  ${item.corrupted ? `<span class="bag-lock">🔒</span>` : ""}
+                </button>
+              `;
+            })
+            .join("")}</div>`;
+
+    return { countLabel, html: `${stashPageBarHtml}${gridHtml}`, displayList, activeList };
+  }
+
+  function updateInvGridOnly() {
+    const wrap = document.getElementById("inv-grid-wrap");
+    const countEl = document.getElementById("inv-count-label");
+    if (!wrap || !getChar()) return;
+    const payload = buildInvGridPayload();
+    if (countEl) countEl.textContent = payload.countLabel;
+    wrap.innerHTML = payload.html;
+  }
+
   function renderGearTab() {
     const data = appState.data;
     const persistent = appState.persistent;
@@ -1912,16 +2407,12 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     const stashCap = data.vessels.characterProgression?.sharedStashCapacity ?? 400;
     const STASH_PAGE_SIZE = 100;
     const stashPageCount = Math.max(1, Math.ceil(stashCap / STASH_PAGE_SIZE));
-    const curStashPage = Math.max(0, Math.min(stashPageCount - 1, Math.round(Number(appState.stashPage) || 0)));
-    appState.stashPage = curStashPage;
-    const displayList =
-      appState.inventoryMode === "stash"
-        ? activeList.slice(curStashPage * STASH_PAGE_SIZE, (curStashPage + 1) * STASH_PAGE_SIZE)
-        : activeList;
     const unidInCurrent = activeList.filter((i) => i && i.identified === false).length;
+    const sellCandidatesCount = char.bag.filter((i) => isBatchSellCandidate(i)).length;
 
+    const invPayload = buildInvGridPayload();
     if (!appState.selectedGearItemId || !findAnyItem(appState.selectedGearItemId)) {
-      appState.selectedGearItemId = displayList[0]?.id || activeList[0]?.id || char.bag[0]?.id || Object.values(char.equipped).find(Boolean)?.id || null;
+      appState.selectedGearItemId = invPayload.displayList[0]?.id || activeList[0]?.id || char.bag[0]?.id || Object.values(char.equipped).find(Boolean)?.id || null;
     }
     const inspected = findAnyItem(appState.selectedGearItemId);
 
@@ -1971,13 +2462,39 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           </div>
           ${(() => {
             const mf = getD2rMfSummary(stats.magicFind, data);
-            return `<div class="muted-sm" style="margin-top:4px;font-size:11px;line-height:1.35">MF ${mf.rawPct}% 實效：藍 ×${mf.magic.toFixed(2)} · 黃 ×${mf.rare.toFixed(2)} · 綠 ×${mf.set.toFixed(2)} · 暗金 ×${mf.mythic.toFixed(2)}（符文／底材不受影響）</div>`;
+            return `<div class="muted-sm" style="margin-top:4px;font-size:11px;line-height:1.35">MF ${mf.rawPct}% 實效：藍 ×${mf.magic.toFixed(2)} · 黃 ×${mf.rare.toFixed(2)} · 綠 ×${mf.set.toFixed(2)} · 暗金 ×${mf.mythic.toFixed(2)}</div>`;
           })()}
+          <button type="button" class="btn btn-sm btn-secondary" style="margin-top:6px" data-action="open-stats-modal">📊 詳細機體</button>
           ${activeSetsMini ? `<div class="pd-set-strip">${activeSetsMini}</div>` : ""}
         </div>
         <div class="pd-col">${rightSlots.map(buildSlotCell).join("")}</div>
       </div>
     `;
+
+    const renderCardHeaderMeta = (it, slotKey, badgeText = "") => {
+      const isUn = it.identified === false;
+      const rc = getItemRarityColor(it);
+      const rarLabel = isGrayBaseItem(it) ? "灰底材" : data.treasure.rarities[it.rarity]?.label || it.rarity;
+      const slotLabel = data.maps.slots.get(slotKey)?.name || (it.slot === "ring" ? "指環" : it.slot);
+      return `
+        <div class="inspect-top">
+          <div class="${getItemCardClasses(it, ["inspect-icon-frame"])}" style="--rc:${rc}">${itemIconHtml(it, "inspect-png")}${mythicCellBadgeHtml(it)}</div>
+          <div class="inspect-meta">
+            <div class="item-head">
+              <strong style="color:${rc}">${escapeHtml(getItemDisplayName(it))} ${it.corrupted ? "🔒" : ""}</strong>
+              <span class="rarity-tag" style="color:${rc}">${escapeHtml(badgeText || rarLabel)}</span>
+            </div>
+            <div class="muted-sm">
+              <span class="tier-pill">${escapeHtml(it.tierLabel || "凡品")}</span>
+              ${it.ethereal ? `<span class="eth-pill">虛質</span>` : ""}
+              ${it.superior ? `<span class="soc-pill">超強+${Math.round((it.superiorPct || 0) * 100)}%</span>` : ""}
+              ${(it.sockets || 0) > 0 ? `<span class="soc-pill">${it.sockets}孔</span>` : ""}
+              ${escapeHtml(slotLabel)} · iLvl ${it.ilvl} · 需 Lv.${it.reqLevel || 1} · 戰力 <b>${isUn ? "？" : it.powerScore}</b>
+            </div>
+          </div>
+        </div>
+      `;
+    };
 
     let inspectHtml = "";
     if (inspected) {
@@ -1987,14 +2504,19 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const inStash = location === "stash";
       const rc = getItemRarityColor(item);
       const rbg = data.treasure.rarities[item.rarity]?.bg || "rgba(15,23,42,0.85)";
-      const rarLabel = isGrayBaseItem(item) ? "灰底材" : data.treasure.rarities[item.rarity]?.label || item.rarity;
-      const slotName = data.maps.slots.get(slot)?.name || (item.slot === "ring" ? "指環" : item.slot);
       const isRing = item.slot === "ring";
+      const sellVal = calculateSellValue(item, data);
+      const needSellConfirm = item.rarity === "mythic" || item.rarity === "set" || isRunecraftItem(item);
+      const isConfirmingSell = appState.pendingSellConfirmId === item.id;
 
       let diffHtml = "";
+      let cmpSlot = null;
+      let currentInSlot = null;
       if (!equipped && !isUnid) {
-        const cmpSlot = findCompatibleEquipSlot(char.equipped, item.slot, data);
-        const currentInSlot = cmpSlot ? char.equipped[cmpSlot] : null;
+        cmpSlot = isRing
+          ? (appState.compareRingSlot === "ring2" ? "ring2" : "ring1")
+          : findCompatibleEquipSlot(char.equipped, item.slot, data);
+        currentInSlot = cmpSlot ? char.equipped[cmpSlot] : null;
         const cmp = computeItemComparison(item, currentInSlot, data);
         const pCls = cmp.powerDelta > 0 ? "diff-up" : cmp.powerDelta < 0 ? "diff-down" : "diff-eq";
         const pSym = cmp.powerDelta > 0 ? `▲ +${cmp.powerDelta}` : cmp.powerDelta < 0 ? `▼ ${cmp.powerDelta}` : "＝ 0";
@@ -2007,9 +2529,18 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           })
           .join("");
         const cmpLabel = isRing ? (cmpSlot === "ring2" ? "右環" : "左環") : data.maps.slots.get(cmpSlot)?.name || "";
+        const ringToggleHtml = isRing
+          ? `<span class="ring-cmp-toggle">
+               <button type="button" class="sort-pill ${cmpSlot === "ring1" ? "active" : ""}" data-action="set-compare-ring" data-slot="ring1">比較左環</button>
+               <button type="button" class="sort-pill ${cmpSlot === "ring2" ? "active" : ""}" data-action="set-compare-ring" data-slot="ring2">比較右環</button>
+             </span>`
+          : "";
         diffHtml = `
           <div class="compare-box">
-            <div class="compare-head">與「${escapeHtml(cmpLabel)}：${escapeHtml(currentInSlot ? currentInSlot.name : "空欄位")}」比較：<strong class="${pCls}">${pSym} 戰力</strong></div>
+            <div class="compare-head">
+              <span>與「${escapeHtml(cmpLabel)}：${escapeHtml(currentInSlot ? currentInSlot.name : "空欄位")}」比較：<strong class="${pCls}">${pSym} 戰力</strong></span>
+              ${ringToggleHtml}
+            </div>
             ${lines ? `<div class="compare-grid">${lines}</div>` : ""}
           </div>
         `;
@@ -2021,7 +2552,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         actionButtons += `<button class="btn btn-sm btn-ghost" data-action="forge-pick" data-item-id="${escapeHtml(item.id)}" ${isUnid ? "disabled" : ""}>重鑄</button>`;
       } else {
         if (isUnid) {
-          actionButtons += `<button class="btn btn-sm btn-primary" data-action="identify-item" data-item-id="${escapeHtml(item.id)}">✦ 鑑定此裝備</button>`;
+          actionButtons += `<button class="btn btn-sm btn-primary" data-action="identify-item" data-item-id="${escapeHtml(item.id)}">✦ 鑑定</button>`;
         } else if (!inStash) {
           if (isRing) {
             actionButtons += `<button class="btn btn-sm btn-primary" data-action="equip-item" data-item-id="${escapeHtml(item.id)}" data-target-slot="ring1">穿左環</button>`;
@@ -2036,43 +2567,31 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           actionButtons += `<button class="btn btn-sm btn-secondary" data-action="move-to-stash" data-item-id="${escapeHtml(item.id)}">存入共享倉</button>`;
           actionButtons += `<button class="btn btn-sm btn-ghost" data-action="forge-pick" data-item-id="${escapeHtml(item.id)}" ${isUnid ? "disabled" : ""}>重鑄</button>`;
         }
+        actionButtons += `<button class="btn btn-sm btn-sell-gold" data-action="sell-item" data-item-id="${escapeHtml(item.id)}" data-location="${escapeHtml(location)}" data-confirm-req="${needSellConfirm ? "1" : "0"}">${isConfirmingSell ? `確認出售 (+◎${sellVal})` : `💰 出售 (+◎${sellVal})`}</button>`;
         actionButtons += `<button class="btn btn-sm btn-danger-ghost" data-action="salvage-item" data-item-id="${escapeHtml(item.id)}" data-location="${escapeHtml(location)}">拆解</button>`;
       }
 
-      inspectHtml = `
+      const selectedCardHtml = `
         <div class="${getItemCardClasses(item, ["item-card", "inspect-card", isUnid ? "is-unid-card" : ""])}" style="--rc:${rc}; --rbg:${rbg}">
-          <div class="inspect-top">
-            <div class="${getItemCardClasses(item, ["inspect-icon-frame"])}" style="--rc:${rc}">${itemIconHtml(item, "inspect-png")}${mythicCellBadgeHtml(item)}</div>
-            <div class="inspect-meta">
-              <div class="item-head">
-                <strong style="color:${rc}">${escapeHtml(getItemDisplayName(item))} ${item.corrupted ? "🔒" : ""}</strong>
-                <span class="rarity-tag" style="color:${rc}">${escapeHtml(rarLabel)}</span>
-              </div>
-              <div class="muted-sm">
-                <span class="tier-pill">${escapeHtml(item.tierLabel || "凡品")}</span>
-                ${item.ethereal ? `<span class="eth-pill">虛質</span>` : ""}
-                ${item.superior ? `<span class="soc-pill">超強+${Math.round((item.superiorPct || 0) * 100)}%</span>` : ""}
-                ${(item.sockets || 0) > 0 ? `<span class="soc-pill">${item.sockets}孔</span>` : ""}
-                ${escapeHtml(slotName)} · iLvl ${item.ilvl} · 需 Lv.${item.reqLevel || 1} · 戰力 <b>${isUnid ? "？" : item.powerScore}</b>${equipped ? " · 已穿戴" : inStash ? " · 共享倉" : ""}
-              </div>
-            </div>
-          </div>
+          ${renderCardHeaderMeta(item, slot)}
           ${renderItemStatsHtml(item)}
-          ${diffHtml}
           <div class="item-actions">${actionButtons}</div>
         </div>
       `;
-    }
 
-    let stashPageBarHtml = "";
-    if (appState.inventoryMode === "stash" && stashPageCount > 1) {
-      stashPageBarHtml = `<div class="stash-page-bar" role="tablist" aria-label="共享倉庫分頁">${Array.from(
-        { length: stashPageCount },
-        (_, p) => {
-          const cnt = activeList.slice(p * STASH_PAGE_SIZE, (p + 1) * STASH_PAGE_SIZE).length;
-          return `<button class="stash-page-btn ${p === curStashPage ? "active" : ""}" data-action="switch-stash-page" data-page="${p}">倉頁 ${p + 1} (${cnt}/${STASH_PAGE_SIZE})</button>`;
-        }
-      ).join("")}</div>`;
+      if (!equipped && !isUnid && cmpSlot) {
+        const eqCardHtml = currentInSlot
+          ? `<div class="${getItemCardClasses(currentInSlot, ["item-card", "inspect-card", "equipped-compare-card"])}" style="--rc:${getItemRarityColor(currentInSlot)}; --rbg:${data.treasure.rarities[currentInSlot.rarity]?.bg || "rgba(15,23,42,0.85)"}">
+               ${renderCardHeaderMeta(currentInSlot, cmpSlot, "已穿戴")}
+               ${renderItemStatsHtml(currentInSlot)}
+             </div>`
+          : `<div class="item-card inspect-card equipped-compare-card empty-compare-card">
+               <div class="muted-sm">目前「${escapeHtml(data.maps.slots.get(cmpSlot)?.name || cmpSlot)}」欄位為空，穿戴後可直接獲得此裝備完整屬性。</div>
+             </div>`;
+        inspectHtml = `<div class="dual-compare-wrap">${diffHtml}<div class="dual-compare-grid">${selectedCardHtml}${eqCardHtml}</div></div>`;
+      } else {
+        inspectHtml = selectedCardHtml;
+      }
     }
 
     const sortBarHtml = `
@@ -2088,42 +2607,48 @@ export function createUIController(appState, forge, bot, audio, handlers) {
               `<button type="button" class="sort-pill ${curSortMode === opt.id ? "active" : ""}" data-action="set-sort-mode" data-sort-mode="${opt.id}">${opt.label}</button>`
           )
           .join("")}
+        <span id="inv-count-label" class="muted-sm" style="margin-left:auto">${escapeHtml(invPayload.countLabel)}</span>
       </div>
     `;
 
-    const emptyMsg =
-      appState.inventoryMode === "stash"
-        ? activeList.length > 0
-          ? `第 ${curStashPage + 1} 倉頁目前為空（共享倉庫共有 ${activeList.length}/${stashCap} 件裝備，可切換其他倉頁檢視）。`
-          : "共享倉庫目前為空。可將角色裝備存入此處跨分身通用。"
-        : "背包目前為空。出擊擊殺魔物或哥布林即可獲取戰利品。";
+    const slotOptions = [
+      `<option value="all" ${(appState.invSlotFilter || "all") === "all" ? "selected" : ""}>全部部位</option>`,
+      ...(data.vessels.equipmentSlots || [])
+        .filter((s) => s.id !== "ring2")
+        .map((s) => {
+          const val = s.id === "ring1" ? "ring" : s.id;
+          const lbl = s.id === "ring1" ? "指環" : s.name;
+          return `<option value="${escapeHtml(val)}" ${appState.invSlotFilter === val ? "selected" : ""}>${escapeHtml(lbl)}</option>`;
+        }),
+    ].join("");
 
-    const gridHtml =
-      displayList.length === 0
-        ? `<div class="muted-sm">${emptyMsg}</div>`
-        : `<div class="bag-grid">${displayList
-            .map((item) => {
-              const rc = getItemRarityColor(item);
-              const isUnid = item.identified === false;
-              let isUpgrade = false;
-              if (!isUnid && appState.inventoryMode === "bag") {
-                const slots = data.vessels.equipmentSlots.filter((s) => isSlotCompatible(item.slot, s.id));
-                isUpgrade = slots.some((s) => (item.powerScore || 0) > (char.equipped[s.id]?.powerScore ?? -1));
-              }
-              const isSel = appState.selectedGearItemId === item.id;
-              const cls = getItemCardClasses(item, ["bag-cell", isSel ? "sel" : "", isUnid ? "is-unid" : ""]);
-              return `
-                <button class="${cls}" style="--rc:${rc}" data-action="inspect-item" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(getItemDisplayName(item))}">
-                  ${itemIconHtml(item, "bag-png")}
-                  ${mythicCellBadgeHtml(item)}
-                  ${socketPipsHtml(item.sockets)}
-                  <span class="bag-pwr">${isUnid ? "？" : item.powerScore}</span>
-                  ${isUnid ? `<span class="bag-unid-badge">?</span>` : isUpgrade ? `<span class="bag-up">▲</span>` : ""}
-                  ${item.corrupted ? `<span class="bag-lock">🔒</span>` : ""}
-                </button>
-              `;
-            })
-            .join("")}</div>`;
+    const qualityChips = [
+      { id: "all", label: "全部" },
+      { id: "mythic", label: "暗金" },
+      { id: "runecraft", label: "符文秘鑄" },
+      { id: "set", label: "綠裝" },
+      { id: "rare", label: "黃裝" },
+      { id: "magic", label: "藍裝" },
+      { id: "gray_base", label: "多孔/虛質" },
+      { id: "unidentified", label: "未鑑定" },
+      { id: "corrupted", label: "已侵蝕" },
+    ]
+      .map(
+        (c) =>
+          `<button type="button" class="sort-pill ${(appState.invQualityFilter || "all") === c.id ? "active" : ""}" data-action="set-inv-quality" data-quality="${c.id}">${c.label}</button>`
+      )
+      .join("");
+
+    const filterBarHtml = `
+      <div class="inv-filter-bar">
+        <div class="inv-search-row">
+          <input id="inv-search-input" class="inv-search-input" type="search" value="${escapeHtml(appState.invSearch || "")}" placeholder="搜尋裝備名／底材／套裝／詞綴…" aria-label="搜尋背包與倉庫裝備">
+          <select class="inv-slot-select" data-inv-slot-select aria-label="篩選部位">${slotOptions}</select>
+          ${hasActiveInvFilter() ? `<button type="button" class="btn btn-sm btn-ghost" data-action="clear-inv-filters">清除</button>` : ""}
+        </div>
+        <div class="inv-chip-row">${qualityChips}</div>
+      </div>
+    `;
 
     drawerBody.innerHTML = `
       <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
@@ -2144,13 +2669,14 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         ${
           appState.inventoryMode === "bag"
             ? `<button class="btn btn-sm btn-secondary" data-action="auto-equip-best">一鍵最佳</button>
+               <button class="btn btn-sm btn-sell-gold" data-action="batch-sell-bag" ${sellCandidatesCount > 0 ? "" : "disabled"} title="僅出售已鑑定、未鎖定、非多孔/虛質之白/藍/黃裝">💰 賣白/藍/黃 (${sellCandidatesCount})</button>
                <button class="btn btn-sm btn-secondary" data-action="run-bag-filter">清理</button>`
-            : `<span class="muted-sm">所有分身皆可存取 · ${stashPageCount} 倉頁</span>`
+            : `<span class="muted-sm">所有分身皆可存取 · ${stashPageCount} 倉頁（搜尋篩選會跨全倉）</span>`
         }
       </div>
+      ${filterBarHtml}
       ${sortBarHtml}
-      ${stashPageBarHtml}
-      ${gridHtml}
+      <div id="inv-grid-wrap">${invPayload.html}</div>
     `;
   }
 
@@ -2201,6 +2727,22 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             .map((opt) => {
               const curQ = shared.vfx?.quality || "standard";
               return `<button type="button" class="btn btn-sm ${curQ === opt.id ? "btn-primary" : "btn-ghost"}" data-action="set-vfx-quality" data-quality="${opt.id}" aria-pressed="${curQ === opt.id ? "true" : "false"}">${opt.label}</button>`;
+            })
+            .join("")}
+        </div>
+      </div>
+
+      <div class="section-title">操控模式（桌機滑鼠・帳號共享）</div>
+      <div class="info-card">
+        <div class="muted-sm" style="margin-bottom:6px">WASD／方向鍵始終可用，手機觸控維持浮動搖桿；桌機可選擇按住左鍵朝游標移動。</div>
+        <div class="vfx-quality-bar">
+          ${[
+            { id: "mouse_follow", label: "🖱 滑鼠按住跟隨" },
+            { id: "joystick", label: "🕹 拖曳虛擬搖桿" },
+          ]
+            .map((opt) => {
+              const curM = shared.moveControlMode === "joystick" ? "joystick" : "mouse_follow";
+              return `<button type="button" class="btn btn-sm ${curM === opt.id ? "btn-primary" : "btn-ghost"}" data-action="set-move-mode" data-mode="${opt.id}" aria-pressed="${curM === opt.id ? "true" : "false"}">${opt.label}</button>`;
             })
             .join("")}
         </div>
@@ -3776,7 +4318,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   function renderAll(force = false) {
     const st = appState.state;
     titleOverlay.classList.toggle("active", st === "TITLE");
-    hudOverlay.classList.toggle("active", st === "PLAYING");
+    hudOverlay.classList.toggle("active", st === "PLAYING" || st === "PAUSED");
     levelUpOverlay.classList.toggle("active", st === "LEVEL_UP");
     stageClearOverlay.classList.toggle("active", st === "STAGE_CLEAR");
     gameOverOverlay.classList.toggle("active", st === "GAME_OVER");
@@ -3785,10 +4327,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
 
     if (st === "TITLE") renderTitleView();
     if (st === "TOWN") renderTownView();
-    if (st === "PLAYING") renderHud();
+    if (st === "PLAYING" || st === "PAUSED") renderHud();
     if (st === "LEVEL_UP") renderLevelUp();
     if (st === "STAGE_CLEAR") renderStageClear();
     if (st === "GAME_OVER") renderGameOver();
+    renderPauseOverlay();
+    renderLiveReportPanel();
+    renderStatsModal();
     if (force || appState.drawerOpen) renderDrawer();
   }
 
@@ -3797,7 +4342,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     if (now - lastHudSyncAt >= interval) {
       lastHudSyncAt = now;
       const botOn = Boolean(getShared().bot?.enabled);
-      if (appState.state === "PLAYING") renderHud();
+      if (appState.state === "PLAYING") {
+        renderHud();
+        if (appState.liveReportOpen) renderLiveReportPanel();
+      }
       if (appState.state === "LEVEL_UP" && botOn) renderLevelUp();
       if (appState.state === "STAGE_CLEAR" && botOn) renderStageClear();
       if (appState.state === "GAME_OVER" && botOn) renderGameOver();
@@ -3909,9 +4457,25 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         document.getElementById("portrait-hint")?.classList.add("dismissed");
       } else if (action === "toggle-mute") {
         handlers.onToggleMute?.();
+        if (appState.state === "PAUSED") renderPauseOverlay();
       } else if (action === "set-vfx-quality") {
         handlers.onSetVfxQuality?.(btn.dataset.quality);
-        renderFilterTab();
+        if (appState.drawerOpen && appState.drawerTab === "filter") renderFilterTab();
+        if (appState.state === "PAUSED") renderPauseOverlay();
+      } else if (action === "set-move-mode") {
+        handlers.onSetMoveControlMode?.(btn.dataset.mode);
+        if (appState.drawerOpen && appState.drawerTab === "filter") renderFilterTab();
+        if (appState.state === "PAUSED") renderPauseOverlay();
+      } else if (action === "toggle-pause") {
+        handlers.onTogglePause?.();
+      } else if (action === "resume-run") {
+        handlers.onResumeRun?.();
+      } else if (action === "toggle-live-report") {
+        handlers.onToggleLiveReport?.();
+      } else if (action === "open-stats-modal") {
+        handlers.onOpenStatsModal?.();
+      } else if (action === "close-stats-modal") {
+        handlers.onCloseStatsModal?.();
       } else if (action === "toggle-create-char") {
         appState.createCharOpen = !appState.createCharOpen;
         appState.pendingDeleteCharId = null;
@@ -4190,11 +4754,51 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           const item = list.splice(idx, 1)[0];
           salvageItemIntoPersistent(appState.persistent, item, appState.data);
           sortInventoryItems(list, getShared().inventorySortMode || "rarity", appState.data);
+          appState.pendingSellConfirmId = null;
           handlers.onSave?.();
           showToast(`已拆解「${getItemDisplayName(item)}」。`, "info");
           if (appState.state === "TOWN") renderTownView();
           renderGearTab();
         }
+      } else if (action === "sell-item") {
+        const itemId = btn.dataset.itemId;
+        const loc = btn.dataset.location || "bag";
+        const needConfirm = btn.dataset.confirmReq === "1";
+        if (needConfirm && appState.pendingSellConfirmId !== itemId) {
+          appState.pendingSellConfirmId = itemId;
+          showToast("高階裝備！再按一次「確認出售」即可賣出換金幣。", "warn");
+          renderGearTab();
+          return;
+        }
+        const res = handlers.onSellItem?.(itemId, loc);
+        appState.pendingSellConfirmId = null;
+        if (res?.ok) {
+          audio?.playShrine?.();
+          showToast(`💰 已出售「${getItemDisplayName(res.item)}」，獲得 +◎${res.gold} 金幣！`, "info");
+          if (appState.state === "TOWN") renderTownView();
+          renderGearTab();
+        }
+      } else if (action === "batch-sell-bag") {
+        const res = handlers.onBatchSellBag?.();
+        appState.pendingSellConfirmId = null;
+        if (res && res.soldCount > 0) {
+          showToast(`💰 已出售 ${res.soldCount} 件白/藍/黃裝，獲得 +◎${res.totalGold} 金幣（已保護高階／多孔／未鑑定裝）。`, "info");
+          if (appState.state === "TOWN") renderTownView();
+        } else {
+          showToast("背包中無可一鍵出售的已鑑定白/藍/黃裝。", "info");
+        }
+        renderGearTab();
+      } else if (action === "set-compare-ring") {
+        appState.compareRingSlot = btn.dataset.slot === "ring2" ? "ring2" : "ring1";
+        renderGearTab();
+      } else if (action === "set-inv-quality") {
+        appState.invQualityFilter = btn.dataset.quality || "all";
+        renderGearTab();
+      } else if (action === "clear-inv-filters") {
+        appState.invSearch = "";
+        appState.invSlotFilter = "all";
+        appState.invQualityFilter = "all";
+        renderGearTab();
       } else if (action === "run-bag-filter") {
         const res = runFilterOnBag(appState.persistent, appState.data);
         handlers.onSave?.();
@@ -4566,6 +5170,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         appState.selectedSunderRuneId = target.value;
         forge.cancelPending();
         renderForgeTab();
+      } else if (target.dataset.invSlotSelect !== undefined) {
+        appState.invSlotFilter = target.value || "all";
+        renderGearTab();
       } else if (target.dataset.fearTierInput !== undefined) {
         handlers.onSetFearTier?.(Number(target.value));
         renderTownView();
@@ -4590,6 +5197,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const target = ev.target;
       if (target.id === "new-char-name") {
         newCharNameDraft = target.value;
+      } else if (target.id === "inv-search-input") {
+        appState.invSearch = target.value;
+        updateInvGridOnly();
       } else if (target.dataset.botRange === "potionHpThreshold") {
         getShared().bot.potionHpThreshold = Number(target.value) / 100;
         handlers.onSave?.();
@@ -4598,6 +5208,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         handlers.onSetVolume?.(Number(target.value) / 100);
         const labelStrong = target.parentElement?.querySelector("strong");
         if (labelStrong) labelStrong.textContent = `${target.value}%`;
+        if (appState.state === "PAUSED") {
+          const pauseLabel = pauseOverlay?.querySelector("[data-audio-range='volume']")?.parentElement?.querySelector("strong");
+          if (pauseLabel) pauseLabel.textContent = `${target.value}%`;
+        }
       }
     });
 

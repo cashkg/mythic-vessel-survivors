@@ -27,6 +27,7 @@ import { getCharacterBonusSkillPoints, getCharacterQuestBonuses } from "./quests
 export const GAME_STATES = Object.freeze({
   TITLE: "TITLE",
   PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
   LEVEL_UP: "LEVEL_UP",
   STAGE_CLEAR: "STAGE_CLEAR",
   GAME_OVER: "GAME_OVER",
@@ -35,7 +36,8 @@ export const GAME_STATES = Object.freeze({
 
 export const ALLOWED_TRANSITIONS = Object.freeze({
   [GAME_STATES.TITLE]: [GAME_STATES.PLAYING, GAME_STATES.TOWN],
-  [GAME_STATES.PLAYING]: [GAME_STATES.LEVEL_UP, GAME_STATES.STAGE_CLEAR, GAME_STATES.GAME_OVER, GAME_STATES.TOWN],
+  [GAME_STATES.PLAYING]: [GAME_STATES.PAUSED, GAME_STATES.LEVEL_UP, GAME_STATES.STAGE_CLEAR, GAME_STATES.GAME_OVER, GAME_STATES.TOWN],
+  [GAME_STATES.PAUSED]: [GAME_STATES.PLAYING, GAME_STATES.TOWN, GAME_STATES.TITLE],
   [GAME_STATES.LEVEL_UP]: [GAME_STATES.PLAYING, GAME_STATES.STAGE_CLEAR, GAME_STATES.GAME_OVER, GAME_STATES.TOWN],
   [GAME_STATES.STAGE_CLEAR]: [GAME_STATES.TOWN, GAME_STATES.PLAYING],
   [GAME_STATES.GAME_OVER]: [GAME_STATES.TOWN, GAME_STATES.PLAYING],
@@ -131,6 +133,7 @@ export function createCharacter(bloodlineId, customName, data) {
     fearRealm: {
       unlocked: false,
       highestClearedTier: 0,
+      unlockedTier: 1,
       selectedTier: 1,
       autoPushNext: true,
     },
@@ -164,6 +167,7 @@ export function createInitialSharedState(data) {
     currencies,
     stash: [],
     inventorySortMode: "rarity",
+    moveControlMode: "mouse_follow",
     runes,
     charmBag,
     codex: {
@@ -191,6 +195,8 @@ export function createInitialSharedState(data) {
       itemsKept: 0,
       itemsSalvaged: 0,
       itemsIdentified: 0,
+      itemsSold: 0,
+      goldFromSales: 0,
       setsFound: 0,
       mythicsFound: 0,
       runesFound: 0,
@@ -1249,6 +1255,131 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   return { ...b, effectiveLevel: level, synergyBonus, branchBonus, critChance };
 }
 
+export function computeEffectiveDefenseSummary(persistent, run, data) {
+  const char = getActiveCharacter(persistent);
+  const stats = run?.heroStats || computeHeroStats(persistent, run, data);
+  const rules = data?.vessels?.combatRules || { maxArmorReduction: 0.75, armorConstant: 120 };
+  const isFear = run ? run.mode === "fear" : false;
+  const diffCfg = isFear
+    ? data?.realms?.fearRealm || {}
+    : getDifficultyDef(run?.difficultyId || char?.selectedDifficultyId || "mortal", data);
+  const diffLabel = isFear
+    ? `恐懼領域 T${run.fearTier || 1}`
+    : diffCfg?.name || "凡塵";
+
+  const armor = Math.max(0, Number(stats.armor) || 0);
+  const rawArmorMit = Math.min(rules.maxArmorReduction ?? 0.75, armor / (armor + (rules.armorConstant || 120)));
+  const rawPenalty = Math.max(0, Number(run?.armorReductionPenalty ?? diffCfg?.armorReductionPenalty ?? 0));
+  const armorPenaltyResist = Math.max(0, Number(stats.armorPenaltyResist) || 0);
+  const effPenalty = Math.max(0, rawPenalty - armorPenaltyResist);
+  const effectiveArmorMit = Math.max(0, rawArmorMit - effPenalty);
+
+  const rawLeechPct = Math.max(0, Number(stats.lifeLeechPct) || 0);
+  const leechEfficiency = Math.max(0, Math.min(1, Number(run?.leechEfficiency ?? diffCfg?.leechEfficiency ?? 1)));
+  const effectiveLeechPct = rawLeechPct * leechEfficiency;
+
+  return {
+    diffLabel,
+    maxHp: Math.round(stats.maxHp || 1),
+    armor: Math.round(armor),
+    rawArmorMit,
+    rawArmorPenalty: rawPenalty,
+    armorPenaltyResist,
+    effectiveArmorPenalty: effPenalty,
+    effectiveArmorMit,
+    damageReductionPct: Math.min(0.75, Math.max(0, Number(stats.damageReductionPct) || 0)),
+    playerDamageTakenPct: Math.max(0, Number(stats.playerDamageTakenPct) || 0),
+    rawLeechPct,
+    leechEfficiency,
+    effectiveLeechPct,
+    lifeOnKill: Math.round(stats.lifeOnKill || 0),
+    hpRegen: Number((stats.hpRegen || 0).toFixed(1)),
+    moveSpeed: Math.round(stats.moveSpeed || 0),
+    statusResist: Math.min(0.85, Math.max(-0.36, Number(stats.statusResist) || 0)),
+    statusImmune: Boolean(stats.statusImmune),
+    sunderByElement: stats.sunderByElement || {},
+  };
+}
+
+export function estimateHeroDpsSummary(persistent, run, data) {
+  const char = getActiveCharacter(persistent);
+  const stats = run?.heroStats || computeHeroStats(persistent, run, data);
+  const critMultBase = Math.max(1, Number(stats.critDamage) || 1.6);
+  const skillEntries = run?.skills?.length
+    ? run.skills.map((s) => ({ id: s.id, level: s.level || 1 }))
+    : getEquippedActiveSkillIds(char, data).map((id) => ({ id, level: char?.treeRanks?.[id] || 1 }));
+
+  const skills = [];
+  let totalEstimatedDps = 0;
+
+  for (const entry of skillEntries) {
+    const def = data?.maps?.skills?.get(entry.id);
+    if (!def) continue;
+    const p = getEffectiveSkillParams(def, entry.level || 1, stats, data, char?.treeRanks || null);
+    const critChance = Math.max(0, Math.min(1, Number(p.critChance) || 0));
+    const expCrit = 1 + critChance * (critMultBase - 1);
+    const echoMult = 1 + Math.max(0, Math.min(1, Number(stats.burstEchoChance) || 0)) * 0.6;
+    let estDps = 0;
+
+    if (def.pattern === "orbit") {
+      const cnt = Math.max(1, Number(p.count) || 1);
+      const hitCd = Math.max(0.15, Number(p.hitCooldown) || 0.45);
+      estDps = ((Number(p.damage) || 0) * expCrit * cnt) / Math.max(0.35, hitCd * 1.6);
+    } else if (def.pattern === "burst") {
+      const cd = Math.max(0.25, Number(p.cooldown) || 2.0);
+      const hits = Math.max(1, Number(p.bolts) || Number(p.petals) || 1);
+      estDps = ((Number(p.damage) || 0) * expCrit * Math.min(6, hits * 0.5 + 0.5) * echoMult) / cd;
+    } else if (def.pattern === "channel") {
+      const dur = Math.max(0.2, Number(p.duration) || 1.2);
+      const cd = Math.max(0.2, Number(p.cooldown) || 2.0);
+      const tick = Math.max(0.08, Number(p.tickInterval) || 0.2);
+      const dmgPerCycle = (Number(p.damagePerTick) || Number(p.damage) || 0) * (dur / tick) * expCrit;
+      estDps = dmgPerCycle / (dur + cd);
+    } else if (def.pattern === "projectile") {
+      const cd = Math.max(0.15, Number(p.cooldown) || 1.0);
+      const cnt = Math.max(1, Number(p.count) || 1);
+      estDps = ((Number(p.damage) || 0) * expCrit * Math.min(6, 0.75 + cnt * 0.35)) / cd;
+    } else if (def.pattern === "domain") {
+      const dur = Math.max(0.5, Number(p.duration) || 3.0);
+      const cd = Math.max(dur * 0.5, Number(p.cooldown) || 4.0);
+      const tick = Math.max(0.1, Number(p.tickInterval) || 0.45);
+      const total = ((Number(p.damage) || 0) * (dur / tick) + (Number(p.finalBoomDmg) || 0)) * expCrit;
+      estDps = total / cd;
+    } else if (def.pattern === "minion") {
+      const cnt = Math.max(1, Number(p.count) || 1);
+      const atkCd = Math.max(0.25, Number(p.attackCooldown) || 1.0);
+      estDps = ((Number(p.damage) || 0) * expCrit * cnt) / atkCd;
+    } else if (def.pattern === "dash_strike") {
+      const cd = Math.max(0.4, Number(p.cooldown) || 3.0);
+      estDps = ((Number(p.damage) || 0) * expCrit * 1.5) / cd;
+    } else if (def.pattern === "tether") {
+      const tick = Math.max(0.15, Number(p.tickInterval) || 0.35);
+      const links = Math.max(1, Number(p.maxLinks) || 2);
+      estDps = ((Number(p.damage) || 0) * expCrit * Math.min(4, links * 0.65)) / tick;
+    } else if (def.pattern === "buff") {
+      const cd = Math.max(1.5, Number(p.cooldown) || 8.0);
+      estDps = ((Number(p.damage) || 0) * expCrit) / cd;
+    }
+
+    const safeDps = Number.isFinite(estDps) ? Math.max(0, Math.round(estDps)) : 0;
+    totalEstimatedDps += safeDps;
+    skills.push({
+      id: def.id,
+      name: def.name,
+      pattern: def.pattern,
+      effectiveLevel: Math.max(1, Math.round(Number(p.effectiveLevel) || entry.level || 1)),
+      estDps: safeDps,
+      color: def.color || "#facc15",
+    });
+  }
+
+  skills.sort((a, b) => b.estDps - a.estDps);
+  return {
+    totalEstimatedDps: Math.max(0, Math.round(totalEstimatedDps)),
+    skills,
+  };
+}
+
 export function getDifficultyDef(diffId, data) {
   return data.maps.difficulties?.get(diffId) || data.maps.difficultyOrder?.[0] || {
     id: "mortal", name: "凡塵", shortName: "凡", color: "#94a3b8",
@@ -1437,6 +1568,32 @@ export function createFearRunStage(tier, data, rng = Math.random, charLevel = 1)
   };
 }
 
+export function getFearMaxUnlockedTier(char) {
+  const fr = char?.fearRealm;
+  if (!fr) return 1;
+  if (fr.unlockedTier !== undefined && fr.unlockedTier !== null && Number.isFinite(Number(fr.unlockedTier))) {
+    return Math.max(1, Math.round(Number(fr.unlockedTier)));
+  }
+  return Math.max(1, Math.round(Number(fr.highestClearedTier) || 0) + 1);
+}
+
+export function recordFearDeathPenalty(char, run) {
+  if (!char || !run || run.mode !== "fear" || !char.fearRealm) {
+    return { dropped: false, attemptTier: 0, prevUnlocked: 1, nextUnlocked: 1, highestClearedTier: char?.fearRealm?.highestClearedTier || 0 };
+  }
+  const curUnlocked = getFearMaxUnlockedTier(char);
+  const attemptTier = Math.max(1, Math.round(Number(run.fearTier) || 1));
+  const highestClearedTier = Math.max(0, Math.round(Number(char.fearRealm.highestClearedTier) || 0));
+  if (attemptTier >= curUnlocked && curUnlocked > 1) {
+    const nextUnlocked = Math.max(1, curUnlocked - 1);
+    char.fearRealm.unlockedTier = nextUnlocked;
+    char.fearRealm.selectedTier = Math.max(1, Math.min(Number(char.fearRealm.selectedTier) || 1, nextUnlocked));
+    return { dropped: true, attemptTier, prevUnlocked: curUnlocked, nextUnlocked, highestClearedTier };
+  }
+  char.fearRealm.unlockedTier = curUnlocked;
+  return { dropped: false, attemptTier, prevUnlocked: curUnlocked, nextUnlocked: curUnlocked, highestClearedTier };
+}
+
 export function recordStageClearProgress(char, run, data) {
   const result = {
     unlockedStageId: null,
@@ -1444,6 +1601,9 @@ export function recordStageClearProgress(char, run, data) {
     unlockedFearRealm: false,
     unlockedActiveSlots: null,
     nextFearTier: null,
+    fearTierDelta: null,
+    fearUnlockedTier: null,
+    fearClearTimeSec: null,
     isFirstClear: false,
     isFearTierBreakthrough: false,
   };
@@ -1451,20 +1611,33 @@ export function recordStageClearProgress(char, run, data) {
   const prevSlots = getMaxActiveSkillSlots(char, data);
 
   if (run.mode === "fear") {
-    if (!char.fearRealm) char.fearRealm = { unlocked: true, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
+    if (!char.fearRealm) {
+      char.fearRealm = { unlocked: true, highestClearedTier: 0, unlockedTier: 1, selectedTier: 1, autoPushNext: true };
+    }
+    char.fearRealm.unlockedTier = getFearMaxUnlockedTier(char);
     const clearedTier = Math.max(1, Math.round(run.fearTier || 1));
     if (clearedTier > (char.fearRealm.highestClearedTier || 0)) {
       char.fearRealm.highestClearedTier = clearedTier;
       result.isFearTierBreakthrough = true;
     }
-    const maxSel = (char.fearRealm.highestClearedTier || 0) + 1;
+
+    const hasElapsed = run.elapsed !== undefined && run.elapsed !== null && Number.isFinite(Number(run.elapsed));
+    const clearSec = hasElapsed ? Math.max(0, Number(run.elapsed)) : null;
+    const tierDelta = !hasElapsed ? 1 : clearSec <= 180 ? 2 : clearSec <= 300 ? 1 : 0;
+
+    if (tierDelta > 0) {
+      char.fearRealm.unlockedTier = Math.max(char.fearRealm.unlockedTier, clearedTier + tierDelta);
+    }
+    const maxSel = char.fearRealm.unlockedTier;
     if (char.fearRealm.autoPushNext) {
-      char.fearRealm.selectedTier = Math.min(maxSel, clearedTier + 1);
-      result.nextFearTier = char.fearRealm.selectedTier;
+      char.fearRealm.selectedTier = Math.min(maxSel, Math.max(clearedTier, clearedTier + tierDelta));
     } else {
       char.fearRealm.selectedTier = Math.min(maxSel, clearedTier);
-      result.nextFearTier = char.fearRealm.selectedTier;
     }
+    result.nextFearTier = char.fearRealm.selectedTier;
+    result.fearTierDelta = tierDelta;
+    result.fearUnlockedTier = maxSel;
+    result.fearClearTimeSec = clearSec;
     return result;
   }
 
@@ -1495,8 +1668,11 @@ export function recordStageClearProgress(char, run, data) {
   if (frReq && !char.fearRealm?.unlocked) {
     const reqProg = getCharDifficultyProgress(char, frReq.difficultyId, data);
     if (reqProg.clearedStageIds.includes(frReq.stageId)) {
-      if (!char.fearRealm) char.fearRealm = { unlocked: true, highestClearedTier: 0, selectedTier: 1, autoPushNext: true };
+      if (!char.fearRealm) {
+        char.fearRealm = { unlocked: true, highestClearedTier: 0, unlockedTier: 1, selectedTier: 1, autoPushNext: true };
+      }
       char.fearRealm.unlocked = true;
+      char.fearRealm.unlockedTier = getFearMaxUnlockedTier(char);
       result.unlockedFearRealm = true;
     }
   }
@@ -1710,6 +1886,12 @@ export function createRunState(persistent, stageId, data, options = {}) {
     goblinsKilled: 0,
     shrinesUsed: 0,
     damageDealt: 0,
+    damageBySource: {},
+    recentDamageTaken: [],
+    killerInfo: null,
+    notableDrops: [],
+    liveDps: 0,
+    fearDeathPenalty: null,
     goldEarned: 0,
     itemsKept: 0,
     itemsSalvaged: 0,
@@ -1939,6 +2121,13 @@ export function createAppState(persistent, data, options = {}) {
     codexSubTab: "runewords",
     createCharOpen: false,
     pendingDeleteCharId: null,
+    invSearch: "",
+    invSlotFilter: "all",
+    invQualityFilter: "all",
+    compareRingSlot: "ring1",
+    liveReportOpen: false,
+    statsModalOpen: false,
+    pendingSellConfirmId: null,
   };
 }
 
