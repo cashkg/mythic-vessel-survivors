@@ -57,7 +57,7 @@ function safeNum(v, fallback = 0) {
 }
 
 export function getVfxProfile(appState, run = null) {
-  const rawQ = appState?.persistent?.shared?.vfx?.quality;
+  const rawQ = appState?._effectiveVfxQuality || appState?.persistent?.shared?.vfx?.quality;
   const quality = VFX_QUALITIES.includes(rawQ) ? rawQ : "standard";
   const load = run
     ? (run.playerProjectiles?.length || 0) + (run.effects?.length || 0) + (run.domains?.length || 0) * 2
@@ -69,7 +69,7 @@ export function getVfxProfile(appState, run = null) {
     crowded,
     load,
     alphaScale: crowded ? baseAlpha * 0.72 : baseAlpha,
-    allowShadow: quality === "high" && load <= 24,
+    allowShadow: false,
     sparkCap: quality === "high" ? 56 : quality === "low" ? 12 : 32,
     afterimageCap: quality === "high" ? 16 : quality === "low" ? 4 : 10,
     trailScale: quality === "high" ? 1.0 : quality === "low" ? 0.45 : 0.78,
@@ -494,9 +494,14 @@ export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile
   ctx.save();
   ctx.translate(pt.x, pt.y);
   ctx.globalAlpha = Math.min(1, aScale + 0.12);
-  if (profile?.allowShadow) {
-    ctx.shadowColor = col;
-    ctx.shadowBlur = 7;
+  if (profile?.quality !== "low") {
+    ctx.save();
+    ctx.globalAlpha *= 0.24;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(4, r * 1.45), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   const sprite = pr.sprite ? assets?.get?.(pr.sprite) : null;
@@ -2452,9 +2457,14 @@ export function drawBossProjectile(ctx, pt, p, ambientTime, vfxProfile = null) {
 
   ctx.save();
   ctx.translate(pt.x, pt.y);
-  if (typeof vfxProfile?.blurScale === "undefined" || vfxProfile.blurScale > 0) {
-    ctx.shadowColor = primary;
-    ctx.shadowBlur = 9;
+  if (vfxProfile?.quality !== "low") {
+    ctx.save();
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = primary;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
 
   if (shape === "ice_shard") {

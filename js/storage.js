@@ -106,9 +106,12 @@ function sanitizeAudio(rawAudio, data) {
 function sanitizeVfx(rawVfx, data) {
   const fallback = data.vessels.vfxDefaults?.quality || "standard";
   const allowed = new Set(["high", "standard", "low"]);
+  const allowedDmg = new Set(["off", "crit", "all"]);
   const v = rawVfx && typeof rawVfx === "object" ? rawVfx : {};
   return {
     quality: allowed.has(v.quality) ? v.quality : fallback,
+    damageNumbers: allowedDmg.has(v.damageNumbers) ? v.damageNumbers : "off",
+    autoScale: typeof v.autoScale === "boolean" ? v.autoScale : true,
   };
 }
 

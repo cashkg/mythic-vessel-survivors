@@ -115,9 +115,26 @@ async function bootstrap() {
   window.addEventListener("pointerdown", unlockOnce, { passive: true });
   window.addEventListener("keydown", unlockOnce, { passive: true });
 
-  function persist() {
+  let saveDirty = false;
+  let suppressPersistDepth = 0;
+
+  function persist(forceNow = false) {
+    if (!forceNow && (suppressPersistDepth > 0 || appState.state === GAME_STATES.PLAYING)) {
+      saveDirty = true;
+      return;
+    }
     saveGame(appState.persistent);
+    saveDirty = false;
   }
+
+  function flushPersist() {
+    if (saveDirty) persist(true);
+  }
+
+  window.addEventListener("pagehide", flushPersist);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushPersist();
+  });
 
   function recordLootEvent(label, rarity = null) {
     if (!appState.run) return;
@@ -278,8 +295,11 @@ async function bootstrap() {
     appState.waypointOpen = false;
     appState.liveReportOpen = false;
     appState.statsModalOpen = false;
+    appState._effectiveVfxQuality = null;
+    appState._autoPausedByDrawer = false;
+    appState.pendingRetreatConfirm = false;
     transitionState(appState, GAME_STATES.PLAYING);
-    persist();
+    persist(true);
     ui.renderAll(true);
   }
 
@@ -323,7 +343,9 @@ async function bootstrap() {
     if (appState.state !== GAME_STATES.PLAYING) return;
     markPauseStart(appState.run);
     combat.clearInputs();
+    appState.pendingRetreatConfirm = false;
     transitionState(appState, GAME_STATES.PAUSED);
+    persist(true);
     ui.renderAll(true);
   }
 
@@ -331,6 +353,8 @@ async function bootstrap() {
     if (appState.state !== GAME_STATES.PAUSED) return;
     markPauseEnd(appState.run);
     appState.statsModalOpen = false;
+    appState._autoPausedByDrawer = false;
+    appState.pendingRetreatConfirm = false;
     transitionState(appState, GAME_STATES.PLAYING);
     ui.renderAll(true);
   }
@@ -365,8 +389,13 @@ async function bootstrap() {
     if (isQuestDrop) {
       ui.showToast("✦ 首殺任務掉落生效！大首領與通關寶箱已剔除雜物並大幅提升暗金／套裝機率！", "mythic");
     }
-    for (const drop of clearDrops) {
-      handleLootPickup(drop);
+    suppressPersistDepth += 1;
+    try {
+      for (const drop of clearDrops) {
+        handleLootPickup(drop);
+      }
+    } finally {
+      suppressPersistDepth = Math.max(0, suppressPersistDepth - 1);
     }
 
     const summary = finalizeRunSummary(run, "CLEARED", char, appState.persistent);
@@ -438,8 +467,10 @@ async function bootstrap() {
       }
     }
 
+    appState._autoPausedByDrawer = false;
+    appState.pendingRetreatConfirm = false;
     transitionState(appState, GAME_STATES.STAGE_CLEAR);
-    persist();
+    persist(true);
     ui.renderAll(true);
   }
 
@@ -449,6 +480,8 @@ async function bootstrap() {
     markPauseEnd(run);
     combat.clearInputs();
     appState.statsModalOpen = false;
+    appState._autoPausedByDrawer = false;
+    appState.pendingRetreatConfirm = false;
     if (run) {
       run.fearDeathPenalty = recordFearDeathPenalty(char, run);
       if (run.fearDeathPenalty?.dropped) {
@@ -470,7 +503,7 @@ async function bootstrap() {
       }
     }
     transitionState(appState, GAME_STATES.GAME_OVER);
-    persist();
+    persist(true);
     ui.renderAll(true);
   }
 
@@ -536,8 +569,24 @@ async function bootstrap() {
       startRun(null, { mode: "fear", fearTier: tier });
     },
     onTogglePause: () => {
+      appState._autoPausedByDrawer = false;
       if (appState.state === GAME_STATES.PLAYING) pauseRun();
       else if (appState.state === GAME_STATES.PAUSED) resumeRun();
+    },
+    onEnsurePausedForDrawer: () => {
+      if (appState.state === GAME_STATES.PLAYING) {
+        appState._autoPausedByDrawer = true;
+        pauseRun();
+      }
+    },
+    onCloseDrawerResumeIfAuto: () => {
+      if (appState._autoPausedByDrawer && appState.state === GAME_STATES.PAUSED) {
+        appState._autoPausedByDrawer = false;
+        resumeRun();
+        return true;
+      }
+      appState._autoPausedByDrawer = false;
+      return false;
     },
     onResumeRun: () => resumeRun(),
     onToggleLiveReport: () => {
@@ -766,18 +815,23 @@ async function bootstrap() {
       combat.clearInputs();
       appState.liveReportOpen = false;
       appState.statsModalOpen = false;
+      appState._autoPausedByDrawer = false;
+      appState.pendingRetreatConfirm = false;
       transitionState(appState, GAME_STATES.TOWN);
       if (ladderClient.getState().signedIn && ladderClient.getPendingCount() > 0) {
         ladderClient.flushPendingQueue().catch(() => {});
       }
-      persist();
+      persist(true);
       ui.renderAll(true);
     },
     onBackTitle: () => {
       forge.cancelPending();
       appState.run = null;
       appState.pendingDeleteCharId = null;
+      appState._autoPausedByDrawer = false;
+      appState.pendingRetreatConfirm = false;
       transitionState(appState, GAME_STATES.TITLE);
+      persist(true);
       ui.renderAll(true);
     },
     onDrinkPotion: () => {
@@ -817,11 +871,28 @@ async function bootstrap() {
     onSetVfxQuality: (quality) => {
       const allowed = ["high", "standard", "low"];
       const next = allowed.includes(quality) ? quality : "standard";
-      if (!appState.persistent.shared.vfx) appState.persistent.shared.vfx = { quality: next };
+      if (!appState.persistent.shared.vfx) appState.persistent.shared.vfx = { quality: next, damageNumbers: "off", autoScale: true };
       else appState.persistent.shared.vfx.quality = next;
+      appState._effectiveVfxQuality = null;
       persist();
       const label = next === "high" ? "華麗" : next === "low" ? "精簡" : "標準";
       ui.showToast(`視覺特效強度已設為「${label}」`, "info");
+    },
+    onSetDamageNumbers: (mode) => {
+      const clean = ["off", "crit", "all"].includes(mode) ? mode : "off";
+      if (!appState.persistent.shared.vfx) appState.persistent.shared.vfx = { quality: "standard", damageNumbers: clean, autoScale: true };
+      else appState.persistent.shared.vfx.damageNumbers = clean;
+      persist();
+      const label = clean === "all" ? "全部顯示" : clean === "crit" ? "僅暴擊" : "關閉（最流暢）";
+      ui.showToast(`怪物傷害跳字已設為「${label}」`, "info");
+    },
+    onSetVfxAutoScale: (enabled) => {
+      const next = Boolean(enabled);
+      if (!appState.persistent.shared.vfx) appState.persistent.shared.vfx = { quality: "standard", damageNumbers: "off", autoScale: next };
+      else appState.persistent.shared.vfx.autoScale = next;
+      if (!next) appState._effectiveVfxQuality = null;
+      persist();
+      ui.showToast(next ? "已開啟「低幀率自動降特效」" : "已關閉「低幀率自動降特效」", "info");
     },
     onCreateCharacter: (bloodlineId, customName) => {
       const res = addCharacter(appState.persistent, bloodlineId, customName, data);
@@ -1200,14 +1271,20 @@ async function bootstrap() {
     } else if (appState.statsModalOpen) {
       appState.statsModalOpen = false;
       ui.renderAll(false);
+    } else if (appState.drawerOpen) {
+      appState.drawerOpen = false;
+      forge.cancelPending();
+      if (!handlers.onCloseDrawerResumeIfAuto()) {
+        ui.renderAll(false);
+      }
+    } else if (appState.waypointOpen) {
+      appState.waypointOpen = false;
+      ui.renderAll(false);
     } else if (appState.state === GAME_STATES.PLAYING) {
       pauseRun();
     } else if (appState.state === GAME_STATES.PAUSED) {
+      appState.pendingRetreatConfirm = false;
       resumeRun();
-    } else if (appState.drawerOpen || appState.waypointOpen) {
-      appState.drawerOpen = false;
-      appState.waypointOpen = false;
-      ui.renderAll(false);
     }
   };
   combat._onToggleLiveReport = () => {
@@ -1445,6 +1522,11 @@ async function bootstrap() {
         : null,
   };
 
+  let staticCanvasKey = "";
+  window.addEventListener("resize", () => {
+    staticCanvasKey = "";
+  });
+
   let lastTs = performance.now();
   function frame(ts) {
     const rawDt = (ts - lastTs) / 1000;
@@ -1515,7 +1597,24 @@ async function bootstrap() {
       onEventNotice: (msg, tone) => ui.showToast(msg, tone || "info"),
     });
 
-    combat.render(appState);
+    if (appState.state === GAME_STATES.TOWN) {
+      staticCanvasKey = "";
+    } else if (
+      (appState.state === GAME_STATES.PLAYING &&
+        !appState.drawerOpen &&
+        !appState.statsModalOpen &&
+        !appState.ladderModalOpen) ||
+      appState.state === GAME_STATES.TITLE
+    ) {
+      staticCanvasKey = "";
+      combat.render(appState);
+    } else {
+      const nextKey = `${appState.state}|${appState.run?.runId || ""}|${Math.round((appState.run?.elapsed || 0) * 10)}|${combat.width}x${combat.height}`;
+      if (staticCanvasKey !== nextKey) {
+        staticCanvasKey = nextKey;
+        combat.render(appState);
+      }
+    }
     ui.tick(ts);
     requestAnimationFrame(frame);
   }

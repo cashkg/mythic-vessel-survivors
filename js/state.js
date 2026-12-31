@@ -187,6 +187,8 @@ export function createInitialSharedState(data) {
     },
     vfx: {
       quality: data.vessels.vfxDefaults?.quality || "standard",
+      damageNumbers: "off",
+      autoScale: true,
     },
     stats: {
       runsStarted: 0,

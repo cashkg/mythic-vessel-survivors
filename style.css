@@ -32,9 +32,9 @@ html, body {
 .overlay {
   position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
   padding: calc(14px + var(--safe-top)) calc(12px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(12px + var(--safe-left));
-  background: rgba(2, 6, 16, 0.44); backdrop-filter: blur(2px); z-index: 20;
+  background: rgba(3, 7, 18, 0.84); z-index: 20;
 }
-#title-overlay { background: linear-gradient(180deg, rgba(2,6,16,0.08) 0%, rgba(2,6,16,0.18) 42%, rgba(2,6,16,0.68) 100%); backdrop-filter: none; align-items: flex-end; padding-bottom: calc(24px + var(--safe-bottom)); }
+#title-overlay { background: linear-gradient(180deg, rgba(2,6,16,0.08) 0%, rgba(2,6,16,0.18) 42%, rgba(2,6,16,0.72) 100%); align-items: flex-end; padding-bottom: calc(24px + var(--safe-bottom)); }
 .overlay.active, .overlay.open { display: flex; }
 .overlay-scroll { overflow-y: auto; align-items: flex-start; }
 .modal-top { z-index: 45; background: rgba(2, 6, 16, 0.78); }
@@ -816,14 +816,10 @@ html, body {
 }
 .is-unid {
   border-style: dashed !important;
-  animation: unidShimmer 1.8s ease-in-out infinite alternate;
+  border-color: rgba(248, 250, 252, 0.72) !important;
 }
-.is-unid-ico { opacity: 0.62; filter: grayscale(0.45) contrast(1.1); }
+.is-unid-ico { opacity: 0.68; }
 .is-unid-card { border-style: dashed !important; }
-@keyframes unidShimmer {
-  from { filter: brightness(0.95); }
-  to { filter: brightness(1.16); }
-}
 .bag-unid-badge {
   position: absolute;
   right: 2px;
@@ -2909,55 +2905,24 @@ button.boss-portrait-stage:active {
               互動式 2.5D 降神營地與界域傳送陣選關視窗
    ============================================================ */
 
-@keyframes mythicFrameBreathe {
-  0%, 100% {
-    filter: brightness(1);
-    box-shadow:
-      inset 0 0 0 1.5px rgba(254, 240, 138, 0.58),
-      inset 0 0 14px rgba(245, 158, 11, 0.52),
-      0 0 11px rgba(245, 158, 11, 0.72),
-      0 0 22px rgba(217, 119, 6, 0.34);
-  }
-  50% {
-    filter: brightness(1.06);
-    box-shadow:
-      inset 0 0 0 1.5px rgba(254, 249, 195, 0.85),
-      inset 0 0 18px rgba(251, 191, 36, 0.68),
-      0 0 16px rgba(251, 191, 36, 0.9),
-      0 0 28px rgba(217, 119, 6, 0.48);
-  }
-}
-
-@keyframes tc87FrameBreathe {
-  0%, 100% {
-    box-shadow:
-      inset 0 0 0 1.5px rgba(232, 121, 249, 0.82),
-      inset 0 0 16px rgba(192, 132, 252, 0.58),
-      0 0 13px rgba(250, 204, 21, 0.82),
-      0 0 24px rgba(192, 132, 252, 0.6);
-  }
-  50% {
-    box-shadow:
-      inset 0 0 0 1.5px rgba(253, 224, 71, 0.92),
-      inset 0 0 20px rgba(216, 180, 254, 0.72),
-      0 0 18px rgba(253, 224, 71, 0.96),
-      0 0 32px rgba(217, 70, 239, 0.76);
-  }
-}
-
-/* 暗金神話（vivid amber-gold double border, sharply distinct from yellow rare） */
+/* 暗金神話（靜態高對比雙層琥珀金框，選中才發光，零動畫耗能） */
 .bag-cell.is-mythic,
 .pd-slot.is-mythic,
 .inspect-icon-frame.is-mythic {
   position: relative;
   border: 2.5px solid #fbbf24 !important;
+  box-shadow: inset 0 0 0 1.5px rgba(254, 240, 138, 0.72);
   background: radial-gradient(
     circle at 50% 35%,
     rgba(251, 191, 36, 0.34),
     rgba(146, 64, 14, 0.46) 58%,
     rgba(18, 9, 4, 0.96)
   ) !important;
-  animation: mythicFrameBreathe 2.8s ease-in-out infinite;
+}
+
+.bag-cell.is-mythic.sel,
+.pd-slot.is-mythic.sel {
+  box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(251, 191, 36, 0.85), inset 0 0 0 1.5px rgba(254, 240, 138, 0.8);
 }
 
 .bag-cell.is-mythic::before,
@@ -2967,16 +2932,17 @@ button.boss-portrait-stage:active {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(135deg, rgba(254, 243, 199, 0.32) 0%, transparent 44%, rgba(245, 158, 11, 0.14) 100%);
+  background: linear-gradient(135deg, rgba(254, 243, 199, 0.28) 0%, transparent 44%, rgba(245, 158, 11, 0.12) 100%);
   pointer-events: none;
   z-index: 1;
 }
 
-/* 菁英暗金（deeper molten copper-amber outer aura） */
+/* 菁英暗金（靜態赤銅琥珀高對比框） */
 .bag-cell.mythic-tier-elite,
 .pd-slot.mythic-tier-elite,
 .inspect-icon-frame.mythic-tier-elite {
   border-color: #fdba74 !important;
+  box-shadow: inset 0 0 0 1.5px rgba(251, 146, 60, 0.72);
   background: radial-gradient(
     circle at 50% 34%,
     rgba(253, 186, 116, 0.38),
@@ -2985,18 +2951,23 @@ button.boss-portrait-stage:active {
   ) !important;
 }
 
-/* 太古暗金 TC87（prismatic purple-gold relic double frame） */
+/* 太古暗金 TC87（靜態紫金雙層聖框，選中才發光） */
 .bag-cell.mythic-tier-tc87,
 .pd-slot.mythic-tier-tc87,
 .inspect-icon-frame.mythic-tier-tc87 {
   border: 2.5px solid #fde047 !important;
+  box-shadow: inset 0 0 0 1.5px rgba(232, 121, 249, 0.88);
   background: radial-gradient(
     circle at 50% 30%,
     rgba(216, 180, 254, 0.42),
     rgba(161, 98, 7, 0.46) 56%,
     rgba(24, 9, 40, 0.97)
   ) !important;
-  animation: tc87FrameBreathe 2.3s ease-in-out infinite;
+}
+
+.bag-cell.mythic-tier-tc87.sel,
+.pd-slot.mythic-tier-tc87.sel {
+  box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(232, 121, 249, 0.9), inset 0 0 0 1.5px rgba(253, 224, 71, 0.9);
 }
 
 .inspect-icon-frame {
@@ -3379,11 +3350,10 @@ button.boss-portrait-stage:active {
   width: min(560px, 74%);
   height: 340px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(251, 146, 60, 0.3) 0%, rgba(180, 83, 9, 0.14) 38%, rgba(0, 0, 0, 0) 74%);
-  filter: blur(18px);
+  background: radial-gradient(circle, rgba(251, 146, 60, 0.34) 0%, rgba(234, 88, 12, 0.12) 48%, rgba(0, 0, 0, 0) 74%);
+  transform: translate(-50%, -50%);
   pointer-events: none;
   z-index: 2;
-  animation: campPulseGlow 3.2s ease-in-out infinite;
 }
 
 .camp-embers {
@@ -3624,8 +3594,7 @@ button.boss-portrait-stage:active {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(3, 6, 14, 0.82);
-  backdrop-filter: blur(4px);
+  background: rgba(3, 6, 14, 0.9);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3874,8 +3843,7 @@ button.boss-portrait-stage:active {
   padding: 11px 12px;
   border-radius: 12px;
   border: 1px solid rgba(250, 204, 21, 0.35);
-  background: rgba(7, 12, 24, 0.84);
-  backdrop-filter: blur(8px);
+  background: rgba(7, 12, 24, 0.94);
   color: #f1f5f9;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
   pointer-events: auto;
@@ -4579,3 +4547,174 @@ button.boss-portrait-stage:active {
   .ladder-tier-jump { margin-left: 0; }
   .ladder-table th, .ladder-table td { padding: 6px; font-size: 12px; }
 }
+
+/* ============================================================
+   60FPS 效能重構與手機／桌機 UI 人體工學改版
+   ============================================================ */
+
+/* 單排橫向可滑動 9 分頁列（釋放手機橫置垂直空間） */
+.tab-row.tab-row-9 {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 0 6px;
+}
+.tab-row.tab-row-9::-webkit-scrollbar {
+  display: none;
+}
+.tab-row.tab-row-9 .tab-btn {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+
+/* 靜態高對比選取／套裝／秘鑄格子外框（無呼吸動畫） */
+.bag-cell.is-set,
+.pd-slot.is-set {
+  border: 2px solid #4ade80 !important;
+}
+.bag-cell.is-runecraft,
+.pd-slot.is-runecraft {
+  border: 2px solid #fb923c !important;
+}
+.bag-cell.sel,
+.pd-slot.sel {
+  box-shadow: 0 0 0 2px #fff, 0 0 12px var(--rc, var(--gold));
+}
+
+/* 戰鬥 HUD 右上角 3 顆防誤觸大按鈕 */
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.hud-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 168, 72, 0.55);
+  background: rgba(10, 16, 28, 0.92);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.hud-action-btn:hover {
+  border-color: var(--gold-bright);
+  background: rgba(24, 34, 52, 0.96);
+}
+.hud-action-btn:active {
+  transform: translateY(1px);
+}
+@media (max-width: 480px) {
+  .hud-action-btn {
+    min-height: 34px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+  }
+}
+
+/* 營地去重瘦身後放大 2.5D 互動場景 */
+.camp-scene {
+  height: clamp(350px, 64vh, 520px);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .camp-scene {
+    height: clamp(224px, 63dvh, 300px);
+  }
+}
+.camp-dock-primary {
+  justify-content: center;
+}
+
+/* 裝備／400 格倉庫工作台（直立可收合紙娃娃、橫置／寬版雙欄獨立滑動） */
+.gear-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gear-left-pane,
+.gear-right-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.pd-collapse-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 168, 72, 0.35);
+  background: rgba(15, 23, 42, 0.88);
+  color: var(--gold-bright);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pd-collapse-body.is-collapsed {
+  display: none;
+}
+
+@media (min-width: 700px), (orientation: landscape) and (min-width: 560px) {
+  .drawer.is-wide-tab {
+    width: min(940px, 100vw);
+  }
+  .drawer-body.is-gear-tab {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px 12px;
+  }
+  .gear-workspace {
+    display: grid;
+    grid-template-columns: minmax(290px, 42%) minmax(0, 1fr);
+    gap: 12px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .gear-left-pane,
+  .gear-right-pane {
+    overflow-y: auto;
+    min-height: 0;
+    padding-right: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pd-collapse-toggle {
+    display: none;
+  }
+  .pd-collapse-body.is-collapsed {
+    display: block;
+  }
+}
+
+/* 暫停選單二次確認與設定列樣式強化 */
+.pause-setting-group .btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pause-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  justify-content: center;
+}
+

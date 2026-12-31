@@ -288,10 +288,16 @@ export class CombatEngine {
     const rect = this.canvas.parentElement?.getBoundingClientRect();
     this.width = Math.max(320, Math.round(rect?.width || window.innerWidth));
     this.height = Math.max(240, Math.round(rect?.height || window.innerHeight));
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    const isMobile =
+      this.width <= 960 ||
+      this.height <= 540 ||
+      Boolean(globalThis.matchMedia?.("(pointer: coarse)")?.matches);
+    this.dpr = Math.min(isMobile ? 1.25 : 2, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(this.width * this.dpr);
     this.canvas.height = Math.round(this.height * this.dpr);
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this._canvasRect = this.canvas.getBoundingClientRect?.() || rect || null;
+    this._vignetteCache = null;
 
     const cam = this.data.vessels.camera || {};
     const baseH = cam.referenceHeight || 800;
@@ -335,6 +341,7 @@ export class CombatEngine {
     this.audio?.unlock();
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     if (ev.pointerType === "mouse" && this.moveControlMode === "mouse_follow") {
+      this._canvasRect = this.canvas?.getBoundingClientRect?.() || this._canvasRect;
       this.mouseMove.active = true;
       this.mouseMove.pointerId = ev.pointerId;
       this.mouseMove.clientX = ev.clientX;
@@ -393,7 +400,7 @@ export class CombatEngine {
     if (this.keys.has("KeyD") || this.keys.has("ArrowRight")) x += 1;
 
     if (x === 0 && y === 0 && this.mouseMove.active) {
-      const rect = this.canvas?.getBoundingClientRect?.();
+      const rect = this._canvasRect;
       const cx = rect ? rect.left + rect.width * 0.5 : this.width * 0.5;
       const cy = rect ? rect.top + rect.height * 0.5 : this.height * 0.5;
       const dx = this.mouseMove.clientX - cx;
@@ -438,6 +445,48 @@ export class CombatEngine {
   _pushText(run, x, y, text, color = "#fde047", isCrit = false) {
     if (!run || !this.data) return;
     pushFloatingText(run, x, y, text, color, isCrit, this.data);
+  }
+
+  _updateAutoVfxScale(appState, dt) {
+    const vfxCfg = appState?.persistent?.shared?.vfx;
+    if (vfxCfg?.autoScale === false) {
+      appState._effectiveVfxQuality = null;
+      this._emaDt = 0;
+      this._lowFpsHold = 0;
+      this._highFpsHold = 0;
+      return;
+    }
+    if (!(dt > 0 && dt < 0.25)) return;
+    this._emaDt = this._emaDt ? this._emaDt * 0.92 + dt * 0.08 : dt;
+    const order = ["high", "standard", "low"];
+    const cfgQ = order.includes(vfxCfg?.quality) ? vfxCfg.quality : "standard";
+    const cfgIdx = order.indexOf(cfgQ);
+    const curQ = order.includes(appState._effectiveVfxQuality) ? appState._effectiveVfxQuality : cfgQ;
+    const curIdx = order.indexOf(curQ);
+
+    if (this._emaDt > 0.024) {
+      this._highFpsHold = 0;
+      this._lowFpsHold = (this._lowFpsHold || 0) + dt;
+      if (this._lowFpsHold >= 1.1) {
+        this._lowFpsHold = 0;
+        if (curIdx < order.length - 1) {
+          appState._effectiveVfxQuality = order[curIdx + 1];
+        }
+      }
+    } else if (this._emaDt < 0.0178) {
+      this._lowFpsHold = 0;
+      this._highFpsHold = (this._highFpsHold || 0) + dt;
+      if (this._highFpsHold >= 4.0) {
+        this._highFpsHold = 0;
+        if (curIdx > cfgIdx) {
+          const nextIdx = curIdx - 1;
+          appState._effectiveVfxQuality = nextIdx <= cfgIdx ? null : order[nextIdx];
+        }
+      }
+    } else {
+      this._lowFpsHold = 0;
+      this._highFpsHold = 0;
+    }
   }
 
   update(appState, rawDt, botMove, callbacks = {}) {
@@ -501,6 +550,7 @@ export class CombatEngine {
     }
 
     run.elapsed += dt;
+    this._updateAutoVfxScale(appState, dt);
 
     // 神龕增益計時 & 寒冰減速計時
     sampleRunTelemetryDps(run, dt);
@@ -3509,7 +3559,11 @@ export class CombatEngine {
       if (absorbed > 0 && run.wave) run.wave.lastEffectiveDamageTs = run.elapsed;
       rem = Math.max(0, Math.round((vsShield - absorbed) / Math.max(1, shieldMult)));
       if (rem === 0) {
-        pushFloatingText(run, target.x, target.y - target.radius - 4, `${vsShield}`, "#60a5fa", false, data);
+        const dmgNumMode = appState?.persistent?.shared?.vfx?.damageNumbers || "off";
+        if (dmgNumMode === "all") {
+          pushFloatingText(run, target.x, target.y - target.radius - 4, `${vsShield}`, "#60a5fa", false, data);
+          if (run.floatingTexts.length > 32) run.floatingTexts.shift();
+        }
         target.hitFlash = 0.08;
         run.damageDealt += vsShield;
         run.maxSingleHit = Math.max(run.maxSingleHit || 0, Math.round(vsShield));
@@ -3666,7 +3720,11 @@ export class CombatEngine {
       target.ky += (dy / len) * knockback * kbMult;
     }
 
-    pushFloatingText(run, target.x, target.y - target.radius, isCrit ? `${dmg}!` : `${dmg}`, options.trueDamage ? "#fef08a" : isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+    const dmgNumMode = appState?.persistent?.shared?.vfx?.damageNumbers || "off";
+    if (dmgNumMode === "all" || (dmgNumMode === "crit" && (isCrit || options.trueDamage))) {
+      pushFloatingText(run, target.x, target.y - target.radius, isCrit ? `${dmg}!` : `${dmg}`, options.trueDamage ? "#fef08a" : isCrit ? "#fde047" : color || "#f8fafc", isCrit, data);
+      if (run.floatingTexts.length > 32) run.floatingTexts.shift();
+    }
 
     // 雷霆裂爪：暴擊觸發迷你連鎖電弧（skipProc 防護避免無窮遞迴）
     if (!fromMerc && !options.skipProc && isCrit && (heroSe.stormClawChain || 0) > 0) {
@@ -5363,66 +5421,94 @@ export class CombatEngine {
     if (run) {
       const heroDepth = run.player.x + run.player.y;
       const heroIso = worldToIsoOffset(run.player.x, run.player.y, camX, camY, yScale);
-      const drawables = [];
+      if (!this._ySortBuf) this._ySortBuf = [];
+      const buf = this._ySortBuf;
+      let count = 0;
+      const pushSort = (kind, depth, entity, offX, offY) => {
+        let slot = buf[count];
+        if (!slot) {
+          slot = { kind, depth, entity, offX, offY };
+          buf[count] = slot;
+        } else {
+          slot.kind = kind;
+          slot.depth = depth;
+          slot.entity = entity;
+          slot.offX = offX;
+          slot.offY = offY;
+        }
+        count += 1;
+      };
 
       for (const prop of propsList) {
         const off = worldToIsoOffset(prop.x, prop.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({
-          depth: prop.x + prop.y,
-          draw: () => this._renderSingleProp(ctx, prop, off, heroIso, heroDepth),
-        });
+        pushSort(0, prop.x + prop.y, prop, off.x, off.y);
       }
       for (const sh of run.shrines) {
         const off = worldToIsoOffset(sh.x, sh.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: sh.x + sh.y, draw: () => this._renderSingleShrine(ctx, sh, off, data) });
+        pushSort(1, sh.x + sh.y, sh, off.x, off.y);
       }
       for (const el of run.elixirs || []) {
         const off = worldToIsoOffset(el.x, el.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: el.x + el.y, draw: () => this._renderSingleElixir(ctx, el, off) });
+        pushSort(2, el.x + el.y, el, off.x, off.y);
       }
       for (const gem of run.xpGems) {
         const off = worldToIsoOffset(gem.x, gem.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: gem.x + gem.y, draw: () => this._renderSingleXpGem(ctx, gem, off) });
+        pushSort(3, gem.x + gem.y, gem, off.x, off.y);
       }
       for (const d of run.worldDrops) {
         const off = worldToIsoOffset(d.x, d.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: d.x + d.y, draw: () => this._renderSingleDrop(ctx, d, off, data) });
+        pushSort(4, d.x + d.y, d, off.x, off.y);
       }
       for (const gb of run.goblins) {
         const off = worldToIsoOffset(gb.x, gb.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: gb.x + gb.y, draw: () => this._renderSingleGoblin(ctx, gb, off) });
+        pushSort(5, gb.x + gb.y, gb, off.x, off.y);
       }
       for (const e of run.enemies) {
         const off = worldToIsoOffset(e.x, e.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: e.x + e.y, draw: () => this._renderSingleEnemy(ctx, e, off, run, vfxProfile) });
+        pushSort(6, e.x + e.y, e, off.x, off.y);
       }
       for (const al of run.allies || []) {
         if (!al.alive) continue;
         const off = worldToIsoOffset(al.x, al.y, camX, camY, yScale);
         if (!isVisibleIso(off)) continue;
-        drawables.push({ depth: al.x + al.y, draw: () => drawStylizedAlly(ctx, al, this.ambientTime, vfxProfile, isoProject) });
+        pushSort(7, al.x + al.y, al, off.x, off.y);
       }
       if (run.merc?.alive) {
         const mOff = worldToIsoOffset(run.merc.x, run.merc.y, camX, camY, yScale);
-        drawables.push({ depth: run.merc.x + run.merc.y, draw: () => this._renderSingleMerc(ctx, run.merc, mOff) });
+        pushSort(8, run.merc.x + run.merc.y, run.merc, mOff.x, mOff.y);
       }
-      drawables.push({
-        depth: heroDepth,
-        draw: () => {
-          renderAfterimages(ctx, run, this.assets, vfxProfile, isoProject);
-          this._renderProtagonist(ctx, heroIso.x, heroIso.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data, haloColor, run.player.anim, vfxProfile);
-        },
-      });
+      pushSort(9, heroDepth, run.player, heroIso.x, heroIso.y);
 
-      drawables.sort((a, b) => a.depth - b.depth);
-      for (const item of drawables) item.draw();
+      if (buf.length > count) buf.length = count;
+      buf.sort((a, b) => a.depth - b.depth);
+      const offReuse = this._yOffReuse || (this._yOffReuse = { x: 0, y: 0 });
+      for (let i = 0; i < count; i++) {
+        const it = buf[i];
+        offReuse.x = it.offX;
+        offReuse.y = it.offY;
+        switch (it.kind) {
+          case 0: this._renderSingleProp(ctx, it.entity, offReuse, heroIso, heroDepth); break;
+          case 1: this._renderSingleShrine(ctx, it.entity, offReuse, data); break;
+          case 2: this._renderSingleElixir(ctx, it.entity, offReuse); break;
+          case 3: this._renderSingleXpGem(ctx, it.entity, offReuse); break;
+          case 4: this._renderSingleDrop(ctx, it.entity, offReuse, data); break;
+          case 5: this._renderSingleGoblin(ctx, it.entity, offReuse); break;
+          case 6: this._renderSingleEnemy(ctx, it.entity, offReuse, run, vfxProfile); break;
+          case 7: drawStylizedAlly(ctx, it.entity, this.ambientTime, vfxProfile, isoProject); break;
+          case 8: this._renderSingleMerc(ctx, it.entity, offReuse); break;
+          case 9:
+            renderAfterimages(ctx, run, this.assets, vfxProfile, isoProject);
+            this._renderProtagonist(ctx, heroIso.x, heroIso.y, run.player.facing, run.player.invulnTimer > 0, run.player.walkPhase, run.player.slowTimer > 0, data, haloColor, run.player.anim, vfxProfile);
+            break;
+        }
+      }
 
       // ── Pass 3：上層戰鬥 VFX、雷柱、光束、彈幕與直立跳字 ──
       this._renderSkyBolts(ctx, run, isoProject, vfxProfile);
@@ -5459,7 +5545,7 @@ export class CombatEngine {
     }
 
     // ── Pass 4：HD-2D 動態暖冷光暈與火盆閃爍 ──
-    this._renderHd2dLights(ctx, propsList, run, camX, camY, yScale, isVisibleIso, theme);
+    this._renderHd2dLights(ctx, propsList, run, camX, camY, yScale, isVisibleIso, theme, vfxProfile);
     ctx.restore();
 
     // 螢幕空間環境氛圍強化（第 4 波與終戰首領極光／寒嵐脈動）
@@ -5479,11 +5565,19 @@ export class CombatEngine {
     // 螢幕空間環境飄雪 / 餘燼 / 雷光 / 黃砂 / 灰燼 / 緋霧 / 硫火 / 星淵
     this._renderAmbientMotes(ctx, w, h, theme.ambientType, isIntenseWave, vfxProfile?.quality || "standard");
 
-    // 四周暗角
-    const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-    grad.addColorStop(0, "rgba(0,0,0,0)");
-    grad.addColorStop(1, theme.vignetteColor);
-    ctx.fillStyle = grad;
+    // 四周暗角（快取漸層避免每幀配置）
+    if (
+      !this._vignetteCache ||
+      this._vignetteCache.w !== w ||
+      this._vignetteCache.h !== h ||
+      this._vignetteCache.color !== theme.vignetteColor
+    ) {
+      const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
+      grad.addColorStop(0, "rgba(0,0,0,0)");
+      grad.addColorStop(1, theme.vignetteColor);
+      this._vignetteCache = { w, h, color: theme.vignetteColor, grad };
+    }
+    ctx.fillStyle = this._vignetteCache.grad;
     ctx.fillRect(0, 0, w, h);
 
     // 畫面外方向標記（首領 / 哥布林 / 神龕 / 神話裝，依等角投影轉換）
@@ -5509,9 +5603,9 @@ export class CombatEngine {
       ctx.restore();
     }
 
-    // 暗黑式滑鼠按住移動指標
+    // 暗黑式滑鼠按住移動指標（使用快取邊界避免強制排版）
     if (appState.state === "PLAYING" && this.mouseMove.active) {
-      const rect = this.canvas?.getBoundingClientRect?.();
+      const rect = this._canvasRect;
       const mx = rect ? this.mouseMove.clientX - rect.left : this.mouseMove.clientX;
       const my = rect ? this.mouseMove.clientY - rect.top : this.mouseMove.clientY;
       const dx = mx - w * 0.5;
@@ -5586,6 +5680,12 @@ export class CombatEngine {
     ];
     const spanPad = halfLat * 1.45;
 
+    const halfWorldSpan = (viewW * 0.5 + viewH) * 0.85 + 220;
+    const fx0 = Math.max(0, Math.floor(camX - halfWorldSpan));
+    const fy0 = Math.max(0, Math.floor(camY - halfWorldSpan));
+    const fw = Math.max(0, Math.min(arenaW, Math.ceil(camX + halfWorldSpan)) - fx0);
+    const fh = Math.max(0, Math.min(arenaH, Math.ceil(camY + halfWorldSpan)) - fy0);
+
     for (const zd of zoneDefs) {
       const p0 = pt(zd.t0, -spanPad);
       const p1 = pt(zd.t1, -spanPad);
@@ -5604,17 +5704,17 @@ export class CombatEngine {
       const zPat = zPath && this.assets ? this.assets.getPattern(ctx, zPath) : null;
       if (zPat) {
         ctx.fillStyle = zPat;
-        ctx.fillRect(0, 0, arenaW, arenaH);
+        ctx.fillRect(fx0, fy0, fw, fh);
       } else if (basePat) {
         ctx.fillStyle = basePat;
-        ctx.fillRect(0, 0, arenaW, arenaH);
+        ctx.fillRect(fx0, fy0, fw, fh);
         ctx.fillStyle = zd.tint;
-        ctx.fillRect(0, 0, arenaW, arenaH);
+        ctx.fillRect(fx0, fy0, fw, fh);
       } else {
         ctx.fillStyle = theme.bgColor;
-        ctx.fillRect(0, 0, arenaW, arenaH);
+        ctx.fillRect(fx0, fy0, fw, fh);
         ctx.fillStyle = zd.tint;
-        ctx.fillRect(0, 0, arenaW, arenaH);
+        ctx.fillRect(fx0, fy0, fw, fh);
       }
       ctx.restore();
     }
@@ -5880,29 +5980,64 @@ export class CombatEngine {
     }
   }
 
-  _renderHd2dLights(ctx, propsList, run, camX, camY, yScale, isVisibleIso, theme) {
+  _getGlowSprite(color) {
+    if (!color) return null;
+    if (!this._glowSpriteCache) this._glowSpriteCache = new Map();
+    if (this._glowSpriteCache.has(color)) return this._glowSpriteCache.get(color);
+    try {
+      if (typeof document === "undefined" || typeof document.createElement !== "function") {
+        this._glowSpriteCache.set(color, null);
+        return null;
+      }
+      const c = document.createElement("canvas");
+      c.width = 64;
+      c.height = 64;
+      const gctx = c.getContext?.("2d");
+      if (!gctx) {
+        this._glowSpriteCache.set(color, null);
+        return null;
+      }
+      const g = gctx.createRadialGradient(32, 32, 1, 32, 32, 32);
+      g.addColorStop(0, color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, 64, 64);
+      this._glowSpriteCache.set(color, c);
+      return c;
+    } catch {
+      this._glowSpriteCache.set(color, null);
+      return null;
+    }
+  }
+
+  _renderHd2dLights(ctx, propsList, run, camX, camY, yScale, isVisibleIso, theme, vfxProfile = null) {
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
 
     const drawGlow = (x, y, radius, color, alpha) => {
       if (!color || radius <= 0 || alpha <= 0.005) return;
-      const g = ctx.createRadialGradient(x, y, 2, x, y, radius);
-      g.addColorStop(0, color);
-      g.addColorStop(1, "rgba(0,0,0,0)");
+      const sprite = this._getGlowSprite(color);
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
+      if (sprite) {
+        ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
+      } else {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = alpha * 0.45;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
     };
 
-    for (const prop of propsList) {
-      if (!prop.glowColor || !prop.glowRadius) continue;
-      const off = worldToIsoOffset(prop.x, prop.y, camX, camY, yScale);
-      if (!isVisibleIso(off)) continue;
-      const pulse = 1 + Math.sin(this.ambientTime * (prop.flickerSpeed || 2.5) + prop.phase) * 0.11;
-      const baseA = prop.kind === "brazier" ? 0.24 : prop.kind === "throne" ? 0.22 : 0.15;
-      drawGlow(off.x, off.y + (prop.glowOffsetY || -44), prop.glowRadius * pulse, prop.glowColor, baseA);
+    if (vfxProfile?.quality !== "low") {
+      for (const prop of propsList) {
+        if (!prop.glowColor || !prop.glowRadius) continue;
+        const off = worldToIsoOffset(prop.x, prop.y, camX, camY, yScale);
+        if (!isVisibleIso(off)) continue;
+        const pulse = 1 + Math.sin(this.ambientTime * (prop.flickerSpeed || 2.5) + prop.phase) * 0.11;
+        const baseA = prop.kind === "brazier" ? 0.24 : prop.kind === "throne" ? 0.22 : 0.15;
+        drawGlow(off.x, off.y + (prop.glowOffsetY || -44), prop.glowRadius * pulse, prop.glowColor, baseA);
+      }
     }
 
     if (run) {
@@ -6262,18 +6397,24 @@ export class CombatEngine {
 
     const flipX = worldVelToIsoFlipX(gb.vx, gb.vy);
     const bob = Math.abs(Math.sin(this.ambientTime * 14)) * 5;
-    if (gb.hitFlash > 0) ctx.filter = "brightness(2.2)";
     if (img) {
+      ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.scale(flipX, 1);
       ctx.drawImage(img, -36, -62 - bob, 72, 72);
+      ctx.restore();
     } else {
       ctx.fillStyle = "#facc15";
       ctx.beginPath();
       ctx.arc(0, -24, gb.radius, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.filter = "none";
+    if (gb.hitFlash > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.44)";
+      ctx.beginPath();
+      ctx.ellipse(0, -26 - bob, 20, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const bw = 48;
     ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
@@ -6357,9 +6498,14 @@ export class CombatEngine {
     const img = this.assets?.get(def.sprite);
     ctx.save();
     ctx.translate(x, y);
-    if (!vfxProfile || vfxProfile.allowShadow) {
-      ctx.shadowColor = def.color;
-      ctx.shadowBlur = 12;
+    if (vfxProfile?.quality !== "low") {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = def.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     const sz = radius * 2.15;
@@ -6710,8 +6856,6 @@ export class CombatEngine {
     ctx.translate(jx, jy);
     if (animSheet || drawImg) {
       ctx.imageSmoothingEnabled = false;
-      if (e.hitFlash > 0) ctx.filter = "brightness(2.4)";
-      else if (e.windupGlow || (e.ai === "exploder" && e.explodeState === "windup")) ctx.filter = "brightness(1.8) saturate(1.8)";
       ctx.scale(flipX * sx, sy);
       if (animSheet && activeClip) {
         const fw = e.spriteAnims.frameWidth || 224;
@@ -6726,7 +6870,17 @@ export class CombatEngine {
       } else {
         ctx.drawImage(drawImg, -drawSize * 0.5, spriteTopY, drawSize, drawSize);
       }
-      ctx.filter = "none";
+      if (e.hitFlash > 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.beginPath();
+        ctx.ellipse(0, spriteTopY + drawSize * 0.52, drawSize * 0.28, drawSize * 0.36, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (e.windupGlow || (e.ai === "exploder" && e.explodeState === "windup")) {
+        ctx.fillStyle = "rgba(251, 146, 60, 0.34)";
+        ctx.beginPath();
+        ctx.ellipse(0, spriteTopY + drawSize * 0.52, drawSize * 0.3, drawSize * 0.38, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     } else {
       ctx.scale(sx, sy);
       ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
@@ -6840,15 +6994,23 @@ export class CombatEngine {
   }
 
   _renderSingleXpGem(ctx, gem, off) {
+    const gr = gem.radius;
     ctx.save();
-    ctx.shadowColor = gem.color;
-    ctx.shadowBlur = 7;
+    ctx.globalAlpha = 0.28;
     ctx.fillStyle = gem.color;
     ctx.beginPath();
-    ctx.moveTo(off.x, off.y - 6 - gem.radius);
-    ctx.lineTo(off.x + gem.radius * 0.78, off.y - 6);
-    ctx.lineTo(off.x, off.y - 6 + gem.radius);
-    ctx.lineTo(off.x - gem.radius * 0.78, off.y - 6);
+    ctx.moveTo(off.x, off.y - 6 - gr * 1.45);
+    ctx.lineTo(off.x + gr * 1.15, off.y - 6);
+    ctx.lineTo(off.x, off.y - 6 + gr * 1.45);
+    ctx.lineTo(off.x - gr * 1.15, off.y - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.moveTo(off.x, off.y - 6 - gr);
+    ctx.lineTo(off.x + gr * 0.78, off.y - 6);
+    ctx.lineTo(off.x, off.y - 6 + gr);
+    ctx.lineTo(off.x - gr * 0.78, off.y - 6);
     ctx.closePath();
     ctx.fill();
     ctx.restore();
@@ -7040,11 +7202,12 @@ export class CombatEngine {
       ctx.scale(1.18, 1.18);
     }
     ctx.rotate(tf.tiltRad);
-    if (m.hitFlash > 0) ctx.filter = "brightness(2.2)";
     if (img) {
+      ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.scale(flipX * tf.scaleX, tf.scaleY);
       ctx.drawImage(img, -39, -68, 78, 78);
+      ctx.restore();
     } else {
       ctx.scale(tf.scaleX, tf.scaleY);
       ctx.fillStyle = col;
@@ -7052,7 +7215,12 @@ export class CombatEngine {
       ctx.arc(0, -34, 15, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.filter = "none";
+    if (m.hitFlash > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.beginPath();
+      ctx.ellipse(0, -32, 22, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
 
     const bw = 42;
@@ -7069,6 +7237,7 @@ export class CombatEngine {
   }
 
   _renderProjectiles(ctx, run, isoProject, vfxProfile = null) {
+    const showHalo = vfxProfile?.quality !== "low";
     for (const p of run.enemyProjectiles) {
       const pt = isoProject.point(p.x, p.y, -20);
       if (p.projShape) {
@@ -7076,8 +7245,14 @@ export class CombatEngine {
         continue;
       }
       ctx.save();
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 8;
+      if (showHalo) {
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, p.radius * 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, p.radius, 0, Math.PI * 2);
@@ -7090,8 +7265,14 @@ export class CombatEngine {
     for (const mp of run.mercProjectiles || []) {
       const pt = isoProject.point(mp.x, mp.y, -22);
       ctx.save();
-      ctx.shadowColor = mp.color;
-      ctx.shadowBlur = 10;
+      if (showHalo) {
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = mp.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, mp.radius * 1.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
       ctx.fillStyle = mp.color;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, mp.radius, 0, Math.PI * 2);
