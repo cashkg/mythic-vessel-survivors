@@ -1,0 +1,15 @@
+.git/
+.gitignore
+.env
+.env.*
+docs/
+README.md
+*.map
+*.d.ts
+*.tsbuildinfo
+node_modules/.cache/
+.cache/
+.turbo/
+coverage/
+*.log
+.DS_Store

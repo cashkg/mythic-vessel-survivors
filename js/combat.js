@@ -618,6 +618,7 @@ export class CombatEngine {
           run.effects.push({ type: "bolt", x: e.x, y: e.y, radius: 36, color: "#38bdf8", secondaryColor: "#fef08a", life: 0.24, maxLife: 0.24 });
           this._dealDamage(appState, e, sparkDmg, heroStats.critChance, player.x, player.y, 40, "#38bdf8", callbacks, {
             element: "lightning", skipCoreEvent: true, skipProc: true,
+            sourceKey: "spark_pendant", sourceLabel: "星火吊墜雷擊",
           });
         }
       }
@@ -635,6 +636,7 @@ export class CombatEngine {
           if (Math.hypot(e.x - player.x, e.y - player.y) <= ringR + e.radius) {
             this._dealDamage(appState, e, frostDmg, heroStats.critChance, player.x, player.y, 50, "#67e8f9", callbacks, {
               element: "cold", slowPct: 0.35, slowDuration: 2.8, skipCoreEvent: true, skipProc: true,
+              sourceKey: "frost_loop", sourceLabel: "冰環護戒霜爆",
             });
           }
         }
@@ -1208,7 +1210,11 @@ export class CombatEngine {
               const e = run.enemies[j];
               if (!e || e.hp <= 0) continue;
               if (Math.hypot(e.x - player.x, e.y - player.y) <= pRad + e.radius) {
-                this._dealDamage(appState, e, pDmg, run.heroStats.critChance + 0.12, player.x, player.y, 110, col, callbacks, { skipCoreEvent: true });
+                this._dealDamage(appState, e, pDmg, run.heroStats.critChance + 0.12, player.x, player.y, 110, col, callbacks, {
+                  skillId: bf.skillId || bf.id,
+                  sourceKey: "stance_pulse", sourceLabel: "神系姿態脈衝",
+                  skipCoreEvent: true,
+                });
               }
             }
           }
@@ -1258,6 +1264,8 @@ export class CombatEngine {
           if (!e || e.hp <= 0) continue;
           if (Math.hypot(e.x - cx, e.y - cy) <= r + e.radius) {
             this._dealDamage(appState, e, db.damage || 60, db.critChance || 0.15, cx, cy, db.knockback || 130, db.color || "#7dd3fc", callbacks, {
+              skillId: db.skillId || null,
+              sourceKey: "delayed_burst", sourceLabel: "神系延遲爆破",
               element: db.element || "cold",
               freezeDuration: db.freezeDuration || 0,
               slowPct: db.slowPct || 0,
@@ -1398,6 +1406,7 @@ export class CombatEngine {
                     const refAmp = def.id === "eastern_c3" && run.heroStats?.specialEffects?.diamondRingDoubleCap ? 1.5 : 1.0;
                     run.playerProjectiles.push({
                       id: generateUid("ref"),
+                      skillId: def.id,
                       x: ep.x,
                       y: ep.y,
                       vx: -ep.vx * 1.3,
@@ -1926,7 +1935,7 @@ export class CombatEngine {
       run.timeSlowPct = Math.max(run.timeSlowPct || 0, params.timeSlowPct);
     }
     if (params.bolts > 0) {
-      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 70, params.radius || 260, params.damage * 0.9, params.critChance, def.color, callbacks);
+      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 70, params.radius || 260, params.damage * 0.9, params.critChance, def.color, callbacks, { skillId: def.id });
     }
   }
 
@@ -2138,7 +2147,7 @@ export class CombatEngine {
       }
     }
     if (params.bolts > 0) {
-      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 64, 300, params.damage * 0.65, params.critChance, def.color, callbacks);
+      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 64, 300, params.damage * 0.65, params.critChance, def.color, callbacks, { skillId: def.id });
     }
   }
 
@@ -2343,6 +2352,7 @@ export class CombatEngine {
       if (!Array.isArray(run.delayedBursts)) run.delayedBursts = [];
       for (let k = 1; k < params.frostWaves; k++) {
         run.delayedBursts.push({
+          skillId: def.id,
           delay: 0.55 * k,
           radius: params.radius || 280,
           damage: (params.damage || 90) * 0.72,
@@ -2373,11 +2383,11 @@ export class CombatEngine {
       }
     }
     if (params.bolts > 0) {
-      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 80, params.radius || 320, params.damage * 0.85, params.critChance, def.color, callbacks);
+      this._strikeRandomBolts(appState, params.bolts, params.boltRadius || 80, params.radius || 320, params.damage * 0.85, params.critChance, def.color, callbacks, { skillId: def.id });
     }
   }
 
-  _strikeRandomBolts(appState, count, boltRadius, scanRadius, dmg, critChance, color, callbacks) {
+  _strikeRandomBolts(appState, count, boltRadius, scanRadius, dmg, critChance, color, callbacks, sourceMeta = {}) {
     const run = appState.run;
     const player = run.player;
     const cands = run.enemies.filter((e) => Math.hypot(e.x - player.x, e.y - player.y) <= scanRadius * 1.35);
@@ -2390,7 +2400,7 @@ export class CombatEngine {
         const e = run.enemies[j];
         if (!e || e.hp <= 0) continue;
         if (Math.hypot(e.x - tx, e.y - ty) <= boltRadius + e.radius) {
-          this._dealDamage(appState, e, dmg, critChance, tx, ty, 60, color, callbacks);
+          this._dealDamage(appState, e, dmg, critChance, tx, ty, 60, color, callbacks, sourceMeta);
         }
       }
     }
@@ -2528,7 +2538,7 @@ export class CombatEngine {
           const hitR = pr.radius + gb.radius;
           if (distSq(pr.x, pr.y, gb.x, gb.y) <= hitR * hitR) {
             pr.hitSet.add(gb.id);
-            this._dealDamage(appState, gb, pr.damage, pr.critChance, pr.x, pr.y, 40, "#facc15", callbacks);
+            this._dealDamage(appState, gb, pr.damage, pr.critChance, pr.x, pr.y, 40, "#facc15", callbacks, { skillId: pr.skillId });
             if (pr.pierce <= 0 && !pr.boomerang) { consumed = true; break; }
           }
         }
@@ -2597,6 +2607,7 @@ export class CombatEngine {
             const a = baseA + (Math.PI * 2 * s) / dm.radialShotCount;
             run.playerProjectiles.push({
               id: generateUid("sg"),
+              skillId: dm.skillId,
               pantheon: dm.pantheon,
               shape: dm.stargate ? "alch_drop" : undefined,
               x: dm.x, y: dm.y, vx: Math.cos(a) * 440, vy: Math.sin(a) * 440, speed: 440,
@@ -2727,6 +2738,8 @@ export class CombatEngine {
               if (!e || e.hp <= 0) continue;
               if (distToSegmentSq(e.x, e.y, d1.x, d1.y, d2.x, d2.y) <= (24 + e.radius) * (24 + e.radius)) {
                 this._dealDamage(appState, e, d1.damage * 0.85, d1.critChance, d1.x, d1.y, 18, d1.color, callbacks, {
+                  skillId: d1.skillId || null,
+                  sourceKey: "pylon_arc", sourceLabel: "雷塔連弧",
                   element: "lightning",
                   fromPylonArc: true,
                 });
@@ -2821,7 +2834,11 @@ export class CombatEngine {
           const tgt = run.enemies.find((e) => e.isBoss) || run.enemies.find((e) => e.isElite) || run.enemies[0];
           if (tgt) {
             const voodooMult = 1 + (run.heroStats?.specialEffects?.voodooTrueDmgBonus || 0);
-            this._dealDamage(appState, tgt, 42 * voodooMult * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, al.x, al.y, 0, "#f43f5e", callbacks, { trueDamage: true });
+            this._dealDamage(appState, tgt, 42 * voodooMult * (1 + (run.heroStats.damagePct || 0)), run.heroStats.critChance, al.x, al.y, 0, "#f43f5e", callbacks, {
+              skillId: al.skillId || null,
+              sourceKey: "voodoo_curse", sourceLabel: "式神／魔靈咒傷",
+              trueDamage: true,
+            });
           }
         }
         continue;
@@ -3157,6 +3174,7 @@ export class CombatEngine {
     spawnRingParticles(run, cx, cy, isEcho ? 12 : 22, def.secondaryColor || def.color, burstRad * 1.15, data);
 
     const dmgOpts = {
+      skillId: def.id,
       element: resolveDamageElement(def, params),
       trueDamage: Boolean(params.trueDamage),
       shieldBreakMult: params.shieldBreakMult || 1,
@@ -3484,6 +3502,7 @@ export class CombatEngine {
         pushFloatingText(run, target.x, target.y - target.radius - 4, `${vsShield}`, "#60a5fa", false, data);
         target.hitFlash = 0.08;
         run.damageDealt += vsShield;
+        run.maxSingleHit = Math.max(run.maxSingleHit || 0, Math.round(vsShield));
         recordRunDamage(run, vsShield);
         this._recordSourceDamage(run, data, vsShield, color, options, isCrit);
         this.audio?.playHit(false);
@@ -3498,6 +3517,7 @@ export class CombatEngine {
     target.hitSquash = isCrit ? 1.0 : 0.65;
     run.damageDealt += dmg;
     const effDealt = dealt > 0 ? dealt : dmg;
+    run.maxSingleHit = Math.max(run.maxSingleHit || 0, Math.round(effDealt));
     recordRunDamage(run, effDealt);
     this._recordSourceDamage(run, data, effDealt, color, options, isCrit);
     const hitAngle = Math.atan2(target.y - srcY, target.x - srcX);

@@ -102,6 +102,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   const liveReportPanel = document.getElementById("live-report-panel");
   const pauseOverlay = document.getElementById("pause-overlay");
   const statsModalOverlay = document.getElementById("stats-modal-overlay");
+  const ladderModalOverlay = document.getElementById("ladder-modal-overlay");
+  let ladderEditNickOpen = false;
+  let ladderNickDraft = "";
+  let ladderReportReason = "suspicious_time";
+  let ladderReportDetail = "";
+  let ladderAutoRefreshLock = 0;
+  let lastLadderTickAt = 0;
   const mythicBanner = document.getElementById("mythic-banner");
   const levelUpOverlay = document.getElementById("levelup-overlay");
   const stageClearOverlay = document.getElementById("stageclear-overlay");
@@ -1050,6 +1057,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
             <button type="button" class="btn ${totalAllUnid > 0 ? "btn-identify-glow" : "btn-ghost"}" data-action="camp-identify-everything">
               ✦ 全鑑定 (${totalAllUnid})
             </button>
+            <button type="button" class="btn btn-ladder-cta" data-action="open-ladder">🏆 天梯榜</button>
           </div>
           <nav class="camp-dock-tabs" aria-label="營地快速設施列">
             <button type="button" class="dock-pill" data-action="open-drawer" data-tab="tree">神格樹${char.unspentPoints > 0 ? ` <span class="badge-dot">+${char.unspentPoints}</span>` : ""}</button>
@@ -1377,6 +1385,459 @@ export function createUIController(appState, forge, bot, audio, handlers) {
   function formatMmSs(sec) {
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  function formatMsClock(ms) {
+    const safe = Math.max(0, Number(ms) || 0);
+    const totalSec = Math.floor(safe / 1000);
+    const tenths = Math.floor((safe % 1000) / 100);
+    return `${formatMmSs(totalSec)}.${tenths}`;
+  }
+
+  function formatWallTime(tsMs) {
+    if (!tsMs) return "--:--:--";
+    try {
+      const d = new Date(Number(tsMs));
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    } catch {
+      return "--:--:--";
+    }
+  }
+
+  function getLadderCountdownLabel(nextRefreshAtMs) {
+    if (!nextRefreshAtMs) return "05:00";
+    const remSec = Math.max(0, Math.ceil((Number(nextRefreshAtMs) - Date.now()) / 1000));
+    return formatMmSs(remSec);
+  }
+
+  function renderLadderClearStatusHtml(run) {
+    if (!run || run.mode !== "fear") return "";
+    const up = run.ladderUploadResult;
+    const ls = handlers.getLadderState?.() || {};
+    let body = "";
+    if (!up) {
+      body = `<div class="muted-sm">正在準備異常檢查…</div>`;
+    } else if (up.status === "rejected") {
+      const errs = (up.hardErrors || []).map((e) => `<li>${escapeHtml(e)}</li>`).join("");
+      body = `
+        <div class="lclear-head lclear-bad">🚫 異常檢查未通過（不可上傳天梯）</div>
+        <ul class="lclear-err-list">${errs}</ul>
+      `;
+    } else if (up.status === "uploading") {
+      body = `<div class="lclear-head lclear-info">⏳ 異常檢查通過！正在上傳雲端複驗…</div>`;
+    } else if (up.status === "approved") {
+      const rem = getLadderCountdownLabel(up.nextRefreshAtMs || ls.lastMeta?.nextRefreshAtMs);
+      body = `
+        <div class="lclear-head lclear-ok">✅ 已通過前後端雙重驗證並登錄雲端</div>
+        <div class="muted-sm">將於下次 5 分鐘結算更新正式名次（倒數 ${rem}）</div>
+      `;
+    } else if (up.status === "pending_review") {
+      const flags = (up.softFlags || []).map((f) => `<span class="lclear-flag">${escapeHtml(f)}</span>`).join("");
+      body = `
+        <div class="lclear-head lclear-warn">⏳ 成績已送入管理員複審佇列（暫不計入正式名次）</div>
+        ${flags ? `<div class="lclear-flags">${flags}</div>` : ""}
+      `;
+    } else if (up.status === "queued") {
+      body = `<div class="lclear-head lclear-info">📡 目前離線，已暫存待傳佇列，連網後將自動補傳。</div>`;
+    } else if (up.status === "guest_pending") {
+      const flagNote = up.verdict === "pending_review" ? "（高 DPS 邊界，上傳後將由管理員複審）" : "";
+      body = `
+        <div class="lclear-head lclear-ok">✅ 本場離線挑戰已通過異常預檢！${flagNote}</div>
+        <div class="lclear-actions">
+          <button type="button" class="btn btn-sm btn-primary" data-action="ladder-upload-guest">🔐 登入 Google 並上傳本場成績</button>
+        </div>
+      `;
+    }
+    return `
+      <div class="ladder-clear-box">
+        ${body}
+        <div class="lclear-footer">
+          <button type="button" class="btn btn-sm btn-ghost" data-action="open-ladder" data-tier="${run.fearTier}">🏆 開啟天梯榜 (T${run.fearTier})</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLadderSnapshotSubHtml(entry, ls) {
+    if (!entry) return "";
+    const snap = entry.buildSnapshot || {};
+    const data = appState.data;
+    const pan = data.maps.pantheons.get(entry.pantheonId);
+    const equipped = snap.equipped || {};
+    const slotList = (data.vessels.equipmentSlots || []).map((s) => {
+      const it = equipped[s.id];
+      if (!it) return `<div class="lsnap-slot empty"><span>${escapeHtml(s.name)}</span><em>空</em></div>`;
+      const rc = data.treasure.rarities[it.rarity === "crafted" || it.rarity === "runeword" ? "runecraft" : it.rarity]?.color || "#e2e8f0";
+      const badges = [
+        it.ethereal ? "虛質" : "",
+        it.corrupted ? "🔒" : "",
+        (it.sockets || 0) > 0 ? `${it.sockets}孔` : "",
+      ].filter(Boolean).join(" ");
+      const affStr = (it.affixes || []).slice(0, 3).map((a) => `${a.label || a.stat}`).filter(Boolean).join(" / ");
+      return `
+        <div class="lsnap-slot" style="--rc:${rc}">
+          <div class="lsnap-slot-head">
+            <span class="muted-sm">${escapeHtml(s.name)}</span>
+            <strong style="color:${rc}">${escapeHtml(it.name || it.baseName || it.baseId)}</strong>
+          </div>
+          <div class="lsnap-slot-meta">${badges ? `${badges} · ` : ""}iLvl ${it.ilvl || 1}${affStr ? ` · ${escapeHtml(affStr)}` : ""}</div>
+        </div>
+      `;
+    }).join("");
+
+    const skillSrc = (snap.finalSkills && snap.finalSkills.length > 0)
+      ? snap.finalSkills.map((fs) => {
+          const sd = data.maps.skills.get(fs.id);
+          return `<span class="lsnap-chip" style="--cc:${escapeHtml(sd?.color || "#38bdf8")}">${escapeHtml(sd?.name || fs.id)} Lv.${(fs.level || 1) + (fs.runBonusLevel || 0)}</span>`;
+        }).join("")
+      : (snap.activeSkillIds || []).map((id) => {
+          const sd = data.maps.skills.get(id);
+          return `<span class="lsnap-chip" style="--cc:${escapeHtml(sd?.color || "#38bdf8")}">${escapeHtml(sd?.name || id)} Lv.${snap.treeRanks?.[id] || 1}</span>`;
+        }).join("");
+
+    const sunderHtml = (snap.sunderElements || []).length > 0
+      ? (snap.sunderElements || []).map((el) => `<span class="sunder-chip">${escapeHtml(data.maps.damageElements?.get(el)?.shortLabel || el)} 破免</span>`).join("")
+      : `<span class="muted-sm">無破免咒符</span>`;
+
+    const sources = (entry.topDamageSources || []).slice(0, 5);
+    const totalSrc = sources.reduce((s, e) => s + (Number(e.damage) || 0), 0) || 1;
+    const barsHtml = sources.map((src) => {
+      const pct = ((Number(src.damage) || 0) / totalSrc) * 100;
+      return `
+        <div class="report-bar-row">
+          <div class="report-bar-meta">
+            <span>${escapeHtml(src.name)}</span>
+            <span class="muted-sm">${Math.round(src.damage || 0).toLocaleString()} (${pct.toFixed(1)}%)</span>
+          </div>
+          <div class="report-bar-track"><div class="report-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%;background:${escapeHtml(src.color || "#facc15")}"></div></div>
+        </div>
+      `;
+    }).join("");
+
+    const isMine = entry.isMine || (ls.ownerTag && entry.ownerTag === ls.ownerTag);
+    const flagsHtml = (entry.softFlags || []).length > 0
+      ? `<div class="lclear-flags" style="margin-bottom:8px">${entry.softFlags.map((f) => `<span class="lclear-flag">${escapeHtml(f)}</span>`).join("")}</div>`
+      : "";
+
+    return `
+      <div class="ladder-submodal-backdrop" data-action="ladder-close-snapshot-bg">
+        <div class="ladder-submodal bevel-panel" role="dialog" aria-modal="true" aria-label="通關配裝與戰報快照">
+          <div class="modal-head-row">
+            <div>
+              <div class="eyebrow">BUILD SNAPSHOT · T${entry.fearTier} · ${escapeHtml(pan?.shortName || entry.pantheonId)}</div>
+              <h3>${escapeHtml(entry.displayName)} — ${escapeHtml(entry.charName)}（Lv.${entry.level}）</h3>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-close-snapshot">✕ 返回</button>
+          </div>
+          ${flagsHtml}
+          <div class="summary-grid" style="margin:8px 0 12px">
+            <div>恐懼層數<strong>T${entry.fearTier}</strong></div>
+            <div>通關時間<strong>${formatMsClock(entry.clearTimeMs)}</strong></div>
+            <div>場均 DPS<strong>${Math.round(entry.avgDps || 0).toLocaleString()}</strong></div>
+            <div>峰值 DPS<strong>${Math.round(entry.peakDps || 0).toLocaleString()}</strong></div>
+            <div>單發最高傷<strong>${Math.round(entry.maxSingleHit || 0).toLocaleString()}</strong></div>
+            <div>總擊殺<strong>${Math.round(entry.kills || 0).toLocaleString()}</strong></div>
+          </div>
+          <div class="stats-sub-title">主動技能與破免咒符</div>
+          <div class="lsnap-chip-row">${skillSrc || `<span class="muted-sm">無資料</span>`}</div>
+          <div class="sunder-strip" style="margin-top:6px">${sunderHtml}</div>
+          <div class="stats-sub-title" style="margin-top:10px">前 5 傷害來源佔比</div>
+          <div class="report-bars">${barsHtml || `<div class="muted-sm">無傷害紀錄</div>`}</div>
+          <div class="stats-sub-title" style="margin-top:10px">10 格通關凍結配裝</div>
+          <div class="ladder-snapshot-grid">${slotList}</div>
+          <div class="modal-actions" style="margin-top:12px">
+            ${
+              !isMine && entry.status === "approved"
+                ? `<button type="button" class="btn btn-sm btn-report" data-action="ladder-open-report" data-sub-id="${escapeHtml(entry.submissionId)}" data-dname="${escapeHtml(entry.displayName)}" data-cname="${escapeHtml(entry.charName)}" data-tier="${entry.fearTier}" data-ms="${entry.clearTimeMs}">🚩 檢舉此紀錄</button>`
+                : ""
+            }
+            <button type="button" class="btn btn-sm btn-secondary" data-action="ladder-close-snapshot">關閉快照</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLadderReportSubHtml(target, ls) {
+    if (!target) return "";
+    const reasons = [
+      { id: "suspicious_time", label: "通關時間異常" },
+      { id: "suspicious_dps", label: "傷害／DPS 異常" },
+      { id: "illegal_gear", label: "裝備或技能異常" },
+      { id: "other", label: "其他原因" },
+    ];
+    return `
+      <div class="ladder-submodal-backdrop" data-action="ladder-close-report-bg">
+        <div class="ladder-submodal ladder-report-box bevel-panel" role="dialog" aria-modal="true" aria-label="檢舉天梯紀錄">
+          <div class="modal-head-row">
+            <div>
+              <div class="eyebrow danger">REPORT ENTRY</div>
+              <h3>🚩 檢舉可疑紀錄</h3>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-close-report">✕</button>
+          </div>
+          <div class="muted-sm" style="margin:6px 0 10px">
+            目標：<strong>${escapeHtml(target.displayName)}</strong> / ${escapeHtml(target.charName)} · T${target.fearTier} · ${formatMsClock(target.clearTimeMs)}
+          </div>
+          ${
+            !ls.signedIn
+              ? `<div class="lclear-head lclear-warn" style="margin-bottom:10px">請先登入 Google 帳號以防止惡意洗檢舉。</div>
+                 <div class="modal-actions">
+                   <button type="button" class="btn btn-primary" data-action="ladder-signin">🔐 Google 登入</button>
+                   <button type="button" class="btn btn-ghost" data-action="ladder-close-report">取消</button>
+                 </div>`
+              : `<div class="ladder-report-reasons">
+                   ${reasons
+                     .map(
+                       (r) => `<button type="button" class="sort-pill ${ladderReportReason === r.id ? "active" : ""}" data-action="ladder-pick-reason" data-reason="${r.id}">${r.label}</button>`
+                     )
+                     .join("")}
+                 </div>
+                 <textarea id="ladder-report-detail" class="ladder-report-textarea" maxlength="240" placeholder="補充說明（選填，最多 240 字，例如：傷害與裝備明顯不符）">${escapeHtml(ladderReportDetail)}</textarea>
+                 <div class="modal-actions" style="margin-top:10px">
+                   <button type="button" class="btn btn-report-submit" data-action="ladder-submit-report" data-sub-id="${escapeHtml(target.submissionId)}">送出檢舉</button>
+                   <button type="button" class="btn btn-ghost" data-action="ladder-close-report">取消</button>
+                 </div>`
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLadderModal() {
+    if (!ladderModalOverlay) return;
+    const open = Boolean(appState.ladderModalOpen);
+    ladderModalOverlay.classList.toggle("active", open);
+    if (!open) return;
+
+    const ls = handlers.getLadderState?.() || {};
+    const boardState = ls.board || {};
+    const boardData = boardState.data || {};
+    const meta = boardData.generatedAtMs ? boardData : ls.lastMeta || {};
+    const data = appState.data;
+    const view = appState.ladderView || "tier";
+    const curTier = Math.max(1, Math.round(Number(appState.ladderTier) || 1));
+    const curPan = appState.ladderPantheon || "all";
+
+    const availableTiers = Array.isArray(meta.availableTiers) && meta.availableTiers.length > 0
+      ? meta.availableTiers
+      : [1];
+    const pendingTotal = (ls.adminQueue?.pendingSubmissions?.length || 0) + (ls.adminQueue?.openReports?.length || 0);
+
+    const authHtml = ls.signedIn
+      ? `<div class="ladder-auth-bar">
+           <span class="ladder-user-pill">🟢 ${escapeHtml(ls.displayName || "挑戰者")}${ls.isAdmin ? ` <em class="admin-tag">管理員</em>` : ""}</span>
+           ${
+             ladderEditNickOpen
+               ? `<input id="ladder-nick-input" class="inv-search-input ladder-nick-input" type="text" maxlength="24" value="${escapeHtml(ladderNickDraft)}" placeholder="1–24 字暱稱">
+                  <button type="button" class="btn btn-sm btn-primary" data-action="ladder-save-nick">儲存</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-toggle-nick">取消</button>`
+               : `<button type="button" class="btn btn-sm btn-ghost" data-action="ladder-toggle-nick">✎ 改暱稱</button>`
+           }
+           <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-signout">登出</button>
+         </div>`
+      : `<div class="ladder-auth-bar">
+           <span class="muted-sm">免登入看榜；上傳與檢舉需登入</span>
+           <button type="button" class="btn btn-sm btn-primary" data-action="ladder-signin">🔐 Google 登入</button>
+           ${
+             ls.authFallbackUrl
+               ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(ls.authFallbackUrl)}" target="_blank" rel="noopener noreferrer">在新分頁開啟登入</a>`
+               : ""
+           }
+         </div>`;
+
+    const tabsHtml = `
+      <div class="ladder-tabs" role="tablist">
+        <button type="button" class="sort-pill ${view === "tier" ? "active" : ""}" data-action="ladder-set-view" data-view="tier">⚡ 各層競速榜</button>
+        <button type="button" class="sort-pill ${view === "overview" ? "active" : ""}" data-action="ladder-set-view" data-view="overview">👑 最高層總覽</button>
+        ${ls.signedIn ? `<button type="button" class="sort-pill ${view === "mine" ? "active" : ""}" data-action="ladder-set-view" data-view="mine">📋 我的紀錄 (${ls.mySubmissions?.length || 0})</button>` : ""}
+        ${ls.isAdmin ? `<button type="button" class="sort-pill ${view === "admin" ? "active" : ""}" data-action="ladder-set-view" data-view="admin">🛡 待審核 (${pendingTotal})</button>` : ""}
+      </div>
+    `;
+
+    let bodyHtml = "";
+    if (view === "tier" || view === "overview") {
+      const tierBarHtml = view === "tier"
+        ? `<div class="ladder-tier-bar">
+             <span class="muted-sm">層數：</span>
+             ${availableTiers.slice(0, 12).map((t) => `<button type="button" class="sort-pill ${curTier === t ? "active" : ""}" data-action="ladder-set-tier" data-tier="${t}">T${t}</button>`).join("")}
+             <span class="ladder-tier-jump">
+               <input id="ladder-tier-input" type="number" min="1" max="500" value="${curTier}" aria-label="指定恐懼層數">
+               <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-jump-tier">前往</button>
+             </span>
+           </div>`
+        : "";
+
+      const panBarHtml = `
+        <div class="ladder-pan-bar">
+          <button type="button" class="sort-pill ${curPan === "all" ? "active" : ""}" data-action="ladder-set-pantheon" data-pantheon="all">全神系</button>
+          ${(data.pantheons?.pantheons || [])
+            .map(
+              (p) => `<button type="button" class="sort-pill ${curPan === p.id ? "active" : ""}" data-action="ladder-set-pantheon" data-pantheon="${p.id}" style="--pc:${escapeHtml(p.color || "#94a3b8")}">${escapeHtml(p.shortName || p.name)}</button>`
+            )
+            .join("")}
+        </div>
+      `;
+
+      const entries = Array.isArray(boardData.entries) ? boardData.entries : [];
+      let rowsHtml = "";
+      if (boardState.loading && entries.length === 0) {
+        rowsHtml = `<div class="ladder-empty">正在讀取雲端天梯快照…</div>`;
+      } else if (boardState.error && entries.length === 0) {
+        rowsHtml = `<div class="ladder-empty danger">${escapeHtml(boardState.error)}</div>`;
+      } else if (entries.length === 0) {
+        rowsHtml = `<div class="ladder-empty">目前此分類尚無通關紀錄。前往恐懼領域 T${curTier} 挑戰，搶下首筆紀錄！</div>`;
+      } else {
+        rowsHtml = `
+          <div class="ladder-table-wrap">
+            <table class="ladder-table">
+              <thead>
+                <tr>
+                  <th>名次</th>
+                  <th>玩家 / 角色</th>
+                  <th>神系</th>
+                  ${view === "overview" ? `<th>層數</th>` : ""}
+                  <th>通關時間</th>
+                  <th>等級</th>
+                  <th>場均 / 峰值 DPS</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${entries
+                  .map((e) => {
+                    const medal = e.rank === 1 ? "🥇" : e.rank === 2 ? "🥈" : e.rank === 3 ? "🥉" : `#${e.rank}`;
+                    const pDef = data.maps.pantheons.get(e.pantheonId);
+                    const isMine = Boolean(ls.ownerTag && e.ownerTag === ls.ownerTag);
+                    return `
+                      <tr class="${isMine ? "is-mine" : ""}">
+                        <td class="lt-rank">${medal}</td>
+                        <td class="lt-name">
+                          <strong>${escapeHtml(e.displayName)}</strong>${isMine ? ` <span class="mine-tag">我</span>` : ""}
+                          <div class="muted-sm">${escapeHtml(e.charName)}</div>
+                        </td>
+                        <td><span class="pan-pill" style="color:${escapeHtml(pDef?.color || "#cbd5e1")}">${escapeHtml(pDef?.shortName || e.pantheonId)}</span></td>
+                        ${view === "overview" ? `<td class="lt-tier">T${e.fearTier}</td>` : ""}
+                        <td class="lt-time">${formatMsClock(e.clearTimeMs)}</td>
+                        <td>Lv.${e.level}</td>
+                        <td class="lt-dps">${Math.round(e.avgDps || 0).toLocaleString()} / ${Math.round(e.peakDps || 0).toLocaleString()}</td>
+                        <td class="lt-ops">
+                          <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-inspect-entry" data-sub-id="${escapeHtml(e.submissionId)}">🔍 配裝</button>
+                          <button type="button" class="btn btn-sm btn-report" data-action="ladder-open-report" data-sub-id="${escapeHtml(e.submissionId)}" data-dname="${escapeHtml(e.displayName)}" data-cname="${escapeHtml(e.charName)}" data-tier="${e.fearTier}" data-ms="${e.clearTimeMs}" ${isMine ? `disabled title="無法檢舉自己的紀錄"` : `title="檢舉此筆紀錄"`}>🚩 檢舉</button>
+                        </td>
+                      </tr>
+                    `;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+      bodyHtml = `${tierBarHtml}${panBarHtml}${rowsHtml}`;
+    } else if (view === "mine") {
+      const pendingCnt = ls.pendingCount || 0;
+      const queueBar = pendingCnt > 0
+        ? `<div class="ladder-queue-bar">
+             <span>📡 本機尚有 <strong>${pendingCnt}</strong> 筆待補傳成績</span>
+             <button type="button" class="btn btn-sm btn-primary" data-action="ladder-flush-queue">立即補傳</button>
+           </div>`
+        : "";
+      const mine = ls.mySubmissions || [];
+      bodyHtml = `${queueBar}${
+        mine.length === 0
+          ? `<div class="ladder-empty">你尚未有已上傳的恐懼領域天梯紀錄。</div>`
+          : `<div class="ladder-table-wrap"><table class="ladder-table">
+               <thead><tr><th>狀態</th><th>角色</th><th>層數</th><th>耗時</th><th>場均 DPS</th><th>快照</th></tr></thead>
+               <tbody>${mine
+                 .map((m) => {
+                   const stLbl =
+                     m.status === "approved"
+                       ? `<span class="st-ok">✅ 正式上榜</span>`
+                       : m.status === "pending_review"
+                       ? `<span class="st-warn">⏳ 複審中</span>`
+                       : `<span class="st-bad">🚫 已駁回</span>`;
+                   return `<tr>
+                     <td>${stLbl}</td>
+                     <td>${escapeHtml(m.charName)}</td>
+                     <td>T${m.fearTier}</td>
+                     <td>${formatMsClock(m.clearTimeMs)}</td>
+                     <td>${Math.round(m.avgDps || 0).toLocaleString()}</td>
+                     <td><button type="button" class="btn btn-sm btn-ghost" data-action="ladder-inspect-entry" data-sub-id="${escapeHtml(m.submissionId)}">🔍 配裝</button></td>
+                   </tr>`;
+                 })
+                 .join("")}</tbody>
+             </table></div>`
+      }`;
+    } else if (view === "admin" && ls.isAdmin) {
+      const aTab = appState.ladderAdminTab || "pending";
+      const pList = ls.adminQueue?.pendingSubmissions || [];
+      const rList = ls.adminQueue?.openReports || [];
+      const subTabs = `
+        <div class="ladder-tier-bar">
+          <button type="button" class="sort-pill ${aTab === "pending" ? "active" : ""}" data-action="ladder-admin-tab" data-tab="pending">系統軟標記 (${pList.length})</button>
+          <button type="button" class="sort-pill ${aTab === "reports" ? "active" : ""}" data-action="ladder-admin-tab" data-tab="reports">玩家檢舉 (${rList.length})</button>
+        </div>
+      `;
+      let adminItems = "";
+      if (aTab === "pending") {
+        adminItems = pList.length === 0
+          ? `<div class="ladder-empty">目前無待審核的軟標記紀錄。</div>`
+          : pList.map((s) => `
+              <div class="ladder-admin-card">
+                <div class="lac-head">
+                  <strong>${escapeHtml(s.displayName)} / ${escapeHtml(s.charName)}</strong>
+                  <span>T${s.fearTier} · ${formatMsClock(s.clearTimeMs)} · 場均 ${Math.round(s.avgDps || 0).toLocaleString()} / 峰 ${Math.round(s.peakDps || 0).toLocaleString()}</span>
+                </div>
+                <div class="lclear-flags">${(s.softFlags || []).map((f) => `<span class="lclear-flag">${escapeHtml(f)}</span>`).join("")}</div>
+                <div class="lac-actions">
+                  <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-inspect-entry" data-sub-id="${escapeHtml(s.submissionId)}">🔍 配裝</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-action="ladder-admin-review" data-review-action="approve" data-sub-id="${escapeHtml(s.submissionId)}">✅ 核准上榜</button>
+                  <button type="button" class="btn btn-sm btn-danger-ghost" data-action="ladder-admin-review" data-review-action="reject" data-sub-id="${escapeHtml(s.submissionId)}">❌ 駁回</button>
+                </div>
+              </div>
+            `).join("");
+      } else {
+        adminItems = rList.length === 0
+          ? `<div class="ladder-empty">目前無待處理的玩家檢舉。</div>`
+          : rList.map((r) => `
+              <div class="ladder-admin-card">
+                <div class="lac-head">
+                  <strong>檢舉：${escapeHtml(r.targetDisplayName)} / ${escapeHtml(r.targetCharName)} (T${r.targetFearTier} · ${formatMsClock(r.targetClearTimeMs)})</strong>
+                  <span class="st-warn">${escapeHtml(r.reasonLabel || r.reasonCode)}</span>
+                </div>
+                <div class="muted-sm">檢舉人：${escapeHtml(r.reporterName || "挑戰者")}${r.detail ? ` · 說明：「${escapeHtml(r.detail)}」` : ""}</div>
+                <div class="lac-actions">
+                  <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-inspect-entry" data-sub-id="${escapeHtml(r.submissionId)}">🔍 配裝</button>
+                  <button type="button" class="btn btn-sm btn-danger-ghost" data-action="ladder-admin-review" data-review-action="reject" data-sub-id="${escapeHtml(r.submissionId)}">❌ 駁回並下榜</button>
+                  <button type="button" class="btn btn-sm btn-secondary" data-action="ladder-admin-review" data-review-action="dismiss_report" data-report-id="${escapeHtml(r.reportId)}">忽略檢舉</button>
+                </div>
+              </div>
+            `).join("");
+      }
+      bodyHtml = `${subTabs}<div class="ladder-admin-list">${adminItems}</div>`;
+    }
+
+    ladderModalOverlay.innerHTML = `
+      <div class="modal-card bevel-panel ladder-modal">
+        <div class="ladder-header">
+          <div>
+            <div class="eyebrow">FEAR REALM LEADERBOARD · 常駐天梯榜</div>
+            <h2>🏆 恐懼領域天梯排行榜</h2>
+          </div>
+          <div class="ladder-header-right">
+            <span class="ladder-countdown-pill">上次更新 ${formatWallTime(meta.generatedAtMs)} · 下次更新倒數 <strong id="ladder-countdown-text">${getLadderCountdownLabel(meta.nextRefreshAtMs)}</strong></span>
+            <button type="button" class="btn btn-sm btn-ghost" data-action="ladder-refresh" title="同步雲端最新快照">↻ 刷新</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-action="close-ladder">✕ 關閉</button>
+          </div>
+        </div>
+        ${authHtml}
+        ${tabsHtml}
+        <div class="ladder-body">${bodyHtml}</div>
+        ${renderLadderSnapshotSubHtml(appState.ladderSnapshotEntry, ls)}
+        ${renderLadderReportSubHtml(appState.ladderReportTarget, ls)}
+      </div>
+    `;
   }
 
   function getSortedDamageSources(run) {
@@ -1803,6 +2264,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
           <div>綠套裝掉落<strong class="set-txt">${run.setsFound || 0}</strong></div>
           <div>暗金神話<strong class="mythic-txt">${run.mythicsFound || 0}</strong></div>
         </div>
+        ${renderLadderClearStatusHtml(run)}
         ${renderBattleReportHtml(run, { isGameOver: false })}
         <div class="currency-bar center">${formatCurrenciesHtml(run.currenciesEarned)}</div>
         <div class="modal-actions">
@@ -4334,6 +4796,7 @@ export function createUIController(appState, forge, bot, audio, handlers) {
     renderPauseOverlay();
     renderLiveReportPanel();
     renderStatsModal();
+    renderLadderModal();
     if (force || appState.drawerOpen) renderDrawer();
   }
 
@@ -4349,6 +4812,21 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       if (appState.state === "LEVEL_UP" && botOn) renderLevelUp();
       if (appState.state === "STAGE_CLEAR" && botOn) renderStageClear();
       if (appState.state === "GAME_OVER" && botOn) renderGameOver();
+
+      if (appState.ladderModalOpen && now - lastLadderTickAt >= 1000) {
+        lastLadderTickAt = now;
+        const ls = handlers.getLadderState?.();
+        const nextMs = Number(ls?.board?.data?.nextRefreshAtMs || ls?.lastMeta?.nextRefreshAtMs || 0);
+        const cdEl = document.getElementById("ladder-countdown-text");
+        if (cdEl && nextMs > 0) {
+          const remSec = Math.max(0, Math.ceil((nextMs - Date.now()) / 1000));
+          cdEl.textContent = formatMmSs(remSec);
+          if (remSec === 0 && Date.now() - ladderAutoRefreshLock > 5000) {
+            ladderAutoRefreshLock = Date.now();
+            handlers.onLadderRefreshBoard?.(false);
+          }
+        }
+      }
 
       if (appState.drawerOpen && appState.drawerTab === "forge") {
         const pending = forge.getPending(now);
@@ -4476,6 +4954,83 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         handlers.onOpenStatsModal?.();
       } else if (action === "close-stats-modal") {
         handlers.onCloseStatsModal?.();
+      } else if (action === "open-ladder") {
+        const tierArg = btn.dataset.tier ? Number(btn.dataset.tier) : undefined;
+        handlers.onOpenLadder?.({ tier: tierArg });
+      } else if (action === "close-ladder") {
+        ladderEditNickOpen = false;
+        handlers.onCloseLadder?.();
+      } else if (action === "ladder-set-view") {
+        handlers.onLadderSetView?.(btn.dataset.view);
+      } else if (action === "ladder-set-tier") {
+        handlers.onLadderSetTier?.(Number(btn.dataset.tier));
+      } else if (action === "ladder-jump-tier") {
+        const inp = document.getElementById("ladder-tier-input");
+        handlers.onLadderSetTier?.(Number(inp?.value || appState.ladderTier || 1));
+      } else if (action === "ladder-set-pantheon") {
+        handlers.onLadderSetPantheon?.(btn.dataset.pantheon);
+      } else if (action === "ladder-refresh") {
+        handlers.onLadderRefreshBoard?.(true);
+      } else if (action === "ladder-signin") {
+        handlers.onLadderSignIn?.();
+      } else if (action === "ladder-signout") {
+        ladderEditNickOpen = false;
+        handlers.onLadderSignOut?.();
+      } else if (action === "ladder-toggle-nick") {
+        ladderEditNickOpen = !ladderEditNickOpen;
+        if (ladderEditNickOpen) {
+          ladderNickDraft = handlers.getLadderState?.()?.displayName || "";
+        }
+        renderLadderModal();
+      } else if (action === "ladder-save-nick") {
+        const inp = document.getElementById("ladder-nick-input");
+        const val = (inp ? inp.value : ladderNickDraft).trim();
+        handlers.onLadderSaveDisplayName?.(val).then((res) => {
+          if (res?.ok) ladderEditNickOpen = false;
+          renderLadderModal();
+        });
+      } else if (action === "ladder-upload-guest") {
+        handlers.onLadderUploadGuestRun?.();
+      } else if (action === "ladder-flush-queue") {
+        handlers.onLadderFlushQueue?.();
+      } else if (action === "ladder-inspect-entry") {
+        handlers.onLadderInspectEntry?.(btn.dataset.subId);
+      } else if (action === "ladder-close-snapshot" || (action === "ladder-close-snapshot-bg" && ev.target === btn)) {
+        appState.ladderSnapshotEntry = null;
+        renderLadderModal();
+      } else if (action === "ladder-open-report") {
+        ladderReportReason = "suspicious_time";
+        ladderReportDetail = "";
+        handlers.onLadderOpenReport?.({
+          submissionId: btn.dataset.subId,
+          displayName: btn.dataset.dname,
+          charName: btn.dataset.cname,
+          fearTier: Number(btn.dataset.tier) || 1,
+          clearTimeMs: Number(btn.dataset.ms) || 0,
+        });
+      } else if (action === "ladder-close-report" || (action === "ladder-close-report-bg" && ev.target === btn)) {
+        appState.ladderReportTarget = null;
+        renderLadderModal();
+      } else if (action === "ladder-pick-reason") {
+        ladderReportReason = btn.dataset.reason || "suspicious_time";
+        renderLadderModal();
+      } else if (action === "ladder-submit-report") {
+        const ta = document.getElementById("ladder-report-detail");
+        const detail = (ta ? ta.value : ladderReportDetail).trim();
+        handlers.onLadderSubmitReport?.({
+          submissionId: btn.dataset.subId,
+          reasonCode: ladderReportReason,
+          detail,
+        });
+      } else if (action === "ladder-admin-tab") {
+        appState.ladderAdminTab = btn.dataset.tab === "reports" ? "reports" : "pending";
+        renderLadderModal();
+      } else if (action === "ladder-admin-review") {
+        handlers.onLadderAdminReview?.({
+          action: btn.dataset.reviewAction,
+          submissionId: btn.dataset.subId,
+          reportId: btn.dataset.reportId,
+        });
       } else if (action === "toggle-create-char") {
         appState.createCharOpen = !appState.createCharOpen;
         appState.pendingDeleteCharId = null;
@@ -5197,6 +5752,10 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       const target = ev.target;
       if (target.id === "new-char-name") {
         newCharNameDraft = target.value;
+      } else if (target.id === "ladder-nick-input") {
+        ladderNickDraft = target.value;
+      } else if (target.id === "ladder-report-detail") {
+        ladderReportDetail = target.value;
       } else if (target.id === "inv-search-input") {
         appState.invSearch = target.value;
         updateInvGridOnly();

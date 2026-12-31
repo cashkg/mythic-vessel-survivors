@@ -1886,12 +1886,17 @@ export function createRunState(persistent, stageId, data, options = {}) {
     goblinsKilled: 0,
     shrinesUsed: 0,
     damageDealt: 0,
+    maxSingleHit: 0,
     damageBySource: {},
     recentDamageTaken: [],
     killerInfo: null,
     notableDrops: [],
     liveDps: 0,
+    pausedDurationMs: 0,
+    _pauseStartedAtMs: null,
     fearDeathPenalty: null,
+    ladderCheck: null,
+    ladderUploadResult: null,
     goldEarned: 0,
     itemsKept: 0,
     itemsSalvaged: 0,
@@ -1911,7 +1916,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
   run.heroStats = computeHeroStats(persistent, run, data);
   run.player.hp = run.heroStats.maxHp;
   run.player.maxShield = Math.round(run.heroStats.maxHp * 0.45);
-  run.buildSnapshot = createBuildSnapshot(char, run, data);
+  run.buildSnapshot = createBuildSnapshot(char, run, data, persistent);
   run.telemetry = createRunTelemetry(run);
   return run;
 }
@@ -2128,6 +2133,14 @@ export function createAppState(persistent, data, options = {}) {
     liveReportOpen: false,
     statsModalOpen: false,
     pendingSellConfirmId: null,
+    ladderModalOpen: false,
+    ladderView: "tier",
+    ladderTier: 1,
+    ladderPantheon: "all",
+    ladderSnapshotEntry: null,
+    ladderReportTarget: null,
+    ladderAdminTab: "pending",
+    pendingGuestLadderSubmission: null,
   };
 }
 

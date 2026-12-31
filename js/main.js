@@ -13,6 +13,8 @@ import { CombatEngine, tryDrinkPotion } from "./combat.js";
 import { loadGameData } from "./dataLoader.js";
 import { applyLootToInventory, batchSellNormalMagicRareFromBag, grantCurrency, identifyAllInList, sellItemIntoPersistent } from "./filter.js";
 import { createForgeController } from "./forge.js";
+import { createLadderClient } from "./ladderClient.js";
+import { buildLadderSubmissionPayload, validateLadderSubmission } from "./ladderValidator.js";
 import { computeItemPower, identifyItem, rollTreasureClass } from "./loot.js";
 import { equipItemToMerc, repairMercenary, switchMercModel, unequipItemFromMerc } from "./mercenary.js";
 import { finalizeRunSummary, recordDropTrigger } from "./onlinePrep.js";
@@ -281,8 +283,45 @@ async function bootstrap() {
     ui.renderAll(true);
   }
 
+  function markPauseStart(run) {
+    if (run && !run._pauseStartedAtMs) run._pauseStartedAtMs = Date.now();
+  }
+
+  function markPauseEnd(run) {
+    if (run && run._pauseStartedAtMs) {
+      run.pausedDurationMs = (run.pausedDurationMs || 0) + Math.max(0, Date.now() - run._pauseStartedAtMs);
+      run._pauseStartedAtMs = null;
+    }
+  }
+
+  const ladderClient = createLadderClient(() => {
+    if (ui && (appState.ladderModalOpen || appState.state === GAME_STATES.STAGE_CLEAR)) {
+      ui.renderAll(false);
+    }
+  });
+  let ladderBoardState = { loading: false, error: "", data: null };
+
+  async function loadLadderBoard(force = false) {
+    ladderBoardState = { ...ladderBoardState, loading: true, error: "" };
+    if (ui && appState.ladderModalOpen) ui.renderAll(false);
+    const res = await ladderClient.fetchBoard({
+      view: appState.ladderView || "tier",
+      tier: appState.ladderTier || 1,
+      pantheon: appState.ladderPantheon || "all",
+      force,
+    });
+    if (res.ok) {
+      ladderBoardState = { loading: false, error: "", data: res.data };
+    } else {
+      ladderBoardState = { loading: false, error: res.error || "無法讀取排行榜", data: ladderBoardState.data };
+    }
+    if (ui && appState.ladderModalOpen) ui.renderAll(false);
+    return res;
+  }
+
   function pauseRun() {
     if (appState.state !== GAME_STATES.PLAYING) return;
+    markPauseStart(appState.run);
     combat.clearInputs();
     transitionState(appState, GAME_STATES.PAUSED);
     ui.renderAll(true);
@@ -290,6 +329,7 @@ async function bootstrap() {
 
   function resumeRun() {
     if (appState.state !== GAME_STATES.PAUSED) return;
+    markPauseEnd(appState.run);
     appState.statsModalOpen = false;
     transitionState(appState, GAME_STATES.PLAYING);
     ui.renderAll(true);
@@ -299,6 +339,7 @@ async function bootstrap() {
     const run = appState.run;
     const char = getActiveCharacter(appState.persistent);
     if (!run || !char) return;
+    markPauseEnd(run);
     combat.clearInputs();
     appState.statsModalOpen = false;
     const progressRes = recordStageClearProgress(char, run, data);
@@ -328,7 +369,7 @@ async function bootstrap() {
       handleLootPickup(drop);
     }
 
-    const summary = finalizeRunSummary(run, "CLEARED", char);
+    const summary = finalizeRunSummary(run, "CLEARED", char, appState.persistent);
     if (summary) {
       run.summary = summary;
       if (!Array.isArray(appState.persistent.shared.recentRunSummaries)) {
@@ -355,6 +396,48 @@ async function bootstrap() {
       ui.showToast(`📜 有 ${claimable.length} 項任務獎勵可回城領取！`, "mythic");
     }
 
+    // 恐懼領域離線挑戰天梯預檢與上傳
+    if (run.mode === "fear") {
+      const payload = buildLadderSubmissionPayload(appState.persistent, char, run, data);
+      const check = validateLadderSubmission(payload, data);
+      run.ladderCheck = check;
+      if (check.verdict === "rejected") {
+        run.ladderUploadResult = { status: "rejected", hardErrors: check.hardErrors };
+        appState.pendingGuestLadderSubmission = null;
+      } else if (ladderClient.getState().signedIn) {
+        appState.pendingGuestLadderSubmission = null;
+        run.ladderUploadResult = { status: "uploading" };
+        ladderClient.submitRun(payload).then((res) => {
+          if (res.ok) {
+            const st = res.data?.status || "approved";
+            run.ladderUploadResult = {
+              status: st,
+              submissionId: res.data?.submissionId,
+              nextRefreshAtMs: res.data?.nextRefreshAtMs,
+              message: res.data?.message || "",
+              softFlags: res.data?.softFlags || [],
+            };
+            ui.showToast(
+              st === "pending_review"
+                ? "⏳ 成績已送入管理員複審佇列，暫不計入正式名次。"
+                : "🏆 成績已通過驗證並登錄雲端，將於下次 5 分鐘結算更新名次！",
+              st === "pending_review" ? "warn" : "mythic"
+            );
+          } else if (res.status === 422) {
+            run.ladderUploadResult = { status: "rejected", hardErrors: res.hardErrors || [res.error] };
+            ui.showToast(`🚫 後端驗證未通過：${res.error}`, "warn");
+          } else {
+            run.ladderUploadResult = { status: "queued", message: "目前離線，已暫存本機待傳佇列，連網後將自動補傳。" };
+            ui.showToast("📡 目前無法連線天梯伺服器，成績已暫存待傳佇列。", "info");
+          }
+          if (appState.state === GAME_STATES.STAGE_CLEAR) ui.renderAll(false);
+        });
+      } else {
+        appState.pendingGuestLadderSubmission = payload;
+        run.ladderUploadResult = { status: "guest_pending", verdict: check.verdict, softFlags: check.softFlags };
+      }
+    }
+
     transitionState(appState, GAME_STATES.STAGE_CLEAR);
     persist();
     ui.renderAll(true);
@@ -363,6 +446,7 @@ async function bootstrap() {
   function finishGameOver() {
     const run = appState.run;
     const char = getActiveCharacter(appState.persistent);
+    markPauseEnd(run);
     combat.clearInputs();
     appState.statsModalOpen = false;
     if (run) {
@@ -373,7 +457,7 @@ async function bootstrap() {
           "warn"
         );
       }
-      const summary = finalizeRunSummary(run, "FAILED", char);
+      const summary = finalizeRunSummary(run, "FAILED", char, appState.persistent);
       if (summary) {
         run.summary = summary;
         if (!Array.isArray(appState.persistent.shared.recentRunSummaries)) {
@@ -397,6 +481,7 @@ async function bootstrap() {
     if (!choice) return;
     applyLevelUpChoice(appState.persistent, run, choice, data);
     run.levelUpChoices = [];
+    markPauseEnd(run);
     transitionState(appState, GAME_STATES.PLAYING);
     ui.renderAll(true);
   }
@@ -469,6 +554,206 @@ async function bootstrap() {
       appState.statsModalOpen = false;
       ui.renderAll(false);
     },
+    getLadderState: () => ({
+      ...ladderClient.getState(),
+      board: ladderBoardState,
+    }),
+    onOpenLadder: async (opts = {}) => {
+      if (opts.view) appState.ladderView = opts.view;
+      if (opts.tier) appState.ladderTier = Math.max(1, Math.round(Number(opts.tier) || 1));
+      appState.ladderModalOpen = true;
+      appState.ladderSnapshotEntry = null;
+      appState.ladderReportTarget = null;
+      ui.renderAll(false);
+      await ladderClient.init();
+      await loadLadderBoard(Boolean(opts.force));
+      if (ladderClient.getState().isAdmin) {
+        await ladderClient.fetchAdminQueue().catch(() => {});
+      }
+      ui.renderAll(false);
+    },
+    onCloseLadder: () => {
+      appState.ladderReportTarget = null;
+      appState.ladderSnapshotEntry = null;
+      appState.ladderModalOpen = false;
+      ui.renderAll(false);
+    },
+    onLadderSetView: async (view) => {
+      appState.ladderView = view;
+      appState.ladderSnapshotEntry = null;
+      appState.ladderReportTarget = null;
+      ui.renderAll(false);
+      if (view === "tier" || view === "overview") {
+        await loadLadderBoard(false);
+      } else if (view === "mine" && ladderClient.getState().signedIn) {
+        await ladderClient.fetchMe().catch(() => {});
+        ui.renderAll(false);
+      } else if (view === "admin" && ladderClient.getState().isAdmin) {
+        await ladderClient.fetchAdminQueue().catch(() => {});
+        ui.renderAll(false);
+      }
+    },
+    onLadderSetTier: async (tier) => {
+      appState.ladderTier = Math.max(1, Math.min(500, Math.round(Number(tier) || 1)));
+      appState.ladderView = "tier";
+      await loadLadderBoard(false);
+    },
+    onLadderSetPantheon: async (pantheonId) => {
+      appState.ladderPantheon = pantheonId || "all";
+      await loadLadderBoard(false);
+    },
+    onLadderRefreshBoard: async (force = true) => {
+      await loadLadderBoard(force);
+      if (ladderClient.getState().isAdmin) {
+        await ladderClient.fetchAdminQueue().catch(() => {});
+      }
+      ui.renderAll(false);
+    },
+    onLadderSignIn: async () => {
+      const res = await ladderClient.signIn();
+      if (!res.ok) {
+        ui.showToast(res.error || "Google 登入未完成", "warn");
+      } else {
+        ui.showToast(`✅ 已登入 Google 天梯帳號（${ladderClient.getState().displayName || "挑戰者"}）`, "mythic");
+        if (ladderClient.getState().isAdmin) {
+          await ladderClient.fetchAdminQueue().catch(() => {});
+        }
+      }
+      ui.renderAll(false);
+      return res;
+    },
+    onLadderSignOut: async () => {
+      await ladderClient.signOut();
+      if (appState.ladderView === "mine" || appState.ladderView === "admin") {
+        appState.ladderView = "tier";
+      }
+      ui.showToast("已登出天梯帳號。", "info");
+      ui.renderAll(false);
+    },
+    onLadderSaveDisplayName: async (name) => {
+      const res = await ladderClient.updateDisplayName(name);
+      if (res.ok) {
+        ui.showToast(`已更新天梯顯示暱稱：「${res.data.displayName}」`, "info");
+        await loadLadderBoard(true);
+      } else {
+        ui.showToast(res.error || "更新暱稱失敗", "warn");
+      }
+      ui.renderAll(false);
+      return res;
+    },
+    onLadderUploadGuestRun: async () => {
+      const payload = appState.pendingGuestLadderSubmission;
+      if (!payload) return { ok: false };
+      if (!ladderClient.getState().signedIn) {
+        const authRes = await ladderClient.signIn();
+        if (!authRes.ok) {
+          ui.showToast(authRes.error || "請先完成 Google 登入", "warn");
+          ui.renderAll(false);
+          return authRes;
+        }
+      }
+      const res = await ladderClient.submitRun(payload);
+      if (res.ok) {
+        appState.pendingGuestLadderSubmission = null;
+        if (appState.run) {
+          appState.run.ladderUploadResult = {
+            status: res.data?.status || "approved",
+            submissionId: res.data?.submissionId,
+            nextRefreshAtMs: res.data?.nextRefreshAtMs,
+            message: res.data?.message || "",
+            softFlags: res.data?.softFlags || [],
+          };
+        }
+        ui.showToast(res.data?.message || "🏆 本場成績已登錄雲端！", "mythic");
+      } else if (res.status === 422) {
+        appState.pendingGuestLadderSubmission = null;
+        if (appState.run) {
+          appState.run.ladderUploadResult = { status: "rejected", hardErrors: res.hardErrors || [res.error] };
+        }
+        ui.showToast(`🚫 後端驗證未通過：${res.error}`, "warn");
+      } else {
+        ui.showToast(res.error || "上傳失敗，已保留於待傳佇列", "warn");
+      }
+      ui.renderAll(false);
+      return res;
+    },
+    onLadderFlushQueue: async () => {
+      const res = await ladderClient.flushPendingQueue();
+      ui.showToast(
+        res.uploaded > 0
+          ? `✅ 已成功補傳 ${res.uploaded} 筆天梯紀錄！`
+          : res.remaining > 0
+          ? `仍有 ${res.remaining} 筆待傳紀錄（請稍後再試）`
+          : "目前無待傳紀錄。",
+        res.uploaded > 0 ? "mythic" : "info"
+      );
+      ui.renderAll(false);
+    },
+    onLadderInspectEntry: async (submissionId) => {
+      if (!submissionId) {
+        appState.ladderSnapshotEntry = null;
+        ui.renderAll(false);
+        return;
+      }
+      const res = await ladderClient.fetchEntryDetail(submissionId);
+      if (res.ok && res.data?.entry) {
+        appState.ladderSnapshotEntry = res.data.entry;
+      } else {
+        ui.showToast(res.error || "無法讀取該筆配裝快照", "warn");
+      }
+      ui.renderAll(false);
+    },
+    onLadderOpenReport: (target) => {
+      if (!target) {
+        appState.ladderReportTarget = null;
+      } else {
+        appState.ladderReportTarget = {
+          submissionId: target.submissionId,
+          displayName: target.displayName || "",
+          charName: target.charName || "",
+          fearTier: Number(target.fearTier) || 1,
+          clearTimeMs: Number(target.clearTimeMs) || 0,
+        };
+      }
+      ui.renderAll(false);
+    },
+    onLadderSubmitReport: async ({ submissionId, reasonCode, detail }) => {
+      if (!ladderClient.getState().signedIn) {
+        const authRes = await ladderClient.signIn();
+        if (!authRes.ok) {
+          ui.showToast(authRes.error || "請先登入 Google 以提交檢舉", "warn");
+          ui.renderAll(false);
+          return authRes;
+        }
+      }
+      const res = await ladderClient.reportEntry({ submissionId, reasonCode, detail });
+      if (res.ok) {
+        appState.ladderReportTarget = null;
+        ui.showToast("🚩 已送出檢舉，管理員將會儘速查核。", "info");
+        await loadLadderBoard(true);
+      } else {
+        ui.showToast(res.error || "檢舉送出失敗", "warn");
+      }
+      ui.renderAll(false);
+      return res;
+    },
+    onLadderAdminReview: async ({ action, submissionId, reportId }) => {
+      const res = await ladderClient.adminReview({ action, submissionId, reportId });
+      if (res.ok) {
+        const msg =
+          action === "approve"
+            ? "✅ 已核准該紀錄正式上榜"
+            : action === "reject"
+            ? "❌ 已駁回並自榜單移除"
+            : "已忽略該筆檢舉";
+        ui.showToast(msg, "info");
+        await loadLadderBoard(true);
+      } else {
+        ui.showToast(res.error || "審核操作失敗", "warn");
+      }
+      ui.renderAll(false);
+      return res;
+    },
     onSetMoveControlMode: (mode) => {
       const clean = mode === "joystick" ? "joystick" : "mouse_follow";
       appState.persistent.shared.moveControlMode = clean;
@@ -482,6 +767,9 @@ async function bootstrap() {
       appState.liveReportOpen = false;
       appState.statsModalOpen = false;
       transitionState(appState, GAME_STATES.TOWN);
+      if (ladderClient.getState().signedIn && ladderClient.getPendingCount() > 0) {
+        ladderClient.flushPendingQueue().catch(() => {});
+      }
       persist();
       ui.renderAll(true);
     },
@@ -900,7 +1188,16 @@ async function bootstrap() {
     if (appState.state === GAME_STATES.PLAYING) handlers.onDrinkPotion();
   });
   combat._onTogglePause = () => {
-    if (appState.statsModalOpen) {
+    if (appState.ladderReportTarget) {
+      appState.ladderReportTarget = null;
+      ui.renderAll(false);
+    } else if (appState.ladderSnapshotEntry) {
+      appState.ladderSnapshotEntry = null;
+      ui.renderAll(false);
+    } else if (appState.ladderModalOpen) {
+      appState.ladderModalOpen = false;
+      ui.renderAll(false);
+    } else if (appState.statsModalOpen) {
       appState.statsModalOpen = false;
       ui.renderAll(false);
     } else if (appState.state === GAME_STATES.PLAYING) {
@@ -923,6 +1220,7 @@ async function bootstrap() {
   };
 
   ui = createUIController(appState, forge, bot, audio, handlers);
+  ladderClient.init().catch(() => {});
   await Promise.race([preloadPromise, new Promise((r) => setTimeout(r, 2500))]);
   ui.renderAll(true);
 
@@ -1178,6 +1476,7 @@ async function bootstrap() {
 
     combat.update(appState, safeDt, botMove, {
       onLevelUp: () => {
+        markPauseStart(appState.run);
         combat.clearInputs();
         transitionState(appState, GAME_STATES.LEVEL_UP);
         ui.renderAll(true);

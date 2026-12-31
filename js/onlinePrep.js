@@ -117,24 +117,90 @@ export function isDevBotUnlocked(envOverride = null) {
 
 function summarizeEquippedItem(item) {
   if (!item) return null;
+  const compactAffix = (a) =>
+    a && typeof a === "object"
+      ? {
+          stat: a.stat || "",
+          value: Number.isFinite(Number(a.value)) ? Number(a.value) : 0,
+          tier: a.tier ?? null,
+          label: a.label || "",
+        }
+      : null;
   return {
     id: item.id || null,
     itemUid: item.itemUid || item.id || null,
+    name: item.name || "",
     baseId: item.baseId || null,
+    baseName: item.baseName || "",
+    baseTier: item.baseTier || "normal",
+    tierLabel: item.tierLabel || "",
+    slot: item.slot || null,
     rarity: item.rarity || "normal",
-    ilvl: item.ilvl || 1,
+    ilvl: Math.max(1, Math.round(Number(item.ilvl) || 1)),
+    reqLevel: Math.max(1, Math.round(Number(item.reqLevel) || 1)),
     mythicId: item.mythicId || null,
+    mythicTier: item.mythicTier || null,
     perfectionPct: item.perfectionPct ?? null,
+    setId: item.setId || null,
     setPieceId: item.setPieceId || null,
+    setName: item.setName || null,
     runewordId: item.runewordId || null,
+    runewordMode: item.runewordMode || null,
+    craftedStyle: item.craftedStyle || null,
+    pantheon: item.pantheon || null,
+    superior: Boolean(item.superior),
+    superiorPct: Number.isFinite(Number(item.superiorPct)) ? Number(item.superiorPct) : 0,
     ethereal: Boolean(item.ethereal),
     corrupted: Boolean(item.corrupted),
-    sockets: item.sockets || 0,
-    powerScore: item.powerScore || 0,
+    identified: item.identified !== false,
+    sockets: Math.max(0, Math.round(Number(item.sockets) || 0)),
+    maxSockets: Math.max(0, Math.round(Number(item.maxSockets) || 0)),
+    socketedRunes: Array.isArray(item.socketedRunes)
+      ? item.socketedRunes.map((r) => (typeof r === "string" ? r : r?.id || r?.runeId || null)).filter(Boolean)
+      : [],
+    implicit: compactAffix(item.implicit),
+    affixes: Array.isArray(item.affixes) ? item.affixes.map(compactAffix).filter(Boolean) : [],
+    corruption: compactAffix(item.corruption),
+    powerScore: Math.round(Number(item.powerScore) || 0),
   };
 }
 
-export function createBuildSnapshot(char, run, data) {
+function summarizeCharmBox(charmBox) {
+  if (!Array.isArray(charmBox)) return [];
+  const compactAffix = (a) =>
+    a && typeof a === "object"
+      ? {
+          stat: a.stat || "",
+          value: Number.isFinite(Number(a.value)) ? Number(a.value) : 0,
+          label: a.label || "",
+        }
+      : null;
+  const out = [];
+  for (const entry of charmBox) {
+    const c = entry?.charm;
+    if (!c) continue;
+    out.push({
+      x: Math.round(Number(entry.x) || 0),
+      y: Math.round(Number(entry.y) || 0),
+      w: Math.max(1, Math.round(Number(entry.w ?? c.w) || 1)),
+      h: Math.max(1, Math.round(Number(entry.h ?? c.h) || 1)),
+      charm: {
+        id: c.id || null,
+        name: c.name || "",
+        rarity: c.rarity || "magic",
+        sizeKey: c.sizeKey || "small",
+        identified: c.identified !== false,
+        isSunder: Boolean(c.isSunder),
+        sunderElement: c.sunderElement || null,
+        sunderTier: c.sunderTier ?? null,
+        affixes: Array.isArray(c.affixes) ? c.affixes.map(compactAffix).filter(Boolean) : [],
+      },
+    });
+  }
+  return out;
+}
+
+export function createBuildSnapshot(char, run, data, persistent = null) {
   const equipped = {};
   const slotDefs = data?.vessels?.equipmentSlots || [];
   if (slotDefs.length > 0) {
@@ -159,13 +225,21 @@ export function createBuildSnapshot(char, run, data) {
     charName: char?.name || "",
     bloodlineId: char?.bloodlineId || null,
     pantheonId: char?.pantheonId || null,
-    level: char?.level || 1,
+    level: Math.max(1, Math.round(Number(char?.level) || 1)),
     rulesVersion: run?.rulesVersion || RULES_VERSION,
     equipped,
     activeSkillIds: Array.isArray(char?.activeSkillIds) ? [...char.activeSkillIds] : [],
     treeRanks: char?.treeRanks && typeof char.treeRanks === "object" ? { ...char.treeRanks } : {},
     charmCount: Array.isArray(char?.charmBox) ? char.charmBox.length : 0,
+    charmBox: summarizeCharmBox(char?.charmBox),
     sunderElements,
+    altarRanks:
+      persistent?.shared?.altarRanks && typeof persistent.shared.altarRanks === "object"
+        ? { ...persistent.shared.altarRanks }
+        : {},
+    claimedQuestIds: Array.isArray(char?.claimedQuestIds) ? [...char.claimedQuestIds] : [],
+    unlockedDifficulties: Array.isArray(char?.unlockedDifficulties) ? [...char.unlockedDifficulties] : ["mortal"],
+    fearHighestClearedTier: Math.max(0, Math.round(Number(char?.fearRealm?.highestClearedTier) || 0)),
     mercModelId: char?.merc?.modelId || null,
     heroStats: {
       maxHp: Math.round(hs.maxHp || 0),
@@ -263,7 +337,7 @@ export function recordDropTrigger(run, drop) {
   }
 }
 
-export function finalizeRunSummary(run, outcome = "CLEARED", char = null) {
+export function finalizeRunSummary(run, outcome = "CLEARED", char = null, persistent = null) {
   const t = run?.telemetry || createRunTelemetry(run);
   const now = Date.now();
   t.finishedAtMs = now;
@@ -277,12 +351,34 @@ export function finalizeRunSummary(run, outcome = "CLEARED", char = null) {
   const avgDps = elapsedSec > 0.1 ? Math.round(totalDmg / elapsedSec) : totalDmg;
   const normalizedOutcome = outcome === "FAILED" ? "FAILED" : "CLEARED";
 
+  const pausedDurationMs = Math.max(0, Math.round(Number(run?.pausedDurationMs) || 0));
+  const startedAtMs = Number(t.startedAtMs) || now;
+  const activeWallMs = Math.max(0, Math.round(now - startedAtMs - pausedDurationMs));
+  const maxSingleHit = Math.max(0, Math.round(Number(run?.maxSingleHit) || 0));
+  const tamperDetected = Boolean(persistent?.tamperDetected || persistent?.integrityStatus === "tampered");
+
+  const topDamageSources = Object.values(run?.damageBySource || {})
+    .filter((e) => e && Number(e.damage) > 0)
+    .sort((a, b) => (Number(b.damage) || 0) - (Number(a.damage) || 0))
+    .slice(0, 12)
+    .map((e) => ({
+      key: String(e.key || "other_proc"),
+      name: String(e.name || "神系觸發／特效"),
+      kind: String(e.kind || "proc"),
+      color: String(e.color || "#94a3b8"),
+      damage: Math.round(Number(e.damage) || 0),
+      hits: Math.max(0, Math.round(Number(e.hits) || 0)),
+      crits: Math.max(0, Math.round(Number(e.crits) || 0)),
+    }));
+
   return {
     runId: run?.runId || t.runId,
     rulesVersion: run?.rulesVersion || t.rulesVersion || RULES_VERSION,
     outcome: normalizedOutcome,
-    startedAtMs: t.startedAtMs,
+    startedAtMs,
     finishedAtMs: now,
+    pausedDurationMs,
+    activeWallMs,
     clearTimeMs,
     elapsedSec,
     stageId: run?.stageId || t.stageId,
@@ -290,16 +386,19 @@ export function finalizeRunSummary(run, outcome = "CLEARED", char = null) {
     mode: run?.mode || t.mode || "campaign",
     fearTier: Number(run?.fearTier) || 0,
     botUsed: Boolean(t.botUsed),
+    tamperDetected,
     kills: Math.round(run?.kills || 0),
     elitesKilled: Math.round(run?.elitesKilled || 0),
     miniBossesKilled: Math.round(run?.miniBossesKilled || 0),
     damageDealt: totalDmg,
+    maxSingleHit,
     peakDps: Math.round(t.peakDps || 0),
     avgDps,
+    topDamageSources,
     waveMarks: t.waveMarks.slice(0, 32),
     bossKills: t.bossKills.slice(0, 24),
     dropTriggers: { ...t.dropTriggers },
-    buildSnapshot: run?.buildSnapshot || (char ? createBuildSnapshot(char, run, null) : null),
+    buildSnapshot: run?.buildSnapshot || (char ? createBuildSnapshot(char, run, null, persistent) : null),
   };
 }
 

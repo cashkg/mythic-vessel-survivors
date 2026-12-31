@@ -1,0 +1,83 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection ladder_profiles (ID: {userId} == Firebase Auth UID):
+//   fields: uid (string, required, immutable, 1..128), displayName (string, required, 1..24), updatedAt (int or timestamp, required).
+// - Collections ladder_submissions, ladder_best, ladder_snapshots, ladder_reports:
+//   exclusively managed by the Cloud Run backend via Firebase Admin SDK (anti-cheat validation, 5-minute snapshot aggregation, reports, and moderation).
+//
+// Access Matrix:
+// - /ladder_profiles/{userId}:
+//   get: owner only (request.auth.uid == userId); list: denied;
+//   create: owner only (uid == userId, isValidProfile);
+//   update: owner only (isValidProfile, uid immutable);
+//   delete: denied.
+// - /ladder_submissions/{submissionId}, /ladder_best/{docId}, /ladder_snapshots/{snapshotId}, /ladder_reports/{reportId}:
+//   get/list/create/update/delete: denied to all direct client SDK callers (Cloud Run Admin SDK bypasses rules).
+// - Fallback /{document=**}: denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'workyukai@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 24
+        && (data.updatedAt is int || data.updatedAt is timestamp);
+    }
+
+    match /ladder_profiles/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidProfile(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidProfile(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid']);
+      allow delete: if false;
+    }
+
+    match /ladder_submissions/{submissionId} {
+      allow read, write: if false;
+    }
+
+    match /ladder_best/{docId} {
+      allow read, write: if false;
+    }
+
+    match /ladder_snapshots/{snapshotId} {
+      allow read, write: if false;
+    }
+
+    match /ladder_reports/{reportId} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

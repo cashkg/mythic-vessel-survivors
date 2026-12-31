@@ -1,0 +1,11 @@
+{
+  "apiBaseUrl": "https://mvs-ladder-api-7rtaqg4w6q-el.a.run.app",
+  "firebaseConfig": {
+    "apiKey": "AIzaSyBIBpd8aeOlS_5a9wU070HnJYuqOkggBe4",
+    "authDomain": "braided-terminal-v3zd3.firebaseapp.com",
+    "projectId": "braided-terminal-v3zd3",
+    "storageBucket": "braided-terminal-v3zd3.firebasestorage.app",
+    "messagingSenderId": "166119782615",
+    "appId": "1:166119782615:web:d5441d507d8705b1c51892"
+  }
+}

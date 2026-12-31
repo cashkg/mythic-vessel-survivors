@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "LadderProfile": {
+      "title": "Ladder Profile",
+      "description": "Player custom leaderboard nickname bound to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner (immutable).",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public leaderboard nickname (1-24 characters).",
+          "maxLength": 24
+        },
+        "updatedAt": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds (or Firestore timestamp) of last update."
+        }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "LadderSubmission": {
+      "title": "Ladder Submission",
+      "description": "Server-authoritative verified/pending/rejected Fear Realm clear record (Admin SDK only).",
+      "type": "object",
+      "properties": {
+        "submissionId": { "type": "string", "maxLength": 128 },
+        "runId": { "type": "string", "maxLength": 128 },
+        "seasonId": { "type": "string", "maxLength": 32 },
+        "accountUid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 24 },
+        "charId": { "type": "string", "maxLength": 128 },
+        "charName": { "type": "string", "maxLength": 40 },
+        "pantheonId": { "type": "string", "maxLength": 24 },
+        "bloodlineId": { "type": "string", "maxLength": 32 },
+        "fearTier": { "type": "integer" },
+        "clearTimeMs": { "type": "integer" },
+        "elapsedSec": { "type": "number" },
+        "level": { "type": "integer" },
+        "status": { "type": "string", "maxLength": 24 },
+        "reportCount": { "type": "integer" },
+        "achievedAtMs": { "type": "integer" }
+      },
+      "required": ["submissionId", "runId", "seasonId", "accountUid", "fearTier", "clearTimeMs", "status"]
+    },
+    "LadderBest": {
+      "title": "Ladder Best",
+      "description": "Best approved record per (seasonId, fearTier, accountUid, charId) (Admin SDK only).",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string", "maxLength": 256 },
+        "submissionId": { "type": "string", "maxLength": 128 },
+        "seasonId": { "type": "string", "maxLength": 32 },
+        "fearTier": { "type": "integer" },
+        "accountUid": { "type": "string", "maxLength": 128 },
+        "charId": { "type": "string", "maxLength": 128 },
+        "pantheonId": { "type": "string", "maxLength": 24 },
+        "clearTimeMs": { "type": "integer" },
+        "achievedAtMs": { "type": "integer" }
+      },
+      "required": ["docId", "submissionId", "seasonId", "fearTier", "accountUid", "charId", "clearTimeMs"]
+    },
+    "LadderSnapshot": {
+      "title": "Ladder Snapshot",
+      "description": "5-minute aggregated ranking snapshot for overview and per-tier boards (Admin SDK only).",
+      "type": "object",
+      "properties": {
+        "snapshotId": { "type": "string", "maxLength": 64 },
+        "seasonId": { "type": "string", "maxLength": 32 },
+        "generatedAtMs": { "type": "integer" },
+        "nextRefreshAtMs": { "type": "integer" }
+      },
+      "required": ["snapshotId", "seasonId", "generatedAtMs", "nextRefreshAtMs"]
+    },
+    "LadderReport": {
+      "title": "Ladder Report",
+      "description": "Player report targeting a suspicious ladder entry (Admin SDK only).",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 260 },
+        "submissionId": { "type": "string", "maxLength": 128 },
+        "reporterUid": { "type": "string", "maxLength": 128 },
+        "reasonCode": { "type": "string", "maxLength": 32 },
+        "detail": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "maxLength": 24 },
+        "createdAtMs": { "type": "integer" }
+      },
+      "required": ["reportId", "submissionId", "reporterUid", "reasonCode", "status", "createdAtMs"]
+    }
+  },
+  "firestore": {
+    "/ladder_profiles/{uid}": {
+      "schema": "LadderProfile",
+      "description": "Per-user ladder display name profile (owner get/create/update; no listing)."
+    },
+    "/ladder_submissions/{submissionId}": {
+      "schema": "LadderSubmission",
+      "description": "Server-only ladder submissions managed by Cloud Run Admin SDK."
+    },
+    "/ladder_best/{docId}": {
+      "schema": "LadderBest",
+      "description": "Server-only best approved per-tier records managed by Cloud Run Admin SDK."
+    },
+    "/ladder_snapshots/{snapshotId}": {
+      "schema": "LadderSnapshot",
+      "description": "Server-only 5-minute aggregated ranking snapshots managed by Cloud Run Admin SDK."
+    },
+    "/ladder_reports/{reportId}": {
+      "schema": "LadderReport",
+      "description": "Server-only player reports managed by Cloud Run Admin SDK."
+    }
+  }
+}
