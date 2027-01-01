@@ -10,7 +10,7 @@
  * - 天體大合相星盤＋三原質煉金核爆＋微黑洞超新星 (goetia / conjunction)
  */
 
-import { triggerActorAnim } from "./vfx.js";
+import { pushSlashArc, triggerActorAnim } from "./vfx.js";
 
 function getActiveCharacter(persistent) {
   if (!persistent || !Array.isArray(persistent.characters) || persistent.characters.length === 0) return null;
@@ -142,6 +142,18 @@ export function initPantheonCore(run, char, data) {
     mercReflectIcd: 0,
     scarabCounterCd: 0,
     frostShatterCd: 0,
+    furyStacks: 0,
+    furyDecayTimer: 0,
+    qiRhythm: 0,
+    lastActionKind: null,
+    weaponSwingCounter: 0,
+    aegisParryCd: 0,
+    aegisBlockIcd: 0,
+    zanshinCharge: 0,
+    iaiReady: false,
+    mudraCombo: 0,
+    pactCount: 0,
+    pactCycleIdx: 0,
     lastStatSig: "",
     coreTriggersCount: 0,
   };
@@ -152,6 +164,7 @@ function getCoreStatSig(core) {
   return [
     core.activeTimer > 0 ? 1 : 0,
     core.tier,
+    core.furyStacks || 0,
     core.stance || "",
     core.retainedStanceTimer > 0 ? core.retainedStance : "",
     core.samadhiTimer > 0 ? 1 : 0,
@@ -220,10 +233,16 @@ export function getCoreStatModifiers(run, char, data, heroStats = null) {
   if (!core) return mods;
 
   // 2) Core active transformations & tiers
-  if (core.id === "thunder_charge" && core.activeTimer > 0) {
-    mods.damagePct += 0.28 + (se.thunderAvatarBonusDmg || 0);
-    mods.attackSpeedPct += 0.22;
-    mods.moveSpeed += 38;
+  if (core.id === "thunder_charge") {
+    if (core.activeTimer > 0) {
+      mods.damagePct += 0.28 + (se.thunderAvatarBonusDmg || 0);
+      mods.attackSpeedPct += 0.22;
+      mods.moveSpeed += 38;
+    }
+    if ((core.furyStacks || 0) > 0) {
+      mods.attackSpeedPct += core.furyStacks * 0.025;
+      mods.areaPct += core.furyStacks * 0.02;
+    }
   } else if (core.id === "tribulation" && core.activeTimer > 0 && !core.safetyShieldActive) {
     mods.damagePct += 0.32;
     mods.cooldownReduction += 0.10;
@@ -886,7 +905,293 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
   const px = run.player.x;
   const py = run.player.y;
 
+  const fireEasternSpiritSwords = (aimAngle, wepAvg = 16) => {
+    const baseAng = Number.isFinite(aimAngle) ? aimAngle : (run.player.facing || 0);
+    const dmg = (46 + wepAvg * 0.9) * (1 + (run.heroStats?.damagePct || 0));
+    for (const s of run.skills || []) {
+      if (s.cooldownTimer > 0.1) s.cooldownTimer = Math.max(0, s.cooldownTimer - 0.3);
+    }
+    for (const off of [-0.16, 0, 0.16]) {
+      const a = baseAng + off;
+      run.playerProjectiles.push({
+        id: `qis_${Math.random().toString(36).slice(2, 7)}`,
+        x: px,
+        y: py - 12,
+        vx: Math.cos(a) * 580,
+        vy: Math.sin(a) * 580,
+        speed: 580,
+        radius: 12,
+        life: 1.3,
+        damage: dmg,
+        critChance: (run.heroStats?.critChance || 0.1) + 0.12,
+        pierce: 3,
+        bounces: 0,
+        hitSet: new Set(),
+        color: "#4ade80",
+        secondaryColor: "#fde68a",
+        pantheon: "eastern",
+        shape: "sword",
+        label: "御劍",
+        ...coreSrc("eastern"),
+      });
+    }
+    engine._pushText?.(run, px, py - 46, "氣韻御劍!", "#fde68a", false);
+  };
+
+  const detonateAngelicBrand = (enemy) => {
+    if (!enemy || enemy.hp <= 0) return;
+    enemy.holyBrand = 0;
+    const maxHp = Math.max(1, run.heroStats?.maxHp || 100);
+    const bDmg = 56 * (1 + (run.heroStats?.damagePct || 0));
+    run.effects.push({ type: "burst_ring", x: enemy.x, y: enemy.y, radius: 130, color: "#fef08a", secondaryColor: "#ffffff", pantheon: "angelic", life: 0.34, maxLife: 0.34 });
+    run.effects.push({ type: "bolt", x: enemy.x, y: enemy.y, radius: 48, color: "#fef08a", secondaryColor: "#ffffff", pantheon: "angelic", life: 0.25, maxLife: 0.25 });
+    for (let i = run.enemies.length - 1; i >= 0; i--) {
+      const e = run.enemies[i];
+      if (!e || e.hp <= 0) continue;
+      if (Math.hypot(e.x - enemy.x, e.y - enemy.y) <= 130 + e.radius) {
+        engine._dealDamage(appState, e, bDmg, (run.heroStats?.critChance || 0.1) + 0.12, enemy.x, enemy.y, 40, "#fef08a", callbacks, { skipCoreEvent: true, ...coreSrc("angelic") });
+      }
+    }
+    run.player.hp = Math.min(maxHp, run.player.hp + maxHp * 0.025);
+    grantHeroShield(run, maxHp * 0.04, callbacks, 0.85);
+    engine._pushText?.(run, enemy.x, enemy.y - 34, "聖印裁決!", "#fef08a", false);
+  };
+
+  if (eventName === "before_player_hurt") {
+    if (core.id === "laurel_streak") {
+      const launchRiposte = (count, weakenedPct = 0) => {
+        const tgt = payload.sourceEnemy && Number.isFinite(payload.sourceEnemy.x)
+          ? payload.sourceEnemy
+          : engine?._findPriorityEnemy?.(run, 420);
+        const baseAng = tgt ? Math.atan2(tgt.y - py, tgt.x - px) : (run.player.facing || 0);
+        const dmg = 58 * (1 + (run.heroStats?.damagePct || 0));
+        for (let k = 0; k < count; k++) {
+          const a = baseAng + (k - (count - 1) / 2) * 0.24;
+          run.playerProjectiles.push({
+            id: `aeg_${Math.random().toString(36).slice(2, 7)}`,
+            x: px,
+            y: py - 10,
+            vx: Math.cos(a) * 620,
+            vy: Math.sin(a) * 620,
+            speed: 620,
+            radius: 12,
+            life: 1.2,
+            damage: dmg,
+            critChance: (run.heroStats?.critChance || 0.1) + 0.15,
+            pierce: 4,
+            bounces: 0,
+            hitSet: new Set(),
+            color: "#c084fc",
+            secondaryColor: "#fde047",
+            pantheon: "greek",
+            shape: "spear",
+            weakenedPct,
+            label: "破甲星槍",
+            ...coreSrc("greek"),
+          });
+        }
+      };
+      if ((core.aegisParryCd || 0) <= 0) {
+        core.aegisParryCd = 4.5;
+        addCoreGauge(engine, appState, 6, callbacks);
+        launchRiposte(3, 0.2);
+        run.effects.push({ type: "burst_ring", x: px, y: py, radius: 115, color: "#fde047", secondaryColor: "#c084fc", pantheon: "greek", life: 0.3, maxLife: 0.3 });
+        engine._pushText?.(run, px, py - 46, "🛡 完美格擋反擊!", "#fde047", true);
+        return { blocked: true, damageMult: 0 };
+      }
+      if ((core.aegisBlockIcd || 0) <= 0 && Math.random() < 0.22 + (core.tier || 0) * 0.03) {
+        core.aegisBlockIcd = 0.6;
+        addCoreGauge(engine, appState, 4, callbacks);
+        launchRiposte(2, 0.12);
+        engine._pushText?.(run, px, py - 42, "🛡 格擋反擊!", "#e9d5ff", false);
+        return { blocked: false, damageMult: 0.35 };
+      }
+    }
+    return {};
+  }
+
+  if (eventName === "weapon_attack") {
+    core.weaponSwingCounter = (core.weaponSwingCounter || 0) + 1;
+    const wep = payload.weapon || run.heroStats?.weapon || {};
+    const hitTargets = Array.isArray(payload.hitTargets) ? payload.hitTargets : [];
+    const aimAngle = Number.isFinite(payload.angle) ? payload.angle : (run.player.facing || 0);
+    const maxHp = Math.max(1, run.heroStats?.maxHp || 100);
+
+    if (core.id === "thunder_charge") {
+      if ((core.furyStacks || 0) >= 8) {
+        core.furyStacks = 0;
+        core.furyDecayTimer = 0;
+        const ix = px + Math.cos(aimAngle) * 68;
+        const iy = py + Math.sin(aimAngle) * 68;
+        const slamDmg = (72 + (wep.effectiveMaxDmg || 24) * 1.45) * (1 + (run.heroStats?.damagePct || 0));
+        run.effects.push({ type: "burst_ring", x: ix, y: iy, radius: 175, color: "#38bdf8", secondaryColor: "#fef08a", pantheon: "norse", life: 0.38, maxLife: 0.38 });
+        run.effects.push({ type: "bolt", x: ix, y: iy, radius: 64, color: "#38bdf8", secondaryColor: "#ffffff", pantheon: "norse", life: 0.28, maxLife: 0.28 });
+        for (let i = run.enemies.length - 1; i >= 0; i--) {
+          const e = run.enemies[i];
+          if (!e || e.hp <= 0) continue;
+          if (Math.hypot(e.x - ix, e.y - iy) <= 175 + e.radius) {
+            engine._dealDamage(appState, e, slamDmg, 1.0, ix, iy, 120, "#38bdf8", callbacks, { skipCoreEvent: true, element: "lightning", ...coreSrc("norse") });
+          }
+        }
+        engine._pushText?.(run, ix, iy - 42, "⚡ 戰意雷裂斬!", "#bae6fd", true);
+      } else if (hitTargets.length > 0 || !payload.isMelee) {
+        core.furyStacks = Math.min(8, (core.furyStacks || 0) + 1);
+        core.furyDecayTimer = 4.5;
+      }
+    } else if (core.id === "tribulation") {
+      core.qiRhythm = (core.qiRhythm || 0) + (core.lastActionKind === "skill" ? 2 : 1);
+      core.lastActionKind = "weapon";
+      if (core.qiRhythm >= 4) {
+        core.qiRhythm = 0;
+        fireEasternSpiritSwords(aimAngle, wep.avgDmg || 16);
+      }
+    } else if (core.id === "laurel_streak") {
+      core.aegisParryCd = Math.max(0, (core.aegisParryCd || 0) - 0.6);
+    } else if (core.id === "maat_scale") {
+      for (const e of hitTargets) {
+        if (e) e.duatCurseUntil = Math.max(e.duatCurseUntil || 0, run.elapsed + 5.0);
+      }
+    } else if (core.id === "heaven_edict") {
+      for (const e of hitTargets) {
+        if (!e || e.hp <= 0) continue;
+        e.holyBrand = (e.holyBrand || 0) + 1;
+        if (e.holyBrand >= 3) {
+          detonateAngelicBrand(e);
+        }
+      }
+    } else if (core.id === "hyakki_spirit") {
+      if (core.iaiReady || core.weaponSwingCounter % 5 === 0) {
+        core.iaiReady = false;
+        core.zanshinCharge = 0;
+        const iaiR = Math.max(155, (wep.reach || 110) * 1.65);
+        const iaiDmg = (64 + (wep.effectiveMaxDmg || 24) * 1.35) * (1 + (run.heroStats?.damagePct || 0));
+        pushSlashArc(run, px, py, aimAngle, iaiR, "#0f172a", "#f43f5e", "japanese", null, { trailStyle: "iai", duration: 0.3 });
+        for (let i = run.enemies.length - 1; i >= 0; i--) {
+          const e = run.enemies[i];
+          if (!e || e.hp <= 0) continue;
+          if (Math.hypot(e.x - px, e.y - py) <= iaiR + e.radius) {
+            engine._dealDamage(appState, e, iaiDmg, Math.min(1, (run.heroStats?.critChance || 0.1) + 0.35), px, py, 90, "#f43f5e", callbacks, { skipCoreEvent: true, ...coreSrc("japanese") });
+          }
+        }
+        run.player.celestialHasteTimer = Math.max(run.player.celestialHasteTimer || 0, 0.85);
+        engine._pushText?.(run, px, py - 48, "殘心次元拔刀!", "#fda4af", true);
+      }
+    } else if (core.id === "seven_chakras") {
+      core.mudraCombo = (core.mudraCombo || 0) + 1;
+      if (core.mudraCombo >= 3) {
+        core.mudraCombo = 0;
+        addCoreGauge(engine, appState, 5, callbacks);
+        const st = core.stance || "garuda";
+        const mDmg = 52 * (1 + (run.heroStats?.damagePct || 0));
+        if (st === "elephant" || st === "all_three") {
+          run.effects.push({ type: "burst_ring", x: px, y: py, radius: 150, color: "#e2e8f0", secondaryColor: "#2dd4bf", pantheon: "indian", life: 0.34, maxLife: 0.34 });
+          for (let i = run.enemies.length - 1; i >= 0; i--) {
+            const e = run.enemies[i];
+            if (!e || e.hp <= 0) continue;
+            if (Math.hypot(e.x - px, e.y - py) <= 150 + e.radius) {
+              e.slowTimer = Math.max(e.slowTimer || 0, 1.6);
+              e.slowPct = Math.max(e.slowPct || 0, 0.55);
+              engine._dealDamage(appState, e, mDmg, run.heroStats?.critChance || 0.1, px, py, 110, "#e2e8f0", callbacks, { skipCoreEvent: true, ...coreSrc("indian") });
+            }
+          }
+        }
+        if (st === "lion" || st === "all_three") {
+          run.effects.push({ type: "burst_ring", x: px + Math.cos(aimAngle) * 44, y: py + Math.sin(aimAngle) * 44, radius: 165, color: "#f97316", secondaryColor: "#fde047", pantheon: "indian", life: 0.32, maxLife: 0.32 });
+          for (let i = run.enemies.length - 1; i >= 0; i--) {
+            const e = run.enemies[i];
+            if (!e || e.hp <= 0) continue;
+            if (Math.hypot(e.x - px, e.y - py) <= 165 + e.radius) {
+              engine._dealDamage(appState, e, mDmg * 1.15, run.heroStats?.critChance || 0.1, px, py, 80, "#f97316", callbacks, { skipCoreEvent: true, weakenedPct: 0.25, ...coreSrc("indian") });
+            }
+          }
+        }
+        if (st === "garuda" || st === "all_three" || !STANCE_META[st]) {
+          for (const off of [-0.22, 0, 0.22]) {
+            const a = aimAngle + off;
+            run.playerProjectiles.push({
+              id: `gar_${Math.random().toString(36).slice(2, 7)}`,
+              x: px,
+              y: py - 14,
+              vx: Math.cos(a) * 600,
+              vy: Math.sin(a) * 600,
+              speed: 600,
+              radius: 9,
+              life: 1.2,
+              damage: mDmg * 0.85,
+              critChance: (run.heroStats?.critChance || 0.1) + 0.15,
+              homing: true,
+              pierce: 1,
+              bounces: 0,
+              hitSet: new Set(),
+              color: "#fde047",
+              secondaryColor: "#2dd4bf",
+              pantheon: "indian",
+              shape: "arrow",
+              label: "大鵬金羽",
+              ...coreSrc("indian"),
+            });
+          }
+        }
+        engine._pushText?.(run, px, py - 46, "脈輪聖獸印!", "#5eead4", false);
+      }
+    } else if (core.id === "conjunction") {
+      const inDomain = (run.domains || []).some(
+        (d) => d.pantheon === "goetia" && Math.hypot(d.x - px, d.y - py) <= (d.radius || 120) + 40
+      );
+      core.pactCount = (core.pactCount || 0) + (inDomain ? 2 : 1);
+      if (core.pactCount >= 3) {
+        core.pactCount = 0;
+        const cost = maxHp * 0.02;
+        if ((run.player.shield || 0) >= cost) {
+          run.player.shield -= cost;
+        } else if (run.player.hp / maxHp > 0.38) {
+          run.player.hp = Math.max(maxHp * 0.35, run.player.hp - cost);
+        }
+        const cycle = ["sulfur", "mercury", "salt"];
+        const pactDmg = 62 * (1 + (run.heroStats?.damagePct || 0));
+        for (let b = 0; b < 2; b++) {
+          const el = cycle[((core.pactCycleIdx || 0) + b) % 3];
+          const a = aimAngle + (b === 0 ? -0.18 : 0.18);
+          run.playerProjectiles.push({
+            id: `pct_${Math.random().toString(36).slice(2, 7)}`,
+            x: px,
+            y: py - 12,
+            vx: Math.cos(a) * 560,
+            vy: Math.sin(a) * 560,
+            speed: 560,
+            radius: 12,
+            life: 1.5,
+            damage: pactDmg,
+            critChance: (run.heroStats?.critChance || 0.1) + 0.1,
+            homing: true,
+            pierce: 1,
+            bounces: 0,
+            hitSet: new Set(),
+            alchemyElement: el,
+            color: el === "sulfur" ? "#f97316" : el === "mercury" ? "#c084fc" : "#e2e8f0",
+            secondaryColor: "#fde047",
+            pantheon: "goetia",
+            shape: "orb",
+            label: "真名契約彈",
+            ...coreSrc("goetia"),
+          });
+        }
+        core.pactCycleIdx = ((core.pactCycleIdx || 0) + 1) % 3;
+        engine._pushText?.(run, px, py - 46, "真名雙重魔彈!", "#e879f9", false);
+      }
+    }
+    return {};
+  }
+
   if (eventName === "skill_cast") {
+    if (core.id === "tribulation") {
+      core.qiRhythm = (core.qiRhythm || 0) + (core.lastActionKind === "weapon" ? 2 : 1);
+      core.lastActionKind = "skill";
+      if (core.qiRhythm >= 4) {
+        core.qiRhythm = 0;
+        fireEasternSpiritSwords(run.player.facing || 0, run.heroStats?.weapon?.avgDmg || 16);
+      }
+    }
     if (core.microTalentId === "mt_mithril_sense" && Math.random() < 0.18) {
       core.nextCastAmp = true;
       const onCd = run.skills.filter((s) => s.cooldownTimer > 0.25);
@@ -935,6 +1240,12 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
 
   if (eventName === "enemy_hit" && !payload.skipCoreEvent) {
     const enemy = payload.enemy;
+    if (enemy && enemy.hp > 0 && core.id === "maat_scale") {
+      enemy.duatCurseUntil = Math.max(enemy.duatCurseUntil || 0, run.elapsed + 4.5);
+    }
+    if (enemy && enemy.hp > 0 && core.id === "heaven_edict" && (payload.fromMerc || payload.fromMinion) && (enemy.holyBrand || 0) > 0) {
+      detonateAngelicBrand(enemy);
+    }
     if (core.id === "thunder_charge") addCoreGauge(engine, appState, 1.4, callbacks);
     else if (core.id === "tribulation") addCoreGauge(engine, appState, 1.2, callbacks);
     else if (core.id === "laurel_streak") addCoreGauge(engine, appState, 1.8, callbacks);
@@ -1071,10 +1382,64 @@ export function onCoreEvent(engine, appState, eventName, payload = {}, callbacks
         run.player.hp = Math.min(run.heroStats.maxHp, run.player.hp + run.heroStats.maxHp * healPct * 0.15);
       }
     }
+    // Egyptian: 亡骸召喚轉化（擊殺罪業／流沙敵人機率轉為冥兵；滿 4 隻引爆最舊轉盾）
+    if (
+      core.id === "maat_scale" &&
+      (enemy.duatCurseUntil >= run.elapsed || enemy.isElite || enemy.isBoss) &&
+      (enemy.isElite || enemy.isBoss || Math.random() < 0.5)
+    ) {
+      if (!Array.isArray(run.allies)) run.allies = [];
+      const risen = run.allies.filter((a) => a && a.alive && a.isConvertedRisen);
+      const maxHp = Math.max(1, run.heroStats?.maxHp || 100);
+      if (risen.length >= 4) {
+        const oldest = risen[0];
+        oldest.alive = false;
+        const nDmg = 82 * (1 + (run.heroStats?.damagePct || 0));
+        run.effects.push({ type: "burst_ring", x: oldest.x, y: oldest.y, radius: 145, color: "#eab308", secondaryColor: "#fef08a", pantheon: "egyptian", life: 0.36, maxLife: 0.36 });
+        for (let i = run.enemies.length - 1; i >= 0; i--) {
+          const e = run.enemies[i];
+          if (!e || e.hp <= 0) continue;
+          if (Math.hypot(e.x - oldest.x, e.y - oldest.y) <= 145 + e.radius) {
+            engine._dealDamage(appState, e, nDmg, run.heroStats?.critChance || 0.1, oldest.x, oldest.y, 75, "#eab308", callbacks, { skipCoreEvent: true, ...coreSrc("egyptian") });
+          }
+        }
+        grantHeroShield(run, maxHp * 0.10, callbacks, 0.85);
+        engine._pushText?.(run, oldest.x, oldest.y - 30, "冥兵獻祭轉盾!", "#fef08a", false);
+      }
+      run.allies.push({
+        id: `rsn_${Math.random().toString(36).slice(2, 8)}`,
+        skillId: null,
+        isConvertedRisen: true,
+        alive: true,
+        x: enemy.x,
+        y: enemy.y,
+        hp: maxHp * 0.55,
+        maxHp: maxHp * 0.55,
+        damage: 26 * (1 + (run.heroStats?.damagePct || 0)) * (1 + (run.heroStats?.minionDmgPct || 0)),
+        critChance: run.heroStats?.critChance || 0.1,
+        speed: 205,
+        radius: 14,
+        attackCooldown: 0.65,
+        attackTimer: 0.1,
+        attackRange: 54,
+        attackType: "melee",
+        life: 14,
+        maxLife: 14,
+        color: "#eab308",
+        secondaryColor: "#fef08a",
+        pantheon: "egyptian",
+        label: "冥兵",
+        ...coreSrc("egyptian"),
+      });
+    }
     return {};
   }
 
   if (eventName === "player_hurt") {
+    if (core.id === "thunder_charge") {
+      core.furyStacks = Math.min(8, (core.furyStacks || 0) + 2);
+      core.furyDecayTimer = 4.5;
+    }
     // Greek laurel drops at most 1 tier on hit — 愛琴星穹共鳴 3 層可每 8s 免疫 1 次掉階！
     if (core.id === "laurel_streak" && core.tier > 0) {
       if (se.laurelDropImmunityCd > 0 && core.laurelDropImmunityTimer <= 0) {
@@ -1215,11 +1580,19 @@ export function getCoreHudDescriptor(run, data) {
   let statusText = `${pct}%`;
   if (core.safetyShieldActive) statusText = "安全鎖・金光盾";
   else if (core.activeTimer > 0) statusText = `${core.activeLabel || "覺醒"} ${core.activeTimer.toFixed(1)}s`;
-  else if (core.id === "laurel_streak" && core.tier > 0) statusText = `桂冠 T${core.tier}/5`;
+  else if (core.id === "thunder_charge") statusText = `${pct}% · 戰意 ${core.furyStacks || 0}/8`;
+  else if (core.id === "tribulation") statusText = `${pct}% · 氣韻 ${core.qiRhythm || 0}/4`;
+  else if (core.id === "laurel_streak") {
+    statusText = `桂冠 T${core.tier || 0}/5 · ${(core.aegisParryCd || 0) <= 0 ? "神盾就緒" : "格擋反擊"}`;
+  } else if (core.id === "maat_scale") {
+    const risenCnt = (run.allies || []).filter((a) => a && a.alive && a.isConvertedRisen).length;
+    statusText = `${pct}% · 冥兵 ${risenCnt}/4`;
+  } else if (core.id === "heaven_edict") statusText = `${pct}% · 聖印裁決`;
+  else if (core.id === "hyakki_spirit") statusText = `${pct}% · ${core.iaiReady ? "居合就緒!" : "殘心蓄力"}`;
   else if (core.id === "seven_chakras") {
     const stName = core.stance && STANCE_META[core.stance] ? `・${STANCE_META[core.stance].name}` : "";
-    statusText = `脈輪 ${core.tier}/7${stName}`;
-  }
+    statusText = `脈輪 ${core.tier || 0}/7${stName} · 印契 ${core.mudraCombo || 0}/3`;
+  } else if (core.id === "conjunction") statusText = `${pct}% · 契約 ${core.pactCount || 0}/3`;
   const lowHpLock = (core.id === "tribulation" || core.id === "laurel_streak") && run.player && run.player.hp / Math.max(1, run.heroStats?.maxHp || 1) < 0.45;
   return {
     id: core.id,

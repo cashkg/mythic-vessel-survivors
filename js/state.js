@@ -60,6 +60,14 @@ export function findCompatibleEquipSlot(equipped, itemSlot, data) {
   return empty ? empty.id : matching[0].id;
 }
 
+export const BASE_ATTRIBUTES = Object.freeze({ str: 10, dex: 10, vit: 10, fth: 10 });
+export const STAT_POINTS_PER_LEVEL = 5;
+export const ATTRIBUTE_KEYS = Object.freeze(["str", "dex", "vit", "fth"]);
+
+export function getCharacterTotalStatPoints(char) {
+  return Math.max(STAT_POINTS_PER_LEVEL, Math.round(Number(char?.level) || 1) * STAT_POINTS_PER_LEVEL);
+}
+
 export function createCharacter(bloodlineId, customName, data) {
   const bl = data.maps.bloodlines.get(bloodlineId);
   if (!bl || !bl.enabled) {
@@ -122,6 +130,12 @@ export function createCharacter(bloodlineId, customName, data) {
     level: 1,
     xp: 0,
     unspentPoints: Object.keys(treeRanks).length > 0 ? 0 : 1,
+    unspentStatPoints: STAT_POINTS_PER_LEVEL,
+    attributes: { str: 0, dex: 0, vit: 0, fth: 0 },
+    str: BASE_ATTRIBUTES.str,
+    dex: BASE_ATTRIBUTES.dex,
+    vit: BASE_ATTRIBUTES.vit,
+    fth: BASE_ATTRIBUTES.fth,
     treeRanks,
     activeSkillIds,
     selectedStageId: firstStageId,
@@ -388,6 +402,7 @@ export function grantCharacterXp(char, amount, data) {
     char.xp -= needed;
     char.level += 1;
     char.unspentPoints = (char.unspentPoints || 0) + 1;
+    char.unspentStatPoints = (char.unspentStatPoints || 0) + STAT_POINTS_PER_LEVEL;
     levelsGained += 1;
     needed = getCharXpToNext(char.level, data);
   }
@@ -495,6 +510,174 @@ export function respecDivinityTree(persistent, data) {
       ? `已使用 1 張免費洗點券重置神格樹，返還 ${char.unspentPoints} 點（剩餘 ${char.freeRespecs} 張）！`
       : `已花費金幣 ${cost} 重置神格樹，返還 ${char.unspentPoints} 點！`,
   };
+}
+
+export function ensureCharacterAttributes(char) {
+  if (!char) return { str: 0, dex: 0, vit: 0, fth: 0 };
+  if (!char.attributes || typeof char.attributes !== "object") {
+    char.attributes = { str: 0, dex: 0, vit: 0, fth: 0 };
+  }
+  let spent = 0;
+  for (const k of ATTRIBUTE_KEYS) {
+    const v = Math.max(0, Math.round(Number(char.attributes[k]) || 0));
+    char.attributes[k] = v;
+    spent += v;
+  }
+  const budget = getCharacterTotalStatPoints(char);
+  if (spent > budget) {
+    for (const k of ATTRIBUTE_KEYS) char.attributes[k] = 0;
+    spent = 0;
+  }
+  char.unspentStatPoints = Math.max(0, budget - spent);
+  for (const k of ATTRIBUTE_KEYS) char[k] = BASE_ATTRIBUTES[k] + char.attributes[k];
+  return char.attributes;
+}
+
+export function getAllocatedStatPointsTotal(char) {
+  const attrs = char?.attributes || {};
+  return ATTRIBUTE_KEYS.reduce((sum, k) => sum + Math.max(0, Math.round(Number(attrs[k]) || 0)), 0);
+}
+
+export function getStatRespecCost(char) {
+  const lvl = Math.max(1, Math.round(Number(char?.level) || 1));
+  return Math.max(120, Math.round(120 + (lvl - 1) * 55));
+}
+
+export function allocateCharacterStats(persistent, delta = {}) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { ok: false, message: "找不到目前角色。" };
+  ensureCharacterAttributes(char);
+  const clean = {};
+  let totalReq = 0;
+  for (const k of ATTRIBUTE_KEYS) {
+    const d = Math.max(0, Math.round(Number(delta?.[k]) || 0));
+    clean[k] = d;
+    totalReq += d;
+  }
+  if (totalReq <= 0) return { ok: false, message: "尚未調整任何素質點數。" };
+  if (totalReq > char.unspentStatPoints) {
+    return { ok: false, message: `可用素質點數不足（需 ${totalReq}，剩餘 ${char.unspentStatPoints}）。` };
+  }
+  for (const k of ATTRIBUTE_KEYS) {
+    char.attributes[k] += clean[k];
+    char[k] = BASE_ATTRIBUTES[k] + char.attributes[k];
+  }
+  char.unspentStatPoints -= totalReq;
+  return {
+    ok: true,
+    spent: totalReq,
+    unspentStatPoints: char.unspentStatPoints,
+    attributes: { ...char.attributes },
+    message: `已分配 ${totalReq} 點素質，剩餘 ${char.unspentStatPoints} 點。`,
+  };
+}
+
+export function respecCharacterStats(persistent) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { ok: false, message: "找不到目前角色。" };
+  ensureCharacterAttributes(char);
+  const invested = getAllocatedStatPointsTotal(char);
+  if (invested <= 0) return { ok: false, message: "目前尚未投入任何素質點數。" };
+  const cost = getStatRespecCost(char);
+  const gold = persistent?.shared?.currencies?.gold || 0;
+  if (gold < cost) {
+    return { ok: false, message: `金幣不足（重置素質需 ◎ ${cost}，目前 ◎ ${gold}）。` };
+  }
+  persistent.shared.currencies.gold = gold - cost;
+  for (const k of ATTRIBUTE_KEYS) {
+    char.attributes[k] = 0;
+    char[k] = BASE_ATTRIBUTES[k];
+  }
+  char.unspentStatPoints = getCharacterTotalStatPoints(char);
+  return {
+    ok: true,
+    cost,
+    refundedPoints: char.unspentStatPoints,
+    message: `已花費金幣 ${cost} 重置素質點，返還 ${char.unspentStatPoints} 點！（未達需求之裝備將暫時停效，補點即恢復）`,
+  };
+}
+
+export function checkItemRequirements(char, item, heroStats = null) {
+  const missing = [];
+  if (!item) return { ok: true, missing };
+  const lv = Math.max(1, Number(char?.level) || 1);
+  const reqLv = Math.max(1, Number(item.reqLevel) || 1);
+  if (lv < reqLv) missing.push({ stat: "level", label: "等級", need: reqLv, have: lv });
+
+  const attrs = ensureCharacterAttributes(char);
+  const haveStr = Math.floor(Number(heroStats?.str ?? heroStats?.rawStr ?? (BASE_ATTRIBUTES.str + attrs.str)) || BASE_ATTRIBUTES.str);
+  const haveDex = Math.floor(Number(heroStats?.dex ?? heroStats?.rawDex ?? (BASE_ATTRIBUTES.dex + attrs.dex)) || BASE_ATTRIBUTES.dex);
+  const haveFth = Math.floor(Number(heroStats?.fth ?? heroStats?.rawFth ?? (BASE_ATTRIBUTES.fth + attrs.fth)) || BASE_ATTRIBUTES.fth);
+  const reqStr = Math.max(0, Math.round(Number(item.reqStr) || 0));
+  const reqDex = Math.max(0, Math.round(Number(item.reqDex) || 0));
+  const reqFth = Math.max(0, Math.round(Number(item.reqFth) || 0));
+  if (reqStr > 0 && haveStr < reqStr) missing.push({ stat: "str", label: "力量", need: reqStr, have: haveStr });
+  if (reqDex > 0 && haveDex < reqDex) missing.push({ stat: "dex", label: "敏捷", need: reqDex, have: haveDex });
+  if (reqFth > 0 && haveFth < reqFth) missing.push({ stat: "fth", label: "信仰", need: reqFth, have: haveFth });
+  return { ok: missing.length === 0, missing };
+}
+
+export function recommendCharacterStats(persistent, data) {
+  const char = getActiveCharacter(persistent);
+  if (!char) return { str: 0, dex: 0, vit: 0, fth: 0 };
+  ensureCharacterAttributes(char);
+  let remaining = char.unspentStatPoints;
+  const draft = { str: 0, dex: 0, vit: 0, fth: 0 };
+  if (remaining <= 0) return draft;
+
+  const baseStats = computeHeroStats(persistent, null, data);
+  const cur = {
+    str: Math.floor(baseStats.str || BASE_ATTRIBUTES.str),
+    dex: Math.floor(baseStats.dex || BASE_ATTRIBUTES.dex),
+    fth: Math.floor(baseStats.fth || BASE_ATTRIBUTES.fth),
+  };
+
+  // 先滿足已穿戴裝備（含暫停中）與背包最高等已鑑定裝備需求
+  const candidates = [];
+  for (const it of Object.values(char.equipped || {})) {
+    if (it && it.identified !== false) candidates.push({ it, pri: 0 });
+  }
+  for (const it of char.bag || []) {
+    if (it && it.identified !== false && (char.level || 1) >= (it.reqLevel || 1)) {
+      candidates.push({ it, pri: 1 });
+    }
+  }
+  candidates.sort((a, b) => a.pri - b.pri || (b.it.powerScore || 0) - (a.it.powerScore || 0));
+
+  for (const { it } of candidates) {
+    for (const k of ["str", "dex", "fth"]) {
+      const req = Math.max(0, Math.round(Number(it[`req${k[0].toUpperCase()}${k.slice(1)}`]) || 0));
+      const need = req - (cur[k] + draft[k]);
+      if (need > 0 && remaining > 0) {
+        const take = Math.min(need, remaining);
+        draft[k] += take;
+        remaining -= take;
+      }
+    }
+    if (remaining <= 0) break;
+  }
+
+  // 剩餘點數依神系 / 武器主屬性 60% + 體能 40% 分配
+  if (remaining > 0) {
+    const primaryByPantheon = {
+      norse: "str",
+      eastern: "fth",
+      greek: "dex",
+      egyptian: "fth",
+      angelic: "fth",
+      japanese: "dex",
+      indian: "fth",
+      goetia: "fth",
+    };
+    const wepClass = char.equipped?.weapon?.weaponClass;
+    let primary = primaryByPantheon[char.pantheonId] || "fth";
+    if (wepClass === "hammer") primary = "str";
+    else if (wepClass === "bow" || wepClass === "polearm") primary = "dex";
+    const toVit = Math.floor(remaining * 0.4);
+    draft[primary] += remaining - toVit;
+    draft.vit += toVit;
+  }
+  return draft;
 }
 
 export function getInvestedActiveSkillIds(char, data) {
@@ -607,6 +790,7 @@ export function computeHeroStats(persistent, run, data) {
   const runBonusLevel = run ? Math.max(0, run.level - 1) : 0;
   const totalScaleLevel = charLevel + runBonusLevel;
 
+  const charAttrs = char ? ensureCharacterAttributes(char) : { str: 0, dex: 0, vit: 0, fth: 0 };
   const stats = {
     maxHp: base.maxHp + (perLvl.maxHp || 0) * (totalScaleLevel - 1),
     hpRegen: base.hpRegen,
@@ -614,6 +798,18 @@ export function computeHeroStats(persistent, run, data) {
     armor: base.armor + (perLvl.armor || 0) * (totalScaleLevel - 1),
     pickupRadius: base.pickupRadius,
     damagePct: base.damagePct + (perLvl.damagePct || 0) * (totalScaleLevel - 1),
+    weaponDamagePct: 0,
+    skillDamagePct: 0,
+    coreChargeGainPct: 0,
+    dodgeChance: 0,
+    str: BASE_ATTRIBUTES.str + charAttrs.str,
+    dex: BASE_ATTRIBUTES.dex + charAttrs.dex,
+    vit: BASE_ATTRIBUTES.vit + charAttrs.vit,
+    fth: BASE_ATTRIBUTES.fth + charAttrs.fth,
+    rawStr: BASE_ATTRIBUTES.str + charAttrs.str,
+    rawDex: BASE_ATTRIBUTES.dex + charAttrs.dex,
+    rawVit: BASE_ATTRIBUTES.vit + charAttrs.vit,
+    rawFth: BASE_ATTRIBUTES.fth + charAttrs.fth,
     critChance: base.critChance,
     critDamage: base.critDamage,
     cooldownReduction: base.cooldownReduction,
@@ -637,6 +833,8 @@ export function computeHeroStats(persistent, run, data) {
     xpGainPct: 0,
     playerDamageTakenPct: 0,
     statusImmune: false,
+    disabledEquipSlots: [],
+    weapon: null,
     specialEffects: {},
     sunderByElement: {},
     activeSunderCharms: [],
@@ -694,10 +892,64 @@ export function computeHeroStats(persistent, run, data) {
   stats.statusResist += sunderInfo.penalties.statusResistDelta;
   stats.armor += sunderInfo.penalties.armorDelta;
 
-  // 10 格紙娃娃裝備彙算（跳過未鑑定，含孔內符文加成）
-  const setCounts = new Map();
+  // 非裝備基礎屬性快照（供穿戴需求與固定點疊代）
+  const nonGearAttrs = {
+    str: stats.str,
+    dex: stats.dex,
+    vit: stats.vit,
+    fth: stats.fth,
+  };
+  stats.rawStr = nonGearAttrs.str;
+  stats.rawDex = nonGearAttrs.dex;
+  stats.rawVit = nonGearAttrs.vit;
+  stats.rawFth = nonGearAttrs.fth;
+
+  // 10 格紙娃娃裝備固定點需求檢查（D2 風格：未達需求停效但不強脫）
   const equipped = char?.equipped || {};
-  for (const item of Object.values(equipped)) {
+  const activeSlotIds = new Set();
+  for (let pass = 0; pass < 3; pass++) {
+    const curAttrs = { ...nonGearAttrs };
+    for (const [slotId, item] of Object.entries(equipped)) {
+      if (!activeSlotIds.has(slotId) || !item || item.identified === false) continue;
+      if (item.implicit && item.implicit.stat in curAttrs) curAttrs[item.implicit.stat] += Number(item.implicit.value) || 0;
+      for (const af of item.affixes || []) {
+        if (af?.stat in curAttrs) curAttrs[af.stat] += Number(af.value) || 0;
+      }
+      for (const rb of getSocketedRuneBonuses(item, data)) {
+        if (rb?.stat in curAttrs) curAttrs[rb.stat] += Number(rb.value) || 0;
+      }
+      if (item.corruption && item.corruption.stat in curAttrs) curAttrs[item.corruption.stat] += Number(item.corruption.value) || 0;
+    }
+    let changed = false;
+    for (const [slotId, item] of Object.entries(equipped)) {
+      if (!item || item.identified === false) continue;
+      const reqCheck = checkItemRequirements(char, item, {
+        str: curAttrs.str,
+        dex: curAttrs.dex,
+        fth: curAttrs.fth,
+      });
+      if (reqCheck.ok && !activeSlotIds.has(slotId)) {
+        activeSlotIds.add(slotId);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+
+  const activeEquipped = {};
+  const disabledEquipSlots = [];
+  for (const [slotId, item] of Object.entries(equipped)) {
+    if (!item || item.identified === false) continue;
+    if (activeSlotIds.has(slotId)) {
+      activeEquipped[slotId] = item;
+    } else {
+      disabledEquipSlots.push(slotId);
+    }
+  }
+  stats.disabledEquipSlots = disabledEquipSlots;
+
+  const setCounts = new Map();
+  for (const item of Object.values(activeEquipped)) {
     if (!item || item.identified === false) continue;
     if (item.implicit) addStat(item.implicit.stat, item.implicit.value);
     for (const af of item.affixes || []) addStat(af.stat, af.value);
@@ -946,6 +1198,55 @@ export function computeHeroStats(persistent, run, data) {
     stats.moveSpeed *= 1.32;
   }
 
+  // 四維素質衍生收益（依玩家拍板：防禦、暴擊、冷卻不歸素質管，純由裝備/技能/護符加成）
+  stats.str = Math.max(0, Math.round(stats.str));
+  stats.dex = Math.max(0, Math.round(stats.dex));
+  stats.vit = Math.max(0, Math.round(stats.vit));
+  stats.fth = Math.max(0, Math.round(stats.fth));
+  const bonusStr = Math.max(0, stats.str - BASE_ATTRIBUTES.str);
+  const bonusDex = Math.max(0, stats.dex - BASE_ATTRIBUTES.dex);
+  const bonusVit = Math.max(0, stats.vit - BASE_ATTRIBUTES.vit);
+  const bonusFth = Math.max(0, stats.fth - BASE_ATTRIBUTES.fth);
+  stats.weaponDamagePct += bonusStr * 0.009;
+  stats.attackSpeedPct += bonusDex * 0.0035;
+  stats.dodgeChance = Math.min(0.28, Math.max(0, (stats.dodgeChance || 0) + bonusDex * 0.0012));
+  stats.maxHp += bonusVit * 6.5;
+  stats.hpRegen += bonusVit * 0.08;
+  stats.skillDamagePct += bonusFth * 0.008;
+  stats.coreChargeGainPct += bonusFth * 0.005;
+
+  // 實體武器狀態（若未穿戴或未達需求停效則退回「拳勁導體」）
+  const activeWep = activeEquipped.weapon || null;
+  const isBarehand = !activeWep;
+  const wMinBase = isBarehand ? 5 : Math.max(1, Number(activeWep.minDmg) || 10);
+  const wMaxBase = isBarehand ? 9 : Math.max(wMinBase + 1, Number(activeWep.maxDmg) || 16);
+  const wAtkSpd = isBarehand ? 1.15 : Math.max(0.5, Number(activeWep.attackSpeed) || 1.25);
+  const wReach = isBarehand ? 92 : Math.max(64, Math.round(Number(activeWep.reach) || 108));
+  const wArc = isBarehand ? 100 : Math.max(16, Math.round(Number(activeWep.cleaveArc) || 120));
+  const wClass = isBarehand ? "barehand" : String(activeWep.weaponClass || "blade");
+  const wBehavior = isBarehand ? "cleave" : String(activeWep.hitBehavior || "cleave");
+  const wepDmgScale = 1 + (stats.weaponDamagePct || 0) + (stats.damagePct || 0);
+  const effMin = Math.max(1, Math.round(wMinBase * wepDmgScale));
+  const effMax = Math.max(effMin + 1, Math.round(wMaxBase * wepDmgScale));
+  const effAspd = Math.max(0.45, Math.min(4.2, wAtkSpd * (1 + Math.max(0, stats.attackSpeedPct || 0))));
+  stats.weapon = {
+    isBarehand,
+    itemId: activeWep?.id || null,
+    name: isBarehand ? "拳勁導體" : activeWep.name,
+    weaponClass: wClass,
+    hitBehavior: wBehavior,
+    minDmg: wMinBase,
+    maxDmg: wMaxBase,
+    avgDmg: (wMinBase + wMaxBase) * 0.5,
+    effectiveMinDmg: effMin,
+    effectiveMaxDmg: effMax,
+    attackSpeed: wAtkSpd,
+    effectiveAttackSpeed: Number(effAspd.toFixed(2)),
+    attackInterval: Math.max(0.24, 1 / effAspd),
+    reach: wReach,
+    cleaveArc: wArc,
+  };
+
   stats.maxHp = Math.max(1, Math.round(stats.maxHp));
   stats.armor = Math.max(0, Math.round(stats.armor));
   stats.moveSpeed = Math.max(80, stats.moveSpeed);
@@ -978,9 +1279,24 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
   const dmgMult =
     1 +
     heroStats.damagePct +
+    (heroStats.skillDamagePct || 0) +
     (heroStats.pantheonDamageBonus[skillDef.pantheon] || 0) +
     synergyBonus +
     branchBonus;
+
+  const WEAPON_COEFF_BY_PATTERN = {
+    orbit: 0.22,
+    channel: 0.18,
+    domain: 0.25,
+    tether: 0.24,
+    minion: 0.28,
+    projectile: 0.38,
+    burst: 0.55,
+    dash_strike: 0.60,
+    buff: (b.damage || 0) > 0 ? 0.35 : 0,
+  };
+  const wepRawAvg = heroStats.weapon?.isBarehand ? 0 : (Number(heroStats.weapon?.avgDmg) || 0);
+  const wepBaseDmg = wepRawAvg * (1 + (heroStats.weaponDamagePct || 0)) * (WEAPON_COEFF_BY_PATTERN[skillDef.pattern] || 0);
 
   const areaMult = 1 + heroStats.areaPct;
   const cdrMult = 1 - heroStats.cooldownReduction;
@@ -1003,7 +1319,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: (b.damage + (p.damage || 0) * delta) * dmgMult,
+      damage: (b.damage + (p.damage || 0) * delta + wepBaseDmg) * dmgMult,
       count,
       orbitRadius: baseLayerRadius * (b.radiusScale || 1) * areaMult * mirrorRadMult,
       angularSpeed,
@@ -1028,7 +1344,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: (b.damage + (p.damage || 0) * delta) * dmgMult,
+      damage: (b.damage + (p.damage || 0) * delta + wepBaseDmg) * dmgMult,
       cooldown: baseCd,
       radius: (b.radius + (p.radius || 0) * delta) * areaMult,
       bolts: (b.bolts !== undefined ? Math.min(p.maxBolts || countVal, countVal) : 0) + extraArms,
@@ -1049,7 +1365,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damagePerTick: (b.damagePerTick + (p.damagePerTick || 0) * delta) * dmgMult,
+      damagePerTick: (b.damagePerTick + (p.damagePerTick || 0) * delta + wepBaseDmg) * dmgMult,
       tickInterval: Math.max(0.08, b.tickInterval / aspdMult),
       range: (b.range + (p.range || 0) * delta) * areaMult,
       width: (b.width + (p.width || 0) * delta) * (1 + heroStats.areaPct * 0.35),
@@ -1082,7 +1398,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta + wepBaseDmg) * dmgMult,
       cooldown: Math.max(0.28, ((b.cooldown || 1.2) + (p.cooldown || 0) * delta) * cdrMult / Math.max(1, Math.min(1.6, aspdMult))),
       count,
       speed: (b.speed || 500) * sunMult,
@@ -1131,7 +1447,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta + wepBaseDmg) * dmgMult,
       cooldown: Math.max(0.8, ((b.cooldown || 4.0) + (p.cooldown || 0) * delta) * cdMult),
       radius: ((b.radius || 140) + (p.radius || 0) * delta) * radMult,
       duration: (b.duration || 5.0) + (p.duration || 0) * delta + bonusDomDur,
@@ -1163,7 +1479,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       synergyBonus,
       branchBonus,
       count,
-      damage: ((b.damage || 18) + (p.damage || 0) * delta) * minionDmgMult,
+      damage: ((b.damage || 18) + (p.damage || 0) * delta + wepBaseDmg) * minionDmgMult,
       hp: Math.round(((b.hp || 120) + (p.hp || 0) * delta) * minionHpMult),
       cooldown: Math.max(2.0, ((b.cooldown || 7.0) + (p.cooldown || 0) * delta) * cdrMult / ankhCdDiv),
       duration: b.duration || 999,
@@ -1186,7 +1502,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: ((b.damage || 40) + (p.damage || 0) * delta) * dmgMult,
+      damage: ((b.damage || 40) + (p.damage || 0) * delta + wepBaseDmg) * dmgMult,
       cooldown: Math.max(0.6, ((b.cooldown || 2.8) + (p.cooldown || 0) * delta) * cdrMult),
       width: ((b.width || 48) + (p.width || 0) * delta) * (1 + heroStats.areaPct * 0.25) * inkW,
       length: ((b.length || 340) + (p.length || 0) * delta) * (1 + heroStats.areaPct * 0.2),
@@ -1227,7 +1543,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       effectiveLevel: level,
       synergyBonus,
       branchBonus,
-      damage: ((b.damage || 24) + (p.damage || 0) * delta) * dmgMult * symDmg,
+      damage: ((b.damage || 24) + (p.damage || 0) * delta + wepBaseDmg) * dmgMult * symDmg,
       cooldown: Math.max(0.6, ((b.cooldown || 2.4) + (p.cooldown || 0) * delta) * cdrMult),
       maxLinks: Math.min(12, rawLinks),
       range: ((b.range || 260) + (p.range || 0) * delta) * (1 + heroStats.areaPct * 0.2),
@@ -1247,7 +1563,7 @@ export function getEffectiveSkillParams(skillDef, rawLevel, heroStats, data, tre
       branchBonus,
       cooldown: Math.max(1.5, ((b.cooldown || 8.0) + (p.cooldown || 0) * delta) * cdrMult),
       duration: (b.duration || 6.0) + (p.duration || 0) * delta,
-      damage: ((b.damage || 0) + (p.damage || 0) * delta) * dmgMult,
+      damage: (b.damage || 0) > 0 ? ((b.damage || 0) + (p.damage || 0) * delta + wepBaseDmg) * dmgMult : 0,
       radius: ((b.radius || 180) + (p.radius || 0) * delta) * areaMult,
       shieldGainPct: (b.shieldGainPct || 0) + (p.shieldGainPct || 0) * delta,
       critChance,
@@ -1299,6 +1615,7 @@ export function computeEffectiveDefenseSummary(persistent, run, data) {
     moveSpeed: Math.round(stats.moveSpeed || 0),
     statusResist: Math.min(0.85, Math.max(-0.36, Number(stats.statusResist) || 0)),
     statusImmune: Boolean(stats.statusImmune),
+    dodgeChance: Math.min(0.28, Math.max(0, Number(stats.dodgeChance) || 0)),
     sunderByElement: stats.sunderByElement || {},
   };
 }
@@ -1375,9 +1692,16 @@ export function estimateHeroDpsSummary(persistent, run, data) {
     });
   }
 
+  const wep = stats.weapon || null;
+  const expWepCrit = 1 + Math.max(0, Math.min(1, Number(stats.critChance) || 0)) * (critMultBase - 1);
+  const weaponDps = wep
+    ? Math.max(0, Math.round(((Number(wep.effectiveMinDmg || 5) + Number(wep.effectiveMaxDmg || 9)) * 0.5) * expWepCrit * (Number(wep.effectiveAttackSpeed) || 1.15)))
+    : 0;
+
   skills.sort((a, b) => b.estDps - a.estDps);
   return {
-    totalEstimatedDps: Math.max(0, Math.round(totalEstimatedDps)),
+    weaponDps,
+    totalEstimatedDps: Math.max(0, Math.round(totalEstimatedDps + weaponDps)),
     skills,
   };
 }
@@ -1807,6 +2131,7 @@ export function createRunState(persistent, stageId, data, options = {}) {
       maxShield: 0,
       invulnTimer: 0,
       contactCooldown: 0,
+      weaponTimer: 0,
       slowTimer: 0,
       slowPct: 0,
       curseTimer: 0,
@@ -2143,6 +2468,8 @@ export function createAppState(persistent, data, options = {}) {
     ladderReportTarget: null,
     ladderAdminTab: "pending",
     pendingGuestLadderSubmission: null,
+    statDraft: { str: 0, dex: 0, vit: 0, fth: 0 },
+    pendingStatRespecConfirm: false,
   };
 }
 
@@ -2235,6 +2562,7 @@ export function computeItemComparison(candidateItem, equippedItem, data) {
 export function autoEquipBestFromBag(persistent, data) {
   const char = getActiveCharacter(persistent);
   if (!char) return { changedCount: 0, swappedSlots: [] };
+  const curStats = computeHeroStats(persistent, null, data);
   const swappedSlots = [];
 
   for (const slotDef of data.vessels.equipmentSlots) {
@@ -2244,6 +2572,7 @@ export function autoEquipBestFromBag(persistent, data) {
       const item = char.bag[i];
       if (!item || item.identified === false) continue;
       if (!isSlotCompatible(item.slot, slotDef.id)) continue;
+      if (!checkItemRequirements(char, item, curStats).ok) continue;
       if ((item.powerScore || 0) > bestScore) {
         bestScore = item.powerScore || 0;
         bestIdx = i;

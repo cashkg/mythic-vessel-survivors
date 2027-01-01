@@ -188,6 +188,51 @@
       "label": "屬性穿透",
       "format": "pct",
       "powerWeight": 120
+    },
+    "str": {
+      "label": "力量",
+      "format": "int",
+      "powerWeight": 1.8
+    },
+    "dex": {
+      "label": "敏捷",
+      "format": "int",
+      "powerWeight": 1.8
+    },
+    "vit": {
+      "label": "體能",
+      "format": "int",
+      "powerWeight": 1.9
+    },
+    "fth": {
+      "label": "信仰",
+      "format": "int",
+      "powerWeight": 1.8
+    },
+    "weaponFlatDmg": {
+      "label": "武器附加點傷",
+      "format": "int",
+      "powerWeight": 2.4
+    },
+    "dodgeChance": {
+      "label": "閃避率",
+      "format": "pct",
+      "powerWeight": 165
+    },
+    "weaponDamagePct": {
+      "label": "武器傷害",
+      "format": "pct",
+      "powerWeight": 120
+    },
+    "skillDamagePct": {
+      "label": "技能傷害",
+      "format": "pct",
+      "powerWeight": 130
+    },
+    "coreChargeGainPct": {
+      "label": "神系蓄能",
+      "format": "pct",
+      "powerWeight": 95
     }
   },
   "rareTitlePrefixes": [
@@ -950,6 +995,51 @@
       "pantheonTag": "goetia",
       "magicOnly": true,
       "enabled": true
+    },
+    {
+      "id": "pre_wep_flat_t3",
+      "group": "weaponFlatDmg",
+      "tier": 3,
+      "name": "鍛鋒",
+      "stat": "weaponFlatDmg",
+      "min": 3,
+      "max": 6,
+      "minIlvl": 1,
+      "weight": 85,
+      "slots": [
+        "weapon"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "pre_wep_flat_t2",
+      "group": "weaponFlatDmg",
+      "tier": 2,
+      "name": "重鑄",
+      "stat": "weaponFlatDmg",
+      "min": 8,
+      "max": 15,
+      "minIlvl": 24,
+      "weight": 75,
+      "slots": [
+        "weapon"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "pre_wep_flat_t1",
+      "group": "weaponFlatDmg",
+      "tier": 1,
+      "name": "破岳",
+      "stat": "weaponFlatDmg",
+      "min": 16,
+      "max": 28,
+      "minIlvl": 52,
+      "weight": 60,
+      "slots": [
+        "weapon"
+      ],
+      "enabled": true
     }
   ],
   "suffixes": [
@@ -1297,6 +1387,282 @@
         "weapon",
         "gloves",
         "belt",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_str_t3",
+      "group": "str",
+      "tier": 3,
+      "name": "蠻力",
+      "stat": "str",
+      "min": 4,
+      "max": 8,
+      "minIlvl": 1,
+      "weight": 80,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_str_t2",
+      "group": "str",
+      "tier": 2,
+      "name": "泰坦",
+      "stat": "str",
+      "min": 9,
+      "max": 15,
+      "minIlvl": 24,
+      "weight": 70,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_str_t1",
+      "group": "str",
+      "tier": 1,
+      "name": "巨神",
+      "stat": "str",
+      "min": 16,
+      "max": 25,
+      "minIlvl": 52,
+      "weight": 55,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_dex_t3",
+      "group": "dex",
+      "tier": 3,
+      "name": "靈巧",
+      "stat": "dex",
+      "min": 4,
+      "max": 8,
+      "minIlvl": 1,
+      "weight": 80,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_dex_t2",
+      "group": "dex",
+      "tier": 2,
+      "name": "疾影",
+      "stat": "dex",
+      "min": 9,
+      "max": 15,
+      "minIlvl": 24,
+      "weight": 70,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_dex_t1",
+      "group": "dex",
+      "tier": 1,
+      "name": "幻風",
+      "stat": "dex",
+      "min": 16,
+      "max": 25,
+      "minIlvl": 52,
+      "weight": 55,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_vit_t3",
+      "group": "vit",
+      "tier": 3,
+      "name": "健魄",
+      "stat": "vit",
+      "min": 4,
+      "max": 8,
+      "minIlvl": 1,
+      "weight": 80,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_vit_t2",
+      "group": "vit",
+      "tier": 2,
+      "name": "不屈",
+      "stat": "vit",
+      "min": 9,
+      "max": 15,
+      "minIlvl": 24,
+      "weight": 70,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_vit_t1",
+      "group": "vit",
+      "tier": 1,
+      "name": "山嶽",
+      "stat": "vit",
+      "min": 16,
+      "max": 25,
+      "minIlvl": 52,
+      "weight": 55,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_fth_t3",
+      "group": "fth",
+      "tier": 3,
+      "name": "祝禱",
+      "stat": "fth",
+      "min": 4,
+      "max": 8,
+      "minIlvl": 1,
+      "weight": 80,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_fth_t2",
+      "group": "fth",
+      "tier": 2,
+      "name": "聖裔",
+      "stat": "fth",
+      "min": 9,
+      "max": 15,
+      "minIlvl": 24,
+      "weight": 70,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
+        "ring"
+      ],
+      "enabled": true
+    },
+    {
+      "id": "suf_fth_t1",
+      "group": "fth",
+      "tier": 1,
+      "name": "神諭",
+      "stat": "fth",
+      "min": 16,
+      "max": 25,
+      "minIlvl": 52,
+      "weight": 55,
+      "slots": [
+        "weapon",
+        "offhand",
+        "helm",
+        "armor",
+        "gloves",
+        "belt",
+        "boots",
+        "amulet",
         "ring"
       ],
       "enabled": true

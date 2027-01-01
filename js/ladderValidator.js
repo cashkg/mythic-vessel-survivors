@@ -226,12 +226,33 @@ export function validateLadderSubmission(submission, data) {
   // 4. 任務與神格點數檢查
   const claimedQuestIds = Array.isArray(snap.claimedQuestIds) ? snap.claimedQuestIds : [];
   const validClaimedQuests = claimedQuestIds.filter((qid) => data?.maps?.questsById?.has(qid));
+  const safeLevel = Number.isInteger(level) ? level : 1;
+  const maxStatBudget = Math.max(5, safeLevel * 5);
+  const rawAttrs = snap.attributes && typeof snap.attributes === "object" ? snap.attributes : null;
+  const cleanAttrs = { str: 0, dex: 0, vit: 0, fth: 0 };
+  if (rawAttrs) {
+    let spentAttrs = 0;
+    for (const k of ["str", "dex", "vit", "fth"]) {
+      const val = Number(rawAttrs[k] ?? 0);
+      if (!Number.isInteger(val) || val < 0 || val > maxStatBudget) {
+        reject(`角色素質點異常：${k}=${rawAttrs[k]}`);
+      } else {
+        cleanAttrs[k] = val;
+        spentAttrs += val;
+      }
+    }
+    if (spentAttrs > maxStatBudget) {
+      reject(`角色素質點數超點 (${spentAttrs}/${maxStatBudget})`);
+    }
+  }
   const syntheticChar = {
     id: snap.charId || "syn",
     name: snap.charName || "",
     pantheonId,
     bloodlineId,
-    level: Number.isInteger(level) ? level : 1,
+    level: safeLevel,
+    attributes: cleanAttrs,
+    unspentStatPoints: Math.max(0, maxStatBudget - (cleanAttrs.str + cleanAttrs.dex + cleanAttrs.vit + cleanAttrs.fth)),
     claimedQuestIds: validClaimedQuests,
     unlockedDifficulties: Array.isArray(snap.unlockedDifficulties) ? snap.unlockedDifficulties : ["mortal"],
     fearRealm: { unlocked: true, highestClearedTier: Math.max(0, Number(snap.fearHighestClearedTier) || 0) },
@@ -511,13 +532,15 @@ export function validateLadderSubmission(submission, data) {
     estSingleTargetDps = dpsEst.totalEstimatedDps || 0;
 
     let weightedSum = 0;
-    let bestHitBase = 80;
+    let bestHitBase = Math.max(80, Number(heroStats.weapon?.effectiveMaxDmg) || 0);
+    const wepAvg = heroStats.weapon?.isBarehand ? 0 : (Number(heroStats.weapon?.avgDmg) || 0) * (1 + (heroStats.weaponDamagePct || 0));
+    const dmgScale = 1 + (heroStats.damagePct || 0) + (heroStats.skillDamagePct || 0);
     for (const sk of dpsEst.skills || []) {
       const mult = SWARM_AOE_MULT[sk.pattern] || 10;
       weightedSum += (sk.estDps || 0) * mult;
       const sDef = data?.maps?.skills?.get(sk.id);
-      const rawPerHit = Number(sDef?.base?.damage || 40) + Math.max(0, (sk.effectiveLevel || 1) - 1) * Number(sDef?.perLevel?.damage || 8);
-      bestHitBase = Math.max(bestHitBase, rawPerHit * (1 + (heroStats.damagePct || 0)));
+      const rawPerHit = Number(sDef?.base?.damage || 40) + Math.max(0, (sk.effectiveLevel || 1) - 1) * Number(sDef?.perLevel?.damage || 8) + wepAvg * 0.6;
+      bestHitBase = Math.max(bestHitBase, rawPerHit * dmgScale);
     }
     swarmBaselineDps = Math.max(400, Math.round(weightedSum * 1.5), Math.round(estSingleTargetDps * 12));
     maxExpectedSingleHit = Math.max(

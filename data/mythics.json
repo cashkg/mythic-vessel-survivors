@@ -54,7 +54,17 @@
           "frostFangSlow": 0.18,
           "frostFangBonusDmg": 0.12
         }
-      }
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "minDmg": 14,
+      "maxDmg": 24,
+      "attackSpeed": 1.45,
+      "reach": 116,
+      "cleaveArc": 135,
+      "reqStr": 12,
+      "reqDex": 10,
+      "reqFth": 0
     },
     {
       "id": "mythic_norse_viking_sunstone",
@@ -671,7 +681,17 @@
         "specialEffects": {
           "swordExtraSplit": 1
         }
-      }
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "minDmg": 13,
+      "maxDmg": 23,
+      "attackSpeed": 1.52,
+      "reach": 120,
+      "cleaveArc": 130,
+      "reqStr": 10,
+      "reqDex": 12,
+      "reqFth": 0
     },
     {
       "id": "mythic_east_heshi_bi",
@@ -1338,7 +1358,7 @@
     {
       "id": "mythic_greek_apollo_starbow",
       "name": "日神星弓",
-      "baseId": "spirit_blade",
+      "baseId": "spirit_starbow",
       "slot": "weapon",
       "pantheon": "greek",
       "branchId": "greek_a",
@@ -1397,7 +1417,17 @@
           "arrowExtraPierce": 2,
           "apolloFillLaurel": 1
         }
-      }
+      },
+      "weaponClass": "bow",
+      "hitBehavior": "ranged_proj",
+      "minDmg": 30,
+      "maxDmg": 50,
+      "attackSpeed": 1.78,
+      "reach": 440,
+      "cleaveArc": 32,
+      "reqStr": 14,
+      "reqDex": 38,
+      "reqFth": 0
     },
     {
       "id": "mythic_greek_aphrodite_girdle",
@@ -1884,7 +1914,17 @@
         "specialEffects": {
           "reaperArmorShred": 0.14
         }
-      }
+      },
+      "weaponClass": "polearm",
+      "hitBehavior": "thrust",
+      "minDmg": 11,
+      "maxDmg": 21,
+      "attackSpeed": 1.72,
+      "reach": 132,
+      "cleaveArc": 60,
+      "reqStr": 0,
+      "reqDex": 14,
+      "reqFth": 10
     },
     {
       "id": "mythic_egypt_khepri_scarab",
@@ -2506,7 +2546,7 @@
     {
       "id": "mythic_ang_aaron_rod",
       "name": "亞倫之杖",
-      "baseId": "vessel_blade",
+      "baseId": "ritual_rod",
       "slot": "weapon",
       "pantheon": "angelic",
       "branchId": "angelic_b",
@@ -2555,7 +2595,17 @@
         "specialEffects": {
           "potionHealBonusPct": 0.4
         }
-      }
+      },
+      "weaponClass": "staff",
+      "hitBehavior": "arcane_bolt",
+      "minDmg": 13,
+      "maxDmg": 23,
+      "attackSpeed": 1.35,
+      "reach": 370,
+      "cleaveArc": 34,
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 16
     },
     {
       "id": "mythic_ang_urim_thummim",
@@ -3269,7 +3319,17 @@
         "specialEffects": {
           "inkWidthPct": 0.28
         }
-      }
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "minDmg": 34,
+      "maxDmg": 56,
+      "attackSpeed": 1.55,
+      "reach": 132,
+      "cleaveArc": 148,
+      "reqStr": 24,
+      "reqDex": 28,
+      "reqFth": 0
     },
     {
       "id": "mythic_jp_sesshoseki",
@@ -4178,7 +4238,7 @@
     {
       "id": "mythic_tc87_sudarshana",
       "name": "善見神輪",
-      "baseId": "sacred_blade",
+      "baseId": "sacred_chakram_bow",
       "slot": "weapon",
       "pantheon": "indian",
       "branchId": "indian_b",
@@ -4252,7 +4312,17 @@
           "verdictShieldBreak": 0.4,
           "verdictExecutePct": 0.18
         }
-      }
+      },
+      "weaponClass": "bow",
+      "hitBehavior": "ranged_proj",
+      "minDmg": 68,
+      "maxDmg": 108,
+      "attackSpeed": 1.9,
+      "reach": 460,
+      "cleaveArc": 38,
+      "reqStr": 24,
+      "reqDex": 70,
+      "reqFth": 32
     },
     {
       "id": "mythic_goe_almadel",
@@ -4586,7 +4656,7 @@
     {
       "id": "mythic_goe_asmodeus_staff",
       "name": "獄焰星杖",
-      "baseId": "sacred_blade",
+      "baseId": "sacred_archstaff",
       "slot": "weapon",
       "pantheon": "goetia",
       "branchId": "goetia_b",
@@ -4645,7 +4715,17 @@
         "specialEffects": {
           "emberCritBurn": 1
         }
-      }
+      },
+      "weaponClass": "staff",
+      "hitBehavior": "arcane_bolt",
+      "minDmg": 66,
+      "maxDmg": 106,
+      "attackSpeed": 1.48,
+      "reach": 430,
+      "cleaveArc": 42,
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 72
     },
     {
       "id": "mythic_goe_stolas_robe",
@@ -4906,7 +4986,17 @@
           "frostFangSlow": 0.18,
           "frostFangBonusDmg": 0.12
         }
-      }
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "minDmg": 13,
+      "maxDmg": 22,
+      "attackSpeed": 1.6,
+      "reach": 112,
+      "cleaveArc": 125,
+      "reqStr": 10,
+      "reqDex": 14,
+      "reqFth": 0
     },
     {
       "id": "mythic_r_alexandria_lamp",
@@ -5569,7 +5659,7 @@
     {
       "id": "mythic_r_rhongomyniad",
       "name": "斷甲聖槍",
-      "baseId": "spirit_blade",
+      "baseId": "spirit_halberd",
       "slot": "weapon",
       "pantheon": null,
       "branchId": null,
@@ -5619,7 +5709,17 @@
           "reaperVulnerablePct": 0.18,
           "reaperArmorShred": 0.22
         }
-      }
+      },
+      "weaponClass": "polearm",
+      "hitBehavior": "thrust",
+      "minDmg": 38,
+      "maxDmg": 62,
+      "attackSpeed": 1.38,
+      "reach": 196,
+      "cleaveArc": 54,
+      "reqStr": 30,
+      "reqDex": 30,
+      "reqFth": 0
     },
     {
       "id": "mythic_r_excalibur_scabbard",
@@ -5872,7 +5972,7 @@
     {
       "id": "mythic_r_thule_resonance_blade",
       "name": "極光轟鳴",
-      "baseId": "sacred_blade",
+      "baseId": "sacred_colossus_maul",
       "slot": "weapon",
       "pantheon": null,
       "branchId": null,
@@ -5931,7 +6031,17 @@
           "mercRunewordSharePct": 0.75,
           "mercDamageReductionSelf": 0.12
         }
-      }
+      },
+      "weaponClass": "hammer",
+      "hitBehavior": "slam",
+      "minDmg": 92,
+      "maxDmg": 148,
+      "attackSpeed": 1.12,
+      "reach": 148,
+      "cleaveArc": 190,
+      "reqStr": 74,
+      "reqDex": 20,
+      "reqFth": 0
     },
     {
       "id": "mythic_r_corinthian_claws",

@@ -235,11 +235,12 @@ export function renderAfterimages(ctx, run, assets, profile, isoProject = null) 
   }
 }
 
-// ── Directional Slash Arcs ──
-export function pushSlashArc(run, x, y, angle, radius, color, secondaryColor, pantheon, profile = null) {
+// ── Directional Slash Arcs & Weapon Trails ──
+export function pushSlashArc(run, x, y, angle, radius, color, secondaryColor, pantheon, profile = null, extra = null) {
   if (!run?.slashArcs) return;
-  const cap = profile?.quality === "low" ? 6 : 16;
+  const cap = profile?.quality === "low" ? 6 : 18;
   if (run.slashArcs.length >= cap) run.slashArcs.shift();
+  const maxLife = extra?.duration ? Math.max(0.12, safeNum(extra.duration, 0.22)) : 0.22;
   run.slashArcs.push({
     x: safeNum(x),
     y: safeNum(y),
@@ -248,8 +249,10 @@ export function pushSlashArc(run, x, y, angle, radius, color, secondaryColor, pa
     color: color || "#38bdf8",
     secondaryColor: secondaryColor || "#ffffff",
     pantheon: pantheon || "norse",
-    life: 0.22,
-    maxLife: 0.22,
+    trailStyle: extra?.trailStyle || "cleave",
+    cleaveArcDeg: extra?.cleaveArcDeg ? clamp(safeNum(extra.cleaveArcDeg, 110), 20, 300) : null,
+    life: maxLife,
+    maxLife,
   });
 }
 
@@ -266,11 +269,8 @@ export function renderSlashArcs(ctx, run, profile, isoProject = null) {
   const aScale = profile?.alphaScale ?? 0.88;
   for (const arc of run.slashArcs) {
     const t = clamp(1 - arc.life / Math.max(0.01, arc.maxLife), 0, 1);
-    const sweep = 1.65;
     const baseAngle = isoProject ? isoProject.angle(arc.angle) : arc.angle;
-    const start = baseAngle - sweep * 0.55 + t * 0.25;
-    const end = start + sweep * (0.6 + 0.4 * Math.sin(t * Math.PI));
-    const r = arc.radius * (0.85 + 0.22 * t);
+    const style = arc.trailStyle || "cleave";
 
     ctx.save();
     if (isoProject) {
@@ -281,7 +281,82 @@ export function renderSlashArcs(ctx, run, profile, isoProject = null) {
       ctx.translate(arc.x, arc.y);
     }
     ctx.lineCap = "round";
-    ctx.globalAlpha = (1 - t) * 0.85 * aScale;
+    ctx.globalAlpha = (1 - t) * 0.88 * aScale;
+
+    if (style === "thrust") {
+      // 槍戟長距突刺光矛軌跡
+      const len = arc.radius * (0.45 + 0.65 * Math.sin(Math.min(1, t * 1.45) * Math.PI * 0.5));
+      const cos = Math.cos(baseAngle);
+      const sin = Math.sin(baseAngle);
+      const nx = -sin;
+      const ny = cos;
+      const halfW = Math.max(2, (1 - t) * 10);
+      ctx.strokeStyle = arc.color;
+      ctx.lineWidth = Math.max(3, 12 * (1 - t * 0.65));
+      ctx.beginPath();
+      ctx.moveTo(cos * 10, sin * 10);
+      ctx.lineTo(cos * len, sin * len);
+      ctx.stroke();
+      ctx.fillStyle = arc.secondaryColor || "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(cos * (len + 18), sin * (len + 18));
+      ctx.lineTo(cos * (len - 22) + nx * halfW, sin * (len - 22) + ny * halfW);
+      ctx.lineTo(cos * (len - 22) - nx * halfW, sin * (len - 22) - ny * halfW);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      continue;
+    }
+
+    if (style === "slam") {
+      // 重鎚震地雙層衝擊圈 + 裂弧
+      const impactDist = arc.radius * 0.52;
+      const ix = Math.cos(baseAngle) * impactDist;
+      const iy = Math.sin(baseAngle) * impactDist;
+      const blastR = arc.radius * 0.62 * (0.35 + 0.72 * t);
+      ctx.strokeStyle = arc.color;
+      ctx.lineWidth = Math.max(2.5, 11 * (1 - t * 0.65));
+      ctx.beginPath();
+      ctx.arc(ix, iy, blastR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = arc.secondaryColor || "#fde68a";
+      ctx.lineWidth = Math.max(1.5, 4 * (1 - t * 0.5));
+      ctx.beginPath();
+      ctx.arc(ix, iy, blastR * 0.68, baseAngle - 1.4, baseAngle + 1.4);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+
+    if (style === "iai") {
+      // 日本殘心居合：240° 水墨緋紅三重拔刀斬
+      const iaiSweep = (240 * Math.PI) / 180;
+      const iStart = baseAngle - iaiSweep * 0.5;
+      const iEnd = iStart + iaiSweep * Math.min(1, 0.4 + t * 0.9);
+      const ir = arc.radius * (0.9 + 0.18 * t);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = Math.max(6, 20 * (1 - t * 0.65));
+      ctx.beginPath();
+      ctx.arc(0, 0, ir, iStart, iEnd);
+      ctx.stroke();
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = Math.max(3, 9 * (1 - t * 0.5));
+      ctx.beginPath();
+      ctx.arc(0, 0, ir * 0.95, iStart + 0.08, iEnd - 0.04);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = Math.max(1.5, 4 * (1 - t * 0.45));
+      ctx.beginPath();
+      ctx.arc(0, 0, ir * 0.9, iStart + 0.18, iEnd - 0.08);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+
+    const sweep = arc.cleaveArcDeg ? (arc.cleaveArcDeg * Math.PI) / 180 : 1.65;
+    const start = baseAngle - sweep * 0.55 + t * 0.22;
+    const end = start + sweep * (0.62 + 0.38 * Math.sin(t * Math.PI));
+    const r = arc.radius * (0.86 + 0.2 * t);
 
     if (arc.pantheon === "japanese") {
       // 水墨飛白雙刀弧
@@ -642,6 +717,25 @@ export function drawStylizedProjectile(ctx, pr, assets, ambientTime = 0, profile
       ctx.moveTo(-r * 1.1, 0);
       ctx.lineTo(-r * 1.55, r * 0.42);
       ctx.stroke();
+      break;
+    }
+    case "chakram": {
+      ctx.rotate(ambientTime * 15);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(2.4, r * 0.36);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = sec;
+      for (let t = 0; t < 8; t++) {
+        const a = (t * Math.PI) / 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a - 0.16) * r * 0.78, Math.sin(a - 0.16) * r * 0.78);
+        ctx.lineTo(Math.cos(a + 0.05) * r * 1.25, Math.sin(a + 0.05) * r * 1.25);
+        ctx.lineTo(Math.cos(a + 0.22) * r * 0.78, Math.sin(a + 0.22) * r * 0.78);
+        ctx.closePath();
+        ctx.fill();
+      }
       break;
     }
     case "sun_orb": {

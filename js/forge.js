@@ -20,6 +20,8 @@ import {
   createMythicItem,
   isSlotCompatible,
   randomInt,
+  resolveItemRequirements,
+  resolveItemWeaponStats,
   rollImplicit,
   sortInventoryItems,
   weightedPick,
@@ -210,7 +212,11 @@ export function createForgeController() {
       if (!nextTier) {
         return { ok: false, reason: "此裝備底材已達最高階（聖品）。" };
       }
-      const nextBase = data.maps.basesBySlotTier?.get(`${item.slot}:${nextTier}`);
+      const curBase = data.maps.bases?.get(item.baseId);
+      const archClass = item.weaponClass || curBase?.weaponClass || "default";
+      const nextBase =
+        data.maps.basesByArchetypeTier?.get(`${item.slot}:${archClass}:${nextTier}`) ||
+        data.maps.basesBySlotTier?.get(`${item.slot}:${nextTier}`);
       if (!nextBase) {
         return { ok: false, reason: "找不到可升階的對應底材。" };
       }
@@ -468,7 +474,11 @@ export function createForgeController() {
     const prev = located.item;
     const curTier = prev.baseTier || "normal";
     const nextTier = curTier === "normal" ? "exceptional" : "elite";
-    const nextBase = data.maps.basesBySlotTier.get(`${prev.slot}:${nextTier}`);
+    const curBase = data.maps.bases.get(prev.baseId);
+    const archClass = prev.weaponClass || curBase?.weaponClass || "default";
+    const nextBase =
+      data.maps.basesByArchetypeTier?.get(`${prev.slot}:${archClass}:${nextTier}`) ||
+      data.maps.basesBySlotTier.get(`${prev.slot}:${nextTier}`);
     const next = cloneItem(prev);
     const rarityDef = data.treasure.rarities[next.rarity] || data.treasure.rarities.normal;
     const ethCfg = data.treasure.etherealConfig || { implicitMultiplier: 1.5, reqLevelReduction: 3 };
@@ -480,7 +490,24 @@ export function createForgeController() {
     next.tierLabel = nextBase.tierLabel;
     next.maxSockets = nextBase.maxSockets || next.maxSockets || 0;
     next.reqLevel = Math.max(1, (nextBase.reqLevel || 1) - (next.ethereal ? ethCfg.reqLevelReduction || 0 : 0));
+    const mythicDef = next.mythicId ? data.maps.mythics.get(next.mythicId) : null;
+    const reqs = resolveItemRequirements(nextBase, next.mythicId ? mythicDef : null, next.ethereal);
+    next.reqStr = reqs.reqStr;
+    next.reqDex = reqs.reqDex;
+    next.reqFth = reqs.reqFth;
     next.implicit = rollImplicit(nextBase, next.ilvl, rarityDef.ilvlScale ?? 1.0, ethMult, data, rng);
+    if (next.slot === "weapon") {
+      const wep = resolveItemWeaponStats(
+        nextBase,
+        null,
+        next.ilvl,
+        rarityDef.ilvlScale ?? 1.0,
+        ethMult,
+        next.superiorPct || 0,
+        next.affixes
+      );
+      if (wep) Object.assign(next, wep);
+    }
     if (!next.mythicId && !next.setPieceId) {
       next.sprite = nextBase.sprite || null;
     }

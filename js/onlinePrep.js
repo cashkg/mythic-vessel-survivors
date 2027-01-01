@@ -101,17 +101,7 @@ export function isDevBotUnlocked(envOverride = null) {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return true;
   }
-  try {
-    const params = new URLSearchParams(window.location?.search || "");
-    if (params.get("dev") === "1" || params.get("devbot") === "1") return true;
-  } catch {
-    // 忽略異常 URL
-  }
-  try {
-    if (window.localStorage?.getItem("mvs_dev_mode") === "1") return true;
-  } catch {
-    // 忽略無法讀取 localStorage 的情境
-  }
+  // 依玩家決策：瀏覽器正式遊玩直接關閉掛機功能
   return false;
 }
 
@@ -138,6 +128,20 @@ function summarizeEquippedItem(item) {
     rarity: item.rarity || "normal",
     ilvl: Math.max(1, Math.round(Number(item.ilvl) || 1)),
     reqLevel: Math.max(1, Math.round(Number(item.reqLevel) || 1)),
+    reqStr: Math.max(0, Math.round(Number(item.reqStr) || 0)),
+    reqDex: Math.max(0, Math.round(Number(item.reqDex) || 0)),
+    reqFth: Math.max(0, Math.round(Number(item.reqFth) || 0)),
+    ...(item.slot === "weapon"
+      ? {
+          weaponClass: item.weaponClass || "blade",
+          hitBehavior: item.hitBehavior || "cleave",
+          minDmg: Math.max(1, Math.round(Number(item.minDmg) || 10)),
+          maxDmg: Math.max(2, Math.round(Number(item.maxDmg) || 16)),
+          attackSpeed: Number(item.attackSpeed) || 1.25,
+          reach: Math.round(Number(item.reach) || 108),
+          cleaveArc: Math.round(Number(item.cleaveArc) || 120),
+        }
+      : {}),
     mythicId: item.mythicId || null,
     mythicTier: item.mythicTier || null,
     perfectionPct: item.perfectionPct ?? null,
@@ -226,6 +230,14 @@ export function createBuildSnapshot(char, run, data, persistent = null) {
     bloodlineId: char?.bloodlineId || null,
     pantheonId: char?.pantheonId || null,
     level: Math.max(1, Math.round(Number(char?.level) || 1)),
+    attributes: char?.attributes
+      ? {
+          str: Math.max(0, Math.round(Number(char.attributes.str) || 0)),
+          dex: Math.max(0, Math.round(Number(char.attributes.dex) || 0)),
+          vit: Math.max(0, Math.round(Number(char.attributes.vit) || 0)),
+          fth: Math.max(0, Math.round(Number(char.attributes.fth) || 0)),
+        }
+      : { str: 0, dex: 0, vit: 0, fth: 0 },
     rulesVersion: run?.rulesVersion || RULES_VERSION,
     equipped,
     activeSkillIds: Array.isArray(char?.activeSkillIds) ? [...char.activeSkillIds] : [],

@@ -12,7 +12,15 @@ import { INVENTORY_SORT_MODES, isSlotCompatible, resolveMythicId, resolveRunewor
 import { sanitizeMercState } from "./mercenary.js";
 import { getCharacterBonusSkillPoints } from "./quests.js";
 import { computeSaveIntegrity, verifySaveIntegrity } from "./onlinePrep.js";
-import { createEmptyEquipped, createInitialPersistentState, createInitialSharedState, sortAllInventories } from "./state.js";
+import {
+  ATTRIBUTE_KEYS,
+  BASE_ATTRIBUTES,
+  STAT_POINTS_PER_LEVEL,
+  createEmptyEquipped,
+  createInitialPersistentState,
+  createInitialSharedState,
+  sortAllInventories,
+} from "./state.js";
 
 export const SAVE_KEY = "mvs_save_v2";
 export const LEGACY_SAVE_KEY = "mvs_save_v1";
@@ -480,6 +488,21 @@ function sanitizeCharacter(rawChar, data, usedIds) {
 
   const merc = sanitizeMercState(rawChar.merc, data, usedIds);
 
+  const totalStatBudget = Math.max(STAT_POINTS_PER_LEVEL, level * STAT_POINTS_PER_LEVEL);
+  const rawAttrs = rawChar.attributes && typeof rawChar.attributes === "object" ? rawChar.attributes : {};
+  const attributes = { str: 0, dex: 0, vit: 0, fth: 0 };
+  let spentStats = 0;
+  for (const k of ATTRIBUTE_KEYS) {
+    const val = Math.max(0, Math.round(Number(rawAttrs[k]) || 0));
+    attributes[k] = val;
+    spentStats += val;
+  }
+  if (spentStats > totalStatBudget) {
+    for (const k of ATTRIBUTE_KEYS) attributes[k] = 0;
+    spentStats = 0;
+  }
+  const unspentStatPoints = Math.max(0, totalStatBudget - spentStats);
+
   const sanitizedChar = {
     id: typeof rawChar.id === "string" && rawChar.id ? rawChar.id : `chr_mig_${Math.random().toString(36).slice(2, 8)}`,
     name: String(rawChar.name || `${chosenBl.name}・行者`).trim().slice(0, 14) || `${chosenBl.name}・行者`,
@@ -488,6 +511,12 @@ function sanitizeCharacter(rawChar, data, usedIds) {
     level,
     xp,
     unspentPoints,
+    unspentStatPoints,
+    attributes,
+    str: BASE_ATTRIBUTES.str + attributes.str,
+    dex: BASE_ATTRIBUTES.dex + attributes.dex,
+    vit: BASE_ATTRIBUTES.vit + attributes.vit,
+    fth: BASE_ATTRIBUTES.fth + attributes.fth,
     treeRanks,
     activeSkillIds,
     selectedStageId,

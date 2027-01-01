@@ -133,6 +133,53 @@ function roundStatValue(statKey, rawValue, data) {
   return Number(rawValue.toFixed(1));
 }
 
+export function resolveItemRequirements(base, overrideDef = null, ethereal = false) {
+  const rawStr = Math.max(0, Math.round(Number(overrideDef?.reqStr ?? base?.reqStr ?? 0) || 0));
+  const rawDex = Math.max(0, Math.round(Number(overrideDef?.reqDex ?? base?.reqDex ?? 0) || 0));
+  const rawFth = Math.max(0, Math.round(Number(overrideDef?.reqFth ?? base?.reqFth ?? 0) || 0));
+  const ethScale = ethereal ? 0.85 : 1.0;
+  return {
+    reqStr: Math.floor(rawStr * ethScale),
+    reqDex: Math.floor(rawDex * ethScale),
+    reqFth: Math.floor(rawFth * ethScale),
+  };
+}
+
+export function resolveItemWeaponStats(base, overrideDef = null, ilvl = 1, ilvlScale = 1.0, etherealMult = 1.0, superiorPct = 0, affixes = null) {
+  if (!base || base.slot !== "weapon") return null;
+  let flatBonus = 0;
+  if (Array.isArray(affixes)) {
+    for (const af of affixes) {
+      if (af?.stat === "weaponFlatDmg" && Number.isFinite(Number(af.value))) {
+        flatBonus += Number(af.value);
+      }
+    }
+  }
+  const hasOverrideDmg =
+    overrideDef &&
+    Number.isFinite(Number(overrideDef.minDmg)) &&
+    Number.isFinite(Number(overrideDef.maxDmg));
+  let minDmg = 0;
+  let maxDmg = 0;
+  if (hasOverrideDmg) {
+    minDmg = Math.max(1, Math.round(Number(overrideDef.minDmg) * etherealMult + flatBonus));
+    maxDmg = Math.max(minDmg + 1, Math.round(Number(overrideDef.maxDmg) * etherealMult + flatBonus));
+  } else {
+    const baseMin = Math.max(1, Number(base.minDmg) || 8);
+    const baseMax = Math.max(baseMin + 1, Number(base.maxDmg) || 14);
+    const lvFactor = 1 + Math.max(0, (Number(ilvl) || 1) - (Number(base.minIlvl) || 1)) * 0.012;
+    const scale = lvFactor * Math.min(1.28, Number(ilvlScale) || 1.0) * (Number(etherealMult) || 1.0) * (1 + Math.max(0, Number(superiorPct) || 0));
+    minDmg = Math.max(1, Math.round(baseMin * scale + flatBonus));
+    maxDmg = Math.max(minDmg + 1, Math.round(baseMax * scale + flatBonus));
+  }
+  const attackSpeed = Number((Number(overrideDef?.attackSpeed ?? base.attackSpeed) || 1.25).toFixed(2));
+  const reach = Math.max(60, Math.round(Number(overrideDef?.reach ?? base.reach) || 108));
+  const cleaveArc = Math.max(16, Math.round(Number(overrideDef?.cleaveArc ?? base.cleaveArc) || 120));
+  const weaponClass = String(overrideDef?.weaponClass ?? base.weaponClass ?? "blade");
+  const hitBehavior = String(overrideDef?.hitBehavior ?? base.hitBehavior ?? "cleave");
+  return { weaponClass, hitBehavior, minDmg, maxDmg, attackSpeed, reach, cleaveArc };
+}
+
 export function computeItemPower(item, data) {
   if (!item) return 0;
   let score = 0;
@@ -144,6 +191,11 @@ export function computeItemPower(item, data) {
   for (const af of item.affixes || []) add(af.stat, af.value);
   for (const rb of getSocketedRuneBonuses(item, data)) add(rb.stat, rb.value);
   if (item.corruption) add(item.corruption.stat, item.corruption.value);
+  if (item.slot === "weapon" && Number.isFinite(Number(item.minDmg)) && Number.isFinite(Number(item.maxDmg))) {
+    const avg = (Number(item.minDmg) + Number(item.maxDmg)) * 0.5;
+    const aspd = Number(item.attackSpeed) || 1.2;
+    score += avg * aspd * 0.35;
+  }
   if (item.sockets > 0 && item.rarity === "normal") score += item.sockets * 6;
   if (item.uniqueEffect) {
     if (item.uniqueEffect.burstEchoChance) score += item.uniqueEffect.burstEchoChance * 120;
@@ -344,6 +396,8 @@ export function createItemFromBase(baseId, ilvl, rarity, data, options = {}) {
     rarity: rarityDef.id,
     ilvl: safeIlvl,
     reqLevel,
+    ...resolveItemRequirements(base, null, ethereal),
+    ...(resolveItemWeaponStats(base, null, safeIlvl, ilvlScale, etherealMult, superiorPct, affixes) || {}),
     ethereal,
     superior,
     superiorPct,
@@ -633,6 +687,8 @@ export function createMythicItem(mythicId, ilvl, data, options = {}) {
     rarity: "mythic",
     ilvl: safeIlvl,
     reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
+    ...resolveItemRequirements(base, mythic, ethereal),
+    ...(resolveItemWeaponStats(base, mythic, safeIlvl, ilvlScale, etherealMult, 0, rolledAffixes) || {}),
     ethereal,
     sockets,
     maxSockets: base.maxSockets || 0,
@@ -753,9 +809,10 @@ function pickEligibleBase(ilvl, data, rng) {
     weightedPick(
       pool,
       (b) => {
-        if (ilvl >= 55) return b.baseTier === "elite" ? 2.2 : b.baseTier === "exceptional" ? 1.3 : 0.7;
-        if (ilvl >= 25) return b.baseTier === "exceptional" ? 2.0 : 1.0;
-        return 1.0;
+        const dw = Number.isFinite(Number(b.dropWeight)) ? Number(b.dropWeight) : 1.0;
+        if (ilvl >= 55) return dw * (b.baseTier === "elite" ? 2.2 : b.baseTier === "exceptional" ? 1.3 : 0.7);
+        if (ilvl >= 25) return dw * (b.baseTier === "exceptional" ? 2.0 : 1.0);
+        return dw;
       },
       rng
     ) || data.bases.bases[0]
@@ -1048,6 +1105,8 @@ export function createCraftedItemFromMagic(magicItem, styleDef, data, rng = Math
     runecraftKind: "craft",
     ilvl: safeIlvl,
     reqLevel: Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0)),
+    ...resolveItemRequirements(base, null, ethereal),
+    ...(resolveItemWeaponStats(base, null, safeIlvl, ilvlScale, etherealMult, 0, affixes) || {}),
     ethereal,
     superior: false,
     superiorPct: 0,
@@ -1220,7 +1279,7 @@ export function sanitizeItem(rawItem, data) {
   );
 
   let base = data.maps.bases.get(rawItem.baseId);
-  if (migratedMythic) {
+  if (resolvedMythicId && data.maps.mythics?.has(resolvedMythicId)) {
     const newMDef = data.maps.mythics.get(resolvedMythicId);
     const newBase = newMDef ? data.maps.bases.get(newMDef.baseId) : null;
     if (newBase) base = newBase;
@@ -1528,6 +1587,18 @@ export function sanitizeItem(rawItem, data) {
     ? Math.max(1, Math.round(Number(rawItem.reqLevel)))
     : Math.max(1, (base.reqLevel || 1) - (ethereal ? ethCfg.reqLevelReduction || 0 : 0));
 
+  const rarityScaleForWep = data.treasure?.rarities?.[validRarity]?.ilvlScale ?? 1.0;
+  const reqs = resolveItemRequirements(base, mythicDef || setDef || null, ethereal);
+  const wepStats = resolveItemWeaponStats(
+    base,
+    mythicDef || setDef || null,
+    safeIlvl,
+    rarityScaleForWep,
+    ethMult,
+    superiorPct,
+    cleanAffixes
+  );
+
   const id = typeof rawItem.id === "string" && rawItem.id ? rawItem.id : generateUid("itm");
   const item = {
     id,
@@ -1544,6 +1615,8 @@ export function sanitizeItem(rawItem, data) {
     rarity: validRarity,
     ilvl: safeIlvl,
     reqLevel,
+    ...reqs,
+    ...(wepStats || {}),
     ethereal,
     superior,
     superiorPct,

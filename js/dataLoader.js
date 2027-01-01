@@ -244,8 +244,14 @@ export function buildDataMaps(raw) {
   const bossIds = [...miniBossIds, ...subBossIds, ...finalBossIds];
 
   const basesBySlotTier = new Map();
+  const basesByArchetypeTier = new Map();
   for (const b of raw.bases.bases) {
-    basesBySlotTier.set(`${b.slot}:${b.baseTier || "normal"}`, b);
+    const tierKey = `${b.slot}:${b.baseTier || "normal"}`;
+    if (!basesBySlotTier.has(tierKey)) {
+      basesBySlotTier.set(tierKey, b);
+    }
+    const archKey = `${b.slot}:${b.weaponClass || "default"}:${b.baseTier || "normal"}`;
+    basesByArchetypeTier.set(archKey, b);
   }
 
   const runes = new Map();
@@ -337,6 +343,7 @@ export function buildDataMaps(raw) {
       bases,
       basesBySlot,
       basesBySlotTier,
+      basesByArchetypeTier,
       slots,
       affixesById,
       mythics,

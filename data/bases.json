@@ -17,7 +17,18 @@
         "min": 0.08,
         "max": 0.14,
         "perIlvl": 0.006
-      }
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "dropWeight": 0.35,
+      "minDmg": 10,
+      "maxDmg": 16,
+      "attackSpeed": 1.35,
+      "reach": 108,
+      "cleaveArc": 120,
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_blade",
@@ -35,7 +46,18 @@
         "min": 0.14,
         "max": 0.22,
         "perIlvl": 0.008
-      }
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "dropWeight": 0.35,
+      "minDmg": 24,
+      "maxDmg": 38,
+      "attackSpeed": 1.42,
+      "reach": 114,
+      "cleaveArc": 126,
+      "reqStr": 22,
+      "reqDex": 18,
+      "reqFth": 0
     },
     {
       "id": "sacred_blade",
@@ -46,6 +68,365 @@
       "maxSockets": 6,
       "reqLevel": 11,
       "icon": "⚔",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.22,
+        "max": 0.32,
+        "perIlvl": 0.01
+      },
+      "weaponClass": "blade",
+      "hitBehavior": "cleave",
+      "dropWeight": 0.35,
+      "minDmg": 48,
+      "maxDmg": 74,
+      "attackSpeed": 1.5,
+      "reach": 122,
+      "cleaveArc": 132,
+      "reqStr": 46,
+      "reqDex": 36,
+      "reqFth": 0
+    },
+    {
+      "id": "bronze_spear",
+      "name": "破陣長槍",
+      "slot": "weapon",
+      "weaponClass": "polearm",
+      "hitBehavior": "thrust",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 3,
+      "reqLevel": 1,
+      "reqStr": 12,
+      "reqDex": 14,
+      "reqFth": 0,
+      "minDmg": 12,
+      "maxDmg": 20,
+      "attackSpeed": 1.22,
+      "reach": 168,
+      "cleaveArc": 44,
+      "dropWeight": 0.35,
+      "icon": "🔱",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 2,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.08,
+        "max": 0.14,
+        "perIlvl": 0.006
+      }
+    },
+    {
+      "id": "spirit_halberd",
+      "name": "裂空戰戟",
+      "slot": "weapon",
+      "weaponClass": "polearm",
+      "hitBehavior": "thrust",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 4,
+      "reqLevel": 6,
+      "reqStr": 26,
+      "reqDex": 28,
+      "reqFth": 0,
+      "minDmg": 28,
+      "maxDmg": 46,
+      "attackSpeed": 1.28,
+      "reach": 180,
+      "cleaveArc": 48,
+      "dropWeight": 0.35,
+      "icon": "🔱",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.14,
+        "max": 0.22,
+        "perIlvl": 0.008
+      }
+    },
+    {
+      "id": "sacred_lance",
+      "name": "神威天槍",
+      "slot": "weapon",
+      "weaponClass": "polearm",
+      "hitBehavior": "thrust",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 6,
+      "reqLevel": 11,
+      "reqStr": 52,
+      "reqDex": 54,
+      "reqFth": 0,
+      "minDmg": 56,
+      "maxDmg": 88,
+      "attackSpeed": 1.34,
+      "reach": 192,
+      "cleaveArc": 52,
+      "dropWeight": 0.35,
+      "icon": "🔱",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.22,
+        "max": 0.32,
+        "perIlvl": 0.01
+      }
+    },
+    {
+      "id": "iron_maul",
+      "name": "碎岩重鎚",
+      "slot": "weapon",
+      "weaponClass": "hammer",
+      "hitBehavior": "slam",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 3,
+      "reqLevel": 1,
+      "reqStr": 16,
+      "reqDex": 0,
+      "reqFth": 0,
+      "minDmg": 16,
+      "maxDmg": 28,
+      "attackSpeed": 0.92,
+      "reach": 118,
+      "cleaveArc": 165,
+      "dropWeight": 0.35,
+      "icon": "🔨",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 2,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.08,
+        "max": 0.14,
+        "perIlvl": 0.006
+      }
+    },
+    {
+      "id": "spirit_warhammer",
+      "name": "轟雷戰鎚",
+      "slot": "weapon",
+      "weaponClass": "hammer",
+      "hitBehavior": "slam",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 4,
+      "reqLevel": 6,
+      "reqStr": 38,
+      "reqDex": 0,
+      "reqFth": 0,
+      "minDmg": 38,
+      "maxDmg": 64,
+      "attackSpeed": 0.96,
+      "reach": 126,
+      "cleaveArc": 175,
+      "dropWeight": 0.35,
+      "icon": "🔨",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.14,
+        "max": 0.22,
+        "perIlvl": 0.008
+      }
+    },
+    {
+      "id": "sacred_colossus_maul",
+      "name": "滅世巨鎚",
+      "slot": "weapon",
+      "weaponClass": "hammer",
+      "hitBehavior": "slam",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 6,
+      "reqLevel": 11,
+      "reqStr": 78,
+      "reqDex": 0,
+      "reqFth": 0,
+      "minDmg": 76,
+      "maxDmg": 124,
+      "attackSpeed": 1.02,
+      "reach": 136,
+      "cleaveArc": 185,
+      "dropWeight": 0.35,
+      "icon": "🔨",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.22,
+        "max": 0.32,
+        "perIlvl": 0.01
+      }
+    },
+    {
+      "id": "hunter_warbow",
+      "name": "追風獵弓",
+      "slot": "weapon",
+      "weaponClass": "bow",
+      "hitBehavior": "ranged_proj",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 3,
+      "reqLevel": 1,
+      "reqStr": 0,
+      "reqDex": 15,
+      "reqFth": 0,
+      "minDmg": 9,
+      "maxDmg": 15,
+      "attackSpeed": 1.55,
+      "reach": 380,
+      "cleaveArc": 24,
+      "dropWeight": 0.35,
+      "icon": "🏹",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 2,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.08,
+        "max": 0.14,
+        "perIlvl": 0.006
+      }
+    },
+    {
+      "id": "spirit_starbow",
+      "name": "星弦神弓",
+      "slot": "weapon",
+      "weaponClass": "bow",
+      "hitBehavior": "ranged_proj",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 4,
+      "reqLevel": 6,
+      "reqStr": 14,
+      "reqDex": 36,
+      "reqFth": 0,
+      "minDmg": 21,
+      "maxDmg": 35,
+      "attackSpeed": 1.65,
+      "reach": 410,
+      "cleaveArc": 28,
+      "dropWeight": 0.35,
+      "icon": "🏹",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.14,
+        "max": 0.22,
+        "perIlvl": 0.008
+      }
+    },
+    {
+      "id": "sacred_chakram_bow",
+      "name": "天穹戰輪",
+      "slot": "weapon",
+      "weaponClass": "bow",
+      "hitBehavior": "ranged_proj",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 6,
+      "reqLevel": 11,
+      "reqStr": 24,
+      "reqDex": 72,
+      "reqFth": 0,
+      "minDmg": 42,
+      "maxDmg": 68,
+      "attackSpeed": 1.75,
+      "reach": 440,
+      "cleaveArc": 32,
+      "dropWeight": 0.35,
+      "icon": "🏹",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 55,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.22,
+        "max": 0.32,
+        "perIlvl": 0.01
+      }
+    },
+    {
+      "id": "ritual_rod",
+      "name": "祝禱法杖",
+      "slot": "weapon",
+      "weaponClass": "staff",
+      "hitBehavior": "arcane_bolt",
+      "baseTier": "normal",
+      "tierLabel": "凡品",
+      "maxSockets": 3,
+      "reqLevel": 1,
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 15,
+      "minDmg": 10,
+      "maxDmg": 18,
+      "attackSpeed": 1.25,
+      "reach": 350,
+      "cleaveArc": 30,
+      "dropWeight": 0.35,
+      "icon": "⚕",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 2,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.08,
+        "max": 0.14,
+        "perIlvl": 0.006
+      }
+    },
+    {
+      "id": "spirit_scepter",
+      "name": "星諭權杖",
+      "slot": "weapon",
+      "weaponClass": "staff",
+      "hitBehavior": "arcane_bolt",
+      "baseTier": "exceptional",
+      "tierLabel": "靈品",
+      "maxSockets": 4,
+      "reqLevel": 6,
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 36,
+      "minDmg": 24,
+      "maxDmg": 40,
+      "attackSpeed": 1.32,
+      "reach": 380,
+      "cleaveArc": 34,
+      "dropWeight": 0.35,
+      "icon": "⚕",
+      "sprite": "./assets/icons/icon_vessel_blade.png",
+      "minIlvl": 25,
+      "implicit": {
+        "stat": "damagePct",
+        "min": 0.14,
+        "max": 0.22,
+        "perIlvl": 0.008
+      }
+    },
+    {
+      "id": "sacred_archstaff",
+      "name": "萬神聖杖",
+      "slot": "weapon",
+      "weaponClass": "staff",
+      "hitBehavior": "arcane_bolt",
+      "baseTier": "elite",
+      "tierLabel": "聖品",
+      "maxSockets": 6,
+      "reqLevel": 11,
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 74,
+      "minDmg": 48,
+      "maxDmg": 78,
+      "attackSpeed": 1.4,
+      "reach": 410,
+      "cleaveArc": 38,
+      "dropWeight": 0.35,
+      "icon": "⚕",
       "sprite": "./assets/icons/icon_vessel_blade.png",
       "minIlvl": 55,
       "implicit": {
@@ -71,7 +452,10 @@
         "min": 0.04,
         "max": 0.08,
         "perIlvl": 0.003
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_talisman",
@@ -89,7 +473,10 @@
         "min": 0.07,
         "max": 0.11,
         "perIlvl": 0.003
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 24
     },
     {
       "id": "sacred_talisman",
@@ -107,7 +494,10 @@
         "min": 0.1,
         "max": 0.15,
         "perIlvl": 0.004
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 52
     },
     {
       "id": "crown_circlet",
@@ -125,7 +515,10 @@
         "min": 22,
         "max": 36,
         "perIlvl": 3.5
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_circlet",
@@ -143,7 +536,10 @@
         "min": 42,
         "max": 66,
         "perIlvl": 4.2
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 20
     },
     {
       "id": "sacred_circlet",
@@ -161,7 +557,10 @@
         "min": 72,
         "max": 108,
         "perIlvl": 5.2
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 44
     },
     {
       "id": "shroud_vestment",
@@ -179,7 +578,10 @@
         "min": 8,
         "max": 14,
         "perIlvl": 1.3
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_vestment",
@@ -197,7 +599,10 @@
         "min": 16,
         "max": 26,
         "perIlvl": 1.8
-      }
+      },
+      "reqStr": 26,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "sacred_vestment",
@@ -215,7 +620,10 @@
         "min": 28,
         "max": 42,
         "perIlvl": 2.4
-      }
+      },
+      "reqStr": 56,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "conduit_gloves",
@@ -233,7 +641,10 @@
         "min": 0.04,
         "max": 0.08,
         "perIlvl": 0.003
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_gloves",
@@ -251,7 +662,10 @@
         "min": 0.07,
         "max": 0.13,
         "perIlvl": 0.004
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 22,
+      "reqFth": 0
     },
     {
       "id": "sacred_gloves",
@@ -269,7 +683,10 @@
         "min": 0.11,
         "max": 0.18,
         "perIlvl": 0.005
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 48,
+      "reqFth": 0
     },
     {
       "id": "conduit_belt",
@@ -287,7 +704,10 @@
         "min": 18,
         "max": 30,
         "perIlvl": 2.6
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_belt",
@@ -305,7 +725,10 @@
         "min": 36,
         "max": 58,
         "perIlvl": 3.4
-      }
+      },
+      "reqStr": 20,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "sacred_belt",
@@ -323,7 +746,10 @@
         "min": 60,
         "max": 92,
         "perIlvl": 4.4
-      }
+      },
+      "reqStr": 42,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "stride_greaves",
@@ -341,7 +767,10 @@
         "min": 14,
         "max": 24,
         "perIlvl": 1.1
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_greaves",
@@ -359,7 +788,10 @@
         "min": 22,
         "max": 34,
         "perIlvl": 1.4
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 20,
+      "reqFth": 0
     },
     {
       "id": "sacred_greaves",
@@ -377,7 +809,10 @@
         "min": 32,
         "max": 48,
         "perIlvl": 1.6
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 44,
+      "reqFth": 0
     },
     {
       "id": "divine_amulet",
@@ -395,7 +830,10 @@
         "min": 0.05,
         "max": 0.09,
         "perIlvl": 0.003
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_amulet",
@@ -413,7 +851,10 @@
         "min": 0.09,
         "max": 0.14,
         "perIlvl": 0.004
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "sacred_amulet",
@@ -431,7 +872,10 @@
         "min": 0.13,
         "max": 0.2,
         "perIlvl": 0.005
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "conduit_signet",
@@ -449,7 +893,10 @@
         "min": 0.03,
         "max": 0.06,
         "perIlvl": 0.002
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "spirit_signet",
@@ -467,7 +914,10 @@
         "min": 0.05,
         "max": 0.09,
         "perIlvl": 0.003
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     },
     {
       "id": "sacred_signet",
@@ -485,7 +935,10 @@
         "min": 0.08,
         "max": 0.13,
         "perIlvl": 0.004
-      }
+      },
+      "reqStr": 0,
+      "reqDex": 0,
+      "reqFth": 0
     }
   ]
 }

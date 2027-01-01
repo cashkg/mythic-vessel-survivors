@@ -36,14 +36,19 @@ import {
   previewNextSocket,
 } from "./runes.js";
 import {
+  ATTRIBUTE_KEYS,
+  BASE_ATTRIBUTES,
+  allocateCharacterStats,
   autoEquipBestFromBag,
   canInvestDivinityNode,
+  checkItemRequirements,
   computeEffectiveDefenseSummary,
   computeHeroStats,
   computeItemComparison,
   estimateHeroDpsSummary,
   findCompatibleEquipSlot,
   getActiveCharacter,
+  getAllocatedStatPointsTotal,
   getAltarTotalSpent,
   getAltarUpgradeCost,
   getCharDifficultyProgress,
@@ -56,7 +61,10 @@ import {
   getInvestedPointsTotal,
   getMaxActiveSkillSlots,
   getNextStageId,
+  getStatRespecCost,
+  recommendCharacterStats,
   resetAltarRanks,
+  respecCharacterStats,
   upgradeAltarRank,
 } from "./state.js";
 import { downloadSaveJson, exportSaveJson, loadFabPosition, saveFabPosition } from "./storage.js";
@@ -454,6 +462,34 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       `;
     }
     const lines = [];
+    if (item.slot === "weapon" && Number.isFinite(Number(item.minDmg)) && Number.isFinite(Number(item.maxDmg))) {
+      const behaviorLabels = {
+        cleave: "揮砍扇形",
+        thrust: "長距突刺穿透",
+        slam: "重擊震地",
+        ranged_proj: "遠程貫穿",
+        arcane_bolt: "追蹤秘法爆",
+      };
+      const bLbl = behaviorLabels[item.hitBehavior] || "揮砍";
+      lines.push(
+        `<div class="weapon-phys-box"><span>⚔ 基傷 <b>${item.minDmg}–${item.maxDmg}</b></span><span>攻速 <b>${Number(item.attackSpeed || 1.25).toFixed(2)}/s</b></span><span>距離 <b>${item.reach || 108}</b>（${escapeHtml(bLbl)}）</span></div>`
+      );
+    }
+    if ((item.reqStr || 0) > 0 || (item.reqDex || 0) > 0 || (item.reqFth || 0) > 0) {
+      const charNow = getChar();
+      const stNow = charNow ? computeHeroStats(appState.persistent, appState.run, data) : null;
+      const reqTags = [];
+      for (const [key, lbl] of [["str", "力"], ["dex", "敏"], ["fth", "信"]]) {
+        const reqVal = Math.max(0, Math.round(Number(item[`req${key[0].toUpperCase()}${key.slice(1)}`]) || 0));
+        if (reqVal <= 0) continue;
+        const haveVal = Math.floor(Number(stNow?.[key] ?? BASE_ATTRIBUTES[key]) || BASE_ATTRIBUTES[key]);
+        const unmet = haveVal < reqVal;
+        reqTags.push(`<span class="${unmet ? "req-unmet-pill" : "req-ok-pill"}">${lbl} ${reqVal}${unmet ? `(缺${reqVal - haveVal})` : ""}</span>`);
+      }
+      if (reqTags.length > 0) {
+        lines.push(`<div class="item-req-row">需求：${reqTags.join(" ")}</div>`);
+      }
+    }
     if (item.rarity === "mythic") {
       const mTier = item.mythicTier || "exceptional";
       const mTierLabel = item.mythicTierLabel || "靈品暗金";
@@ -589,7 +625,9 @@ export function createUIController(appState, forge, bot, audio, handlers) {
                 </div>
                 <div class="roster-meta">
                   <span style="color:${pDef?.color || "#cbd5e1"}">${escapeHtml(pDef?.icon || "")} ${escapeHtml(bl?.name || c.bloodlineId)}</span>
-                  ${c.unspentPoints > 0 ? `<span class="pts-dot">+${c.unspentPoints}點</span>` : ""}
+                  ${(c.unspentPoints || 0) > 0 || (c.unspentStatPoints || 0) > 0
+                    ? `<span class="pts-dot">${(c.unspentPoints || 0) > 0 ? `+${c.unspentPoints}技` : ""}${(c.unspentPoints || 0) > 0 && (c.unspentStatPoints || 0) > 0 ? " " : ""}${(c.unspentStatPoints || 0) > 0 ? `+${c.unspentStatPoints}素` : ""}</span>`
+                    : ""}
                 </div>
               </div>
             </button>
@@ -2733,8 +2771,69 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       )
       .join("");
 
+    if (!appState.statDraft || typeof appState.statDraft !== "object") {
+      appState.statDraft = { str: 0, dex: 0, vit: 0, fth: 0 };
+    }
+    const statDraft = appState.statDraft;
+    const draftSum = ATTRIBUTE_KEYS.reduce((s, k) => s + Math.max(0, Math.round(Number(statDraft[k]) || 0)), 0);
+    const availStatPts = Math.max(0, Math.round(Number(char.unspentStatPoints) || 0));
+    const remStatPts = Math.max(0, availStatPts - draftSum);
+    const allocatedStatTotal = getAllocatedStatPointsTotal(char);
+    const statRespecCost = getStatRespecCost(char);
+    const canStatRespec = allocatedStatTotal > 0 && (shared.currencies.gold || 0) >= statRespecCost;
+    const attrMeta = [
+      { key: "str", label: "力量 STR", eff: (v) => `武器傷 +${((v - 10) * 0.9).toFixed(1)}%` },
+      { key: "dex", label: "敏捷 DEX", eff: (v) => `攻速 +${((v - 10) * 0.35).toFixed(1)}% · 閃避 +${Math.min(28, (v - 10) * 0.12).toFixed(1)}%` },
+      { key: "vit", label: "體能 VIT", eff: (v) => `生命 +${Math.round((v - 10) * 6.5)} · 回血 +${((v - 10) * 0.08).toFixed(1)}/s` },
+      { key: "fth", label: "信仰 FTH", eff: (v) => `技能傷 +${((v - 10) * 0.8).toFixed(1)}% · 蓄能 +${((v - 10) * 0.5).toFixed(1)}%` },
+    ];
+    const attrRowsHtml = attrMeta
+      .map((m) => {
+        const dVal = Math.max(0, Math.round(Number(statDraft[m.key]) || 0));
+        const curTot = Math.max(BASE_ATTRIBUTES[m.key], Math.round(Number(stats[m.key]) || BASE_ATTRIBUTES[m.key]));
+        const previewTot = curTot + dVal;
+        return `
+          <div class="attr-row">
+            <div class="attr-info">
+              <strong>${m.label}</strong>
+              <span class="attr-val">${curTot}${dVal > 0 ? ` <b class="attr-draft">+${dVal} → ${previewTot}</b>` : ""}</span>
+              <div class="attr-eff muted-sm">${m.eff(previewTot)}</div>
+            </div>
+            <div class="attr-btns">
+              <button type="button" class="btn btn-sm btn-ghost" data-action="stat-draft-sub" data-stat="${m.key}" ${dVal > 0 ? "" : "disabled"}>−1</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-action="stat-draft-add" data-stat="${m.key}" data-amount="1" ${remStatPts >= 1 ? "" : "disabled"}>+1</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-action="stat-draft-add" data-stat="${m.key}" data-amount="5" ${remStatPts >= 1 ? "" : "disabled"}>+5</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+    const attrPanelHtml = `
+      <div class="attr-panel-card bevel-sub">
+        <div class="attr-head">
+          <div>
+            <strong>角色四維素質</strong>
+            <div class="muted-sm">每升 1 級 +5 點（防禦、暴擊、冷卻由裝備／技能／咒符提供）</div>
+          </div>
+          <div class="pts-pill ${remStatPts > 0 ? "glow" : ""}">可用：<strong>${remStatPts}</strong> 點</div>
+        </div>
+        <div class="attr-grid">${attrRowsHtml}</div>
+        <div class="attr-actions">
+          ${draftSum > 0
+            ? `<button type="button" class="btn btn-sm btn-primary" data-action="stat-draft-commit">✓ 確認配點 (${draftSum})</button>
+               <button type="button" class="btn btn-sm btn-ghost" data-action="stat-draft-reset">↺ 取消微調</button>`
+            : `<button type="button" class="btn btn-sm btn-secondary" data-action="stat-recommend" ${availStatPts > 0 ? "" : "disabled"}>⚡ 一鍵推薦配點</button>`
+          }
+          <button type="button" class="btn btn-sm ${appState.pendingStatRespecConfirm ? "btn-danger" : "btn-danger-ghost"}" data-action="stat-respec" ${canStatRespec ? "" : "disabled"}>
+            ${appState.pendingStatRespecConfirm ? `⚠ 確認洗素質 ◎${statRespecCost}` : `🔄 洗素質點 ◎${statRespecCost}`}
+          </button>
+        </div>
+      </div>
+    `;
+
     drawerBody.innerHTML = `
       <div class="currency-bar">${formatCurrenciesHtml(shared.currencies)}</div>
+      ${attrPanelHtml}
       <div class="tree-summary bevel-sub">
         <div>
           <strong style="color:${pDef?.color || "#fde68a"}">${escapeHtml(pDef?.icon || "")} ${escapeHtml(pDef?.name || "")}神格樹</strong>
@@ -2939,13 +3038,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       }
       const rc = getItemRarityColor(item);
       const isSel = appState.selectedGearItemId === item.id;
-      const cls = getItemCardClasses(item, ["pd-slot", "filled", isSel ? "sel" : ""]);
+      const isUnmet = (stats.disabledEquipSlots || []).includes(slotDef.id);
+      const cls = getItemCardClasses(item, ["pd-slot", "filled", isSel ? "sel" : "", isUnmet ? "is-req-unmet" : ""]);
       return `
-        <button class="${cls}" style="--rc:${rc}" data-action="inspect-item" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(getItemDisplayName(item))}">
+        <button class="${cls}" style="--rc:${rc}" data-action="inspect-item" data-item-id="${escapeHtml(item.id)}" title="${escapeHtml(getItemDisplayName(item))}${isUnmet ? "（素質未達標，暫時停效）" : ""}">
           ${itemIconHtml(item, "pd-png")}
           ${mythicCellBadgeHtml(item)}
           ${socketPipsHtml(item.sockets)}
           <span class="pd-ilvl">${item.ilvl}</span>
+          ${isUnmet ? `<span class="pd-unmet-tag">停效</span>` : ""}
           ${item.corrupted ? `<span class="pd-lock">🔒</span>` : ""}
         </button>
       `;
@@ -3217,9 +3318,15 @@ export function createUIController(appState, forge, bot, audio, handlers) {
       actionButtons += `<button class="btn btn-sm btn-danger-ghost" data-action="salvage-item" data-item-id="${escapeHtml(item.id)}" data-location="${escapeHtml(location)}">拆解</button>`;
     }
 
+    const curInspectStats = equipped ? computeHeroStats(appState.persistent, appState.run, data) : null;
+    const isEqPaused = Boolean(equipped && slot && curInspectStats?.disabledEquipSlots?.includes(slot));
+    const pausedBannerHtml = isEqPaused
+      ? `<div class="req-disabled-banner">⚠ 素質或等級未達需求，此裝備效果暫時停用（不強行脫裝，補齊素質即恢復）。</div>`
+      : "";
     const selectedCardHtml = `
-      <div class="${getItemCardClasses(item, ["item-card", "inspect-card", isUnid ? "is-unid-card" : ""])}" style="--rc:${rc}; --rbg:${rbg}">
+      <div class="${getItemCardClasses(item, ["item-card", "inspect-card", isUnid ? "is-unid-card" : "", isEqPaused ? "is-req-unmet" : ""])}" style="--rc:${rc}; --rbg:${rbg}">
         ${headerMeta(item, slot)}
+        ${pausedBannerHtml}
         ${renderItemStatsHtml(item)}
         <div class="item-actions">${actionButtons}</div>
       </div>
@@ -5353,6 +5460,71 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         } else {
           showToast(res?.message || "洗點失敗。", "warn");
         }
+      } else if (action === "stat-draft-add") {
+        const char = getChar();
+        if (!char) return;
+        const k = btn.dataset.stat;
+        const amt = Math.max(1, Math.round(Number(btn.dataset.amount) || 1));
+        if (!ATTRIBUTE_KEYS.includes(k)) return;
+        if (!appState.statDraft) appState.statDraft = { str: 0, dex: 0, vit: 0, fth: 0 };
+        const used = ATTRIBUTE_KEYS.reduce((s, key) => s + Math.max(0, Number(appState.statDraft[key]) || 0), 0);
+        const rem = Math.max(0, Math.round(Number(char.unspentStatPoints) || 0) - used);
+        const take = Math.min(amt, rem);
+        if (take > 0) {
+          appState.statDraft[k] = (appState.statDraft[k] || 0) + take;
+          appState.pendingStatRespecConfirm = false;
+          renderTreeTab();
+        }
+      } else if (action === "stat-draft-sub") {
+        const k = btn.dataset.stat;
+        if (!ATTRIBUTE_KEYS.includes(k) || !appState.statDraft) return;
+        appState.statDraft[k] = Math.max(0, (appState.statDraft[k] || 0) - 1);
+        renderTreeTab();
+      } else if (action === "stat-draft-reset") {
+        appState.statDraft = { str: 0, dex: 0, vit: 0, fth: 0 };
+        appState.pendingStatRespecConfirm = false;
+        renderTreeTab();
+      } else if (action === "stat-draft-commit") {
+        const res = allocateCharacterStats(appState.persistent, appState.statDraft);
+        if (res?.ok) {
+          appState.statDraft = { str: 0, dex: 0, vit: 0, fth: 0 };
+          appState.pendingStatRespecConfirm = false;
+          handlers.onStatsChanged?.();
+          showToast(res.message, "info");
+          if (appState.state === "TOWN") renderTownView();
+          renderTreeTab();
+        } else {
+          showToast(res?.message || "配點失敗。", "warn");
+        }
+      } else if (action === "stat-recommend") {
+        const rec = recommendCharacterStats(appState.persistent, appState.data);
+        const total = ATTRIBUTE_KEYS.reduce((s, k) => s + (rec[k] || 0), 0);
+        if (total <= 0) {
+          showToast("目前沒有可分配的素質點數。", "info");
+          return;
+        }
+        appState.statDraft = rec;
+        appState.pendingStatRespecConfirm = false;
+        showToast(`已填入推薦配點（共 ${total} 點），請確認後按下「確認配點」。`, "info");
+        renderTreeTab();
+      } else if (action === "stat-respec") {
+        if (!appState.pendingStatRespecConfirm) {
+          appState.pendingStatRespecConfirm = true;
+          showToast("再次點擊「確認洗素質」以花費金幣重置四維素質點。", "warn");
+          renderTreeTab();
+          return;
+        }
+        appState.pendingStatRespecConfirm = false;
+        const res = respecCharacterStats(appState.persistent);
+        if (res?.ok) {
+          appState.statDraft = { str: 0, dex: 0, vit: 0, fth: 0 };
+          handlers.onStatsChanged?.();
+          showToast(res.message, "warn");
+          if (appState.state === "TOWN") renderTownView();
+          renderTreeTab();
+        } else {
+          showToast(res?.message || "洗素質失敗。", "warn");
+        }
       } else if (action === "select-tree-branch") {
         appState.selectedTreeBranchIdx = Math.max(0, Math.min(2, Number(btn.dataset.branchIdx) || 0));
         renderTreeTab();
@@ -5399,6 +5571,13 @@ export function createUIController(appState, forge, bot, audio, handlers) {
         const candidate = char.bag[idx];
         if (candidate.identified === false) {
           showToast("請先執行「神諭鑑定」後再穿戴。", "warn");
+          return;
+        }
+        const curStats = computeHeroStats(appState.persistent, appState.run, appState.data);
+        const reqCheck = checkItemRequirements(char, candidate, curStats);
+        if (!reqCheck.ok) {
+          const missTxt = reqCheck.missing.map((m) => `${m.label} ${m.need}（目前 ${m.have}）`).join("、");
+          showToast(`無法穿戴「${candidate.name}」：需要 ${missTxt}`, "warn");
           return;
         }
         const requestedSlot = btn.dataset.targetSlot;
